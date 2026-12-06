@@ -25,6 +25,7 @@ import (
 	"github.com/lehuunghi/vpn/internal/netcfg"
 	"github.com/lehuunghi/vpn/internal/server/static"
 	"github.com/lehuunghi/vpn/internal/update"
+	"tailscale.com/types/key"
 )
 
 // Server serves the API and UI.
@@ -38,6 +39,7 @@ type Server struct {
 	http     *http.Server
 	updater  *update.Manager
 	ddns     *ddns.Manager
+	tailcat  *tailcatRuntime
 }
 
 // New builds the router.
@@ -74,6 +76,13 @@ func (s *Server) Handler() http.Handler {
 
 // ListenAndServe runs until ctx is cancelled.
 func (s *Server) ListenAndServe(ctx context.Context) error {
+	if s.cfg.Tailcat {
+		s.tailcat = &tailcatRuntime{flows: make(map[key.NodePublic]map[net.Conn]bool)}
+		if err := s.startTailcat(ctx); err != nil {
+			return err
+		}
+		defer s.tailcat.close()
+	}
 	s.http = &http.Server{
 		Addr:              s.cfg.HTTP,
 		Handler:           s.Handler(),
@@ -185,6 +194,8 @@ func (s *Server) routes() {
 	m.Handle("GET /api/relay", s.admin(s.handleRelay))
 	m.Handle("PUT /api/relay", s.admin(s.handleRelayUpdate))
 	m.Handle("POST /api/peers", s.admin(s.handleCreatePeer))
+	m.Handle("POST /api/tailcat/invites", s.admin(s.handleTailcatInvite))
+	m.Handle("GET /api/tailcat", s.admin(s.handleTailcatStatus))
 	m.Handle("PUT /api/peers/{id}", s.admin(s.handleUpdatePeer))
 	m.Handle("DELETE /api/peers/{id}", s.admin(s.handleDeletePeer))
 	m.Handle("POST /api/peers/{id}/enable", s.admin(s.handleEnablePeer))

@@ -29,6 +29,19 @@ cache and in web/node_modules and is not repeated here.
 | github.com/zeebo/blake3 | CC0-1.0 |
 | github.com/klauspost/cpuid/v2 | MIT |
 | golang.org/x/crypto, x/sys, x/net, x/sync, x/term | BSD-3-Clause, The Go Authors |
+| github.com/tailscale/tailcat, tailscale.com | BSD-3-Clause, Tailscale Inc & contributors |
+| github.com/tailscale/wireguard-go | MIT, WireGuard/Tailscale contributors |
+| gvisor.dev/gvisor | Apache-2.0, The gVisor Authors |
+
+## Android Client
+
+VPN20 Client embeds the official WireGuard Android tunnel library
+(`com.wireguard.android:tunnel`, Apache-2.0; native WireGuard components retain
+their original licenses), ZXing Android Embedded (Apache-2.0), ZXing Core
+(Apache-2.0), AndroidX and Android desugaring libraries (Apache-2.0), and the
+Go/Tailcat dependencies listed above. This app is not affiliated with or
+endorsed by Tailscale or the WireGuard project. Source is supplied with the
+preview artifacts and at https://github.com/lehuunghi/vpn.
 
 ## JavaScript (built into the console)
 

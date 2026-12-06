@@ -1,0 +1,48 @@
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+val localDebugKeystore = layout.projectDirectory.file(".debug-signing/debug.keystore")
+android {
+    namespace = "vn.com.tn20.vpn20"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "vn.com.tn20.vpn20"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0-preview"
+        ndk { abiFilters += "arm64-v8a" }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+    kotlinOptions { jvmTarget = "17" }
+    signingConfigs.getByName("debug").storeFile = localDebugKeystore.asFile
+    val keystorePath = System.getenv("VPN20_KEYSTORE")
+    if (!keystorePath.isNullOrEmpty()) {
+        signingConfigs.create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("VPN20_STORE_PASSWORD")
+            keyAlias = System.getenv("VPN20_KEY_ALIAS")
+            keyPassword = System.getenv("VPN20_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
+}
+val createDebugKeystore by tasks.registering(Exec::class) {
+    onlyIf { !localDebugKeystore.asFile.exists() }
+    outputs.file(localDebugKeystore)
+    doFirst { localDebugKeystore.asFile.parentFile.mkdirs() }
+    val keytool = if (System.getProperty("os.name").startsWith("Windows")) "keytool.exe" else "keytool"
+    commandLine("${System.getProperty("java.home")}/bin/$keytool", "-genkeypair",
+        "-keystore", localDebugKeystore.asFile.absolutePath, "-storepass", "android", "-keypass", "android",
+        "-alias", "androiddebugkey", "-dname", "CN=Android Debug,O=Android,C=US",
+        "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-noprompt")
+}
+tasks.matching { it.name == "validateSigningDebug" }.configureEach { dependsOn(createDebugKeystore) }
+dependencies {
+    implementation(files("libs/tailcat.aar"))
+    implementation("com.wireguard.android:tunnel:1.0.20260102")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}

@@ -42,9 +42,6 @@ type Settings struct {
 }
 
 func (e *Engine) clientEndpoint(s Settings) string {
-	if host, port, enabled := e.relay.Endpoint(); enabled {
-		return net.JoinHostPort(host, strconv.Itoa(port))
-	}
 	return net.JoinHostPort(s.EndpointHost, strconv.Itoa(s.EndpointPort))
 }
 

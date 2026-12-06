@@ -8,6 +8,7 @@ import { Sparkline } from "../components/charts";
 import { Segmented } from "../components/ui";
 import { PeerForm } from "../components/PeerForm";
 import { PeerDetail } from "../components/PeerDetail";
+import { TailcatInvite } from "../components/Tailcat";
 
 type Filter = "all" | "connected" | "offline" | "disabled";
 
@@ -88,6 +89,7 @@ export function Peers() {
 
   return (
     <>
+      {isAdmin && <TailcatInvite />}
       <div className="page-head">
         <div>
           <h1>Thiết bị</h1>
@@ -112,7 +114,7 @@ export function Peers() {
           />
           {isAdmin && (
             <button className="btn primary" onClick={() => setCreating(true)}>
-              <Plus /> Thêm thiết bị
+              <Plus /> Thêm WireGuard trực tiếp
             </button>
           )}
         </div>
@@ -120,7 +122,7 @@ export function Peers() {
 
       <div className="card">
         {rows.length === 0 ? (
-          <div className="empty">{peers.length === 0 ? "Chưa có thiết bị. Hãy thêm thiết bị và quét mã QR bằng ứng dụng WireGuard." : "Không có kết quả phù hợp."}</div>
+            <div className="empty">{peers.length === 0 ? "Chưa có thiết bị. Tạo mã mời ở trên rồi quét bằng VPN20 Client." : "Không có kết quả phù hợp."}</div>
         ) : (
           <div className="table-wrap">
             <table>

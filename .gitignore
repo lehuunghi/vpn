@@ -2,6 +2,14 @@
 /vpn20
 /vpn20.exe
 /dist/
+/android/.gradle/
+/android/.native-bin/
+/android/**/build/
+/android/app/libs/*.aar
+/android/app/libs/*-sources.jar
+/android/local.properties
+*.jks
+*.keystore
 web/node_modules/
 web/dist/
 internal/server/static/dist/*

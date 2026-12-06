@@ -1,0 +1,52 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { chromium } = require("playwright");
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  assert(process.env.VPN20_UI_BINARY);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "vpn20-tailcat-ui-"));
+  let browser;
+  const server = spawn(process.env.VPN20_UI_BINARY, [], {stdio: "ignore", env: {...process.env,
+    VPN20_TRANSPORT: "direct", VPN20_DATA_DIR: work, VPN20_BACKEND: "mock", VPN20_HTTP_LISTEN: "127.0.0.1:52621",
+    VPN20_MANAGE_SYSCTL: "false", VPN20_MANAGE_FIREWALL: "false", VPN20_UPDATE_MODE: "disabled",
+  }});
+  try {
+    browser = await chromium.launch({headless: true});
+    const context = await browser.newContext();
+    const url = "http://127.0.0.1:52621";
+    let ready = false;
+    for (let i = 0; i < 150; i++) {
+      try { if ((await context.request.get(url + "/api/health", {timeout: 1000})).ok()) { ready = true; break; } } catch {}
+      await pause(100);
+    }
+    assert(ready, "VPN20 did not start");
+    assert.equal((await context.request.post(url + "/api/setup", {data: {username: "admin", password: "tailcat-browser-test-password", endpointHost: "localhost"}})).status(), 201);
+    const page = await context.newPage();
+    const errors = []; page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url + "/settings");
+    await page.getByRole("heading", {name: "Kết nối Tailcat", exact: true}).waitFor();
+    assert.equal(await page.getByLabel("Mật khẩu relay", {exact: true}).count(), 0);
+    await page.goto(url + "/peers");
+    await page.getByLabel("Tên thiết bị", {exact: true}).fill("Android test");
+    await page.getByLabel("Nền tảng", {exact: true}).selectOption("android");
+    const response = page.waitForResponse(r => r.url() === url + "/api/tailcat/invites" && r.request().method() === "POST");
+    await page.getByRole("button", {name: "Tạo mã mời", exact: true}).click();
+    assert.equal((await response).status(), 503);
+    await page.getByRole("alert").filter({hasText: "VPN20_TRANSPORT=tailcat"}).waitFor();
+    await page.setViewportSize({width: 390, height: 844});
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile page overflows");
+    if (process.env.VPN20_UI_SCREENSHOT) await page.screenshot({path: process.env.VPN20_UI_SCREENSHOT});
+    assert.deepEqual(errors, []);
+    console.log("Tailcat settings, Android/Windows invite form, actionable startup error, mobile layout PASS");
+  } finally {
+    if (browser) await browser.close();
+    server.kill();
+    await new Promise(resolve => { if (server.exitCode !== null) resolve(); else server.once("exit", resolve); });
+    assert.equal(path.dirname(work), path.resolve(os.tmpdir()));
+    fs.rmSync(work, {recursive: true, force: true});
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

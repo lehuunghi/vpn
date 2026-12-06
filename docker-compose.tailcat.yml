@@ -1,0 +1,27 @@
+# Standalone Tailcat deployment. No WireGuard UDP port is published.
+# Dashboard is accessible only from the Docker host by default.
+services:
+  vpn20:
+    image: ghcr.io/lehuunghi/vpn20:latest
+    build: .
+    container_name: vpn20
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.src_valid_mark: 1
+      net.ipv4.conf.all.rp_filter: 2
+      net.ipv4.conf.default.rp_filter: 2
+    environment:
+      VPN20_TRANSPORT: tailcat
+      VPN20_DB: ${VPN20_DB:-/data/vpn20.db}
+      VPN20_ENDPOINT: localhost
+      VPN20_SUBNET: 10.8.0.0/24
+      VPN20_HTTP_LISTEN: ":51821"
+    ports:
+      - "${VPN20_ADMIN_BIND:-127.0.0.1}:51821:51821/tcp"
+    volumes:
+      - vpn20-data:/data
+volumes:
+  vpn20-data:
+    name: ${VPN20_DATA_VOLUME:-vpn20-data}

@@ -23,24 +23,9 @@ Windows có máy chủ RDP. Chưa kiểm thử trực tiếp mọi edition/thi�
 
 ## Chuẩn bị mạng cho mọi cách cài
 
-Nếu máy chủ sau NAT/CGNAT, có thể dùng VPS relay thay chuyển tiếp UDP 51820 trên
-router. Từ **1.4.0**, bộ cài Windows x64/x86, Linux và image Docker đã tích hợp
-client relay; không cần tải frpc riêng trên máy VPN20.
+Máy chủ sau NAT/CGNAT dùng [VPN20 Client qua Tailcat](tailcat.md): không mở cổng router, không cần VPS relay riêng hoặc tài khoản Tailscale. Chọn Android/Windows trong luồng tạo mã mời. VPS relay cũ đã được ngừng; khi nâng cấp giữ database và ghép lại thiết bị theo hướng dẫn Tailcat.
 
-1. Cài hoặc cập nhật [relay trên VPS](../deploy/relay/README.md) lên **1.1.1**.
-   Sau domain, đặt và xác nhận mật khẩu relay (nhập ẩn, tối thiểu 12 ký tự).
-   Chờ thông báo **Đã cài VPN20 relay 1.1.1**; dòng Domain/TCP/UDP chưa báo cài xong.
-2. Mở **Cài đặt → Server relay**, bật **Dùng server relay**, nhập domain VPS
-   và mật khẩu vừa đặt. Bấm **Cập nhật relay**; không tải ZIP hay cài client riêng.
-3. Chờ trạng thái **Đã kết nối relay**, tải lại .conf hoặc quét lại QR trên từng
-   thiết bị. Endpoint đã chứa domain và cổng UDP được VPS cấp.
-
-VPS tự cấp khóa và cổng riêng cho từng máy. Mật khẩu chỉ dùng khi đăng ký,
-không được lưu trong VPN20. Khóa riêng giữ trong cơ sở dữ liệu qua nâng cấp/khởi động
-lại. Khi tắt relay, cấu hình xuất ra dùng lại điểm kết nối trực tiếp; các tệp đã
-cài trên thiết bị cần tải lại. DDNS/SSL quản trị vẫn hoạt động riêng.
-Relay chuyển UDP WireGuard; trang quản trị giữ cổng hiện tại, mặc định 51821.
-Máy VPN20 1.3.0 đã kết nối relay tiếp tục dùng khóa/cổng đã lưu sau nâng cấp.
+Phần tên miền/HTTPS và mở UDP dưới đây dành cho kết nối WireGuard trực tiếp tùy chọn.
 
 Để cấp tên **ten.vpn.20.com.vn** và SSL tự động chỉ bằng một nút trong
 Cài đặt, xem [Subdomain và HTTPS tự động](subdomain.md). Tính năng dùng

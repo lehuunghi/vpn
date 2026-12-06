@@ -134,7 +134,7 @@ CREATE INDEX IF NOT EXISTS audit_at ON audit(at);
 `
 
 func (s *Store) migrate(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, schema); err != nil {
+	if _, err := s.db.ExecContext(ctx, schema+tailcatSchema); err != nil {
 		return fmt.Errorf("apply schema: %w", err)
 	}
 	return nil

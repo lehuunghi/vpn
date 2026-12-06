@@ -18,6 +18,7 @@ import (
 
 // Config is the process configuration.
 type Config struct {
+	Tailcat                                                                      bool
 	UpdateMode, UpdateDockerSocket, UpdateDockerContainer, UpdateCertificateSHA1 string
 	UpdatePrerelease                                                             bool
 	WindowsNetworkMode                                                           string
@@ -115,6 +116,13 @@ func envDuration(key string, def time.Duration) (time.Duration, error) {
 func FromEnv() (*Config, error) {
 	var errs []error
 	c := &Config{}
+	switch strings.ToLower(env("VPN20_TRANSPORT", "direct")) {
+	case "tailcat":
+		c.Tailcat = true
+	case "direct":
+	default:
+		errs = append(errs, errors.New("VPN20_TRANSPORT: must be direct or tailcat"))
+	}
 	c.UpdateMode = strings.ToLower(env("VPN20_UPDATE_MODE", "auto"))
 	switch c.UpdateMode {
 	case "auto", "disabled", "windows", "systemd", "docker":

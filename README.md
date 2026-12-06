@@ -30,13 +30,11 @@ ngay trên cổng quản trị **TCP 51821**, không mở cổng HTTPS riêng.
 Quản trị dịch vụ cần nâng Worker lên 0.2.1 một lần; xem
 [hướng dẫn subdomain và SSL](docs/subdomain.md).
 
-Máy VPN20 sau NAT/CGNAT có thể dùng **[bộ cài relay riêng trên VPS](deploy/relay/README.md)**
-để kết nối WireGuard mà không mở UDP 51820 trên router. Bộ cài tự cấu hình TLS,
-dịch vụ và profile kết nối cho từng máy VPN20.
-Từ VPN20 **1.4.0**, vào **Cài đặt → Server relay**, bật **Dùng server relay**,
-nhập domain và mật khẩu tự đặt khi cài relay VPS **1.1.1**. Không cần tải ZIP.
-Mỗi máy tự nhận khóa và cổng UDP riêng. Client relay có sẵn trong bộ cài
-Windows/Linux và Docker; tệp .conf và mã QR tự dùng Endpoint của relay.
+Máy VPN20 sau NAT/CGNAT có thể dùng **[VPN20 Client qua Tailcat](docs/tailcat.md)**
+để kết nối Android/Windows mà không mở cổng inbound router, không cần VPS relay
+riêng hoặc tài khoản Tailscale. Có QR mời một lần, khóa sinh ở thiết bị, split
+tunnel VPN/LAN và APK Android ARM64 thử nghiệm. VPS relay cũ đã ngừng chạy;
+giữ nguyên dữ liệu và ghép lại thiết bị theo hướng dẫn nâng cấp.
 
 ## Cài trực tiếp trên Windows
 
