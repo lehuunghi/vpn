@@ -1,6 +1,8 @@
 # VPN20 Client qua Tailcat (bản thử nghiệm)
 
-Tailcat được ghim `v0.8.0` (commit `87a9943e4df8b44f60bbfeba39126311a793db05`).
+Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500`
+(commit `1fde7741650034bd33085d2856b74188d9edf178`). Bản này sửa đường trực tiếp
+cũ còn lưu khi client khởi động lại với cùng khóa; không cần đổi danh tính thiết bị.
 Đã đọc API trong phiên bản này: `Server.OnUDP`, `Client.DialUDPPort`,
 `Client.DialTCPPort`, `Server.PeerKey`, `AllowClient`, `DisconnectClient`,
 `Client.DiscoPing`. Không dùng `tailcat forward` để vận chuyển WireGuard.
@@ -107,7 +109,7 @@ với peer WireGuard trong database. Tắt/xóa peer/peer hết hạn chặn c�
 Tailcat và từng datagram của flow đã mở; flow bị đóng và disconnect trong tối
 đa khoảng một giây. Bật lại peer cho phép kết nối lại với cùng danh tính.
 
-Tailcat v0.8.0 có `MaxUDPPayload=1232`. Frame VPN20 v1 có header 12 byte, payload
+Phiên bản Tailcat đã ghim có `MaxUDPPayload=1232`. Frame VPN20 v1 có header 12 byte, payload
 1220, chia/ghép gói WireGuard trước khi gửi; timeout ghép 5 giây, tối đa 16 gói
 đang ghép/flow và 65535 byte/gói. Giữ nguyên ranh giới datagram, không dùng TCP
 để chở WireGuard. MTU client 1280, hỗ trợ gói IPv6 tối thiểu. Mất một fragment

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Tailcat v0.8.0 permits 1232-byte UDP payloads. A VPN20 frame has a
+// Tailcat permits 1232-byte UDP payloads. A VPN20 frame has a
 // 12-byte header. Fragmentation happens before Tailcat, preserving WG packets.
 const payloadSize = 1220
 const maxPacket = 65535

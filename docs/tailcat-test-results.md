@@ -1,5 +1,11 @@
 # Kết quả kiểm tra VPN20 Tailcat — 06/12/2026
 
+Bổ sung khi đóng gói Windows: đã ghim Tailcat tại commit
+`1fde7741650034bd33085d2856b74188d9edf178` để sửa việc giữ đường UDP trực tiếp
+cũ sau khi client khởi động lại cùng danh tính. Bài WireGuard/LAN trực tiếp đã
+chạy lặp 6 lần thành công với bản sửa này. Các kết quả v0.8.0 dưới đây là
+ảnh chụp kiểm tra bản cơ sở trước khi bổ sung bộ cài Windows đầy đủ.
+
 Môi trường thực hiện: Windows amd64; Go 1.27.4, Tailcat v0.8.0,
 gomobile/gobind `v0.0.0-20261202152028-1141fba19917`, JDK 21.0.9,
 Gradle 8.11.1, Android SDK 35, NDK 27.2.12479018.

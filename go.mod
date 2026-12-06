@@ -11,7 +11,7 @@ require (
 	github.com/mholt/acmez/v3 v3.1.7
 	github.com/miekg/dns v1.1.73
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	github.com/tailscale/tailcat v0.8.0
+	github.com/tailscale/tailcat v0.8.1-0.20261202035541-1fde77416500
 	github.com/tailscale/wf v0.0.0-20240214030419-6fbb0a674ee6
 	github.com/vishvananda/netlink v1.3.1
 	go.uber.org/zap v1.28.0

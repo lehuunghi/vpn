@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: windows-setups-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build-and-install:
     runs-on: windows-latest
