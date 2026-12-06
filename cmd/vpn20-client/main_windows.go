@@ -168,10 +168,8 @@ func bridgeLoop(ctx context.Context, p profile) {
 				attempts = 0
 			}
 			reportedError := lastError
-			if p.Internet {
-				if err := preferTunnelDNS(); err != nil {
-					reportedError = "windows_routes"
-				}
+			if err := preferTunnelDNS(p.Internet); err != nil {
+				reportedError = "windows_routes"
 			}
 			writeTransportState(path, reportedError, attempts, session.Stats())
 			if path == "direct" || path == "relay" {

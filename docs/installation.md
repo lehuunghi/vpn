@@ -1,4 +1,4 @@
-# Cài đặt VPN20 Server 1.5.4 — Tailcat duy nhất
+# Cài đặt VPN20 Server 1.6.0 — Tailcat duy nhất
 
 VPN20 Server và VPN20 Client kết nối qua Tailcat. WireGuard chỉ là lớp mã hóa
 nội bộ. Không mở UDP WireGuard, không có tệp cấu hình trực tiếp để phát cho
@@ -12,15 +12,15 @@ runtime/driver cần thiết. Dashboard quản trị mặc định ở cổng TC
 
 ## Linux
 
-Tải `VPN20-1.5.4-linux-amd64.tar.gz` hoặc `VPN20-1.5.4-linux-arm64.tar.gz` tại
-[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.5.4).
+Tải `VPN20-1.6.0-linux-amd64.tar.gz` hoặc `VPN20-1.6.0-linux-arm64.tar.gz` tại
+[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.6.0).
 Cần systemd, root, nftables và hỗ trợ WireGuard trong kernel; nếu kernel không
 hỗ trợ, cài wireguard-go để dùng backend userspace.
 
 Trong checkout mã nguồn:
 
 ```sh
-sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.5.4-linux-amd64.tar.gz
+sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.6.0-linux-amd64.tar.gz
 ```
 
 Dữ liệu trong `/var/lib/vpn20`, cấu hình dịch vụ trong `/etc/vpn20/vpn20.env`.
@@ -51,6 +51,11 @@ ra Internet. Docker cần `NET_ADMIN` và nftables trong image để giới hạ
 Split tunnel giữ Internet và DNS thông thường trên mạng hiện tại. Chọn subnet
 VPN/LAN không trùng mạng phía Client. MTU nội bộ cố định 1280.
 
+Windows Client 1.6.0 có thể chọn **Dùng Internet qua Server**; mặc định vẫn
+chỉ VPN/LAN. Có tùy chọn bật/tắt khởi động cùng Windows và tự kết nối,
+được giữ qua nâng cấp. Android có thể bật VPN luôn bật trong cài đặt Android;
+không bật chặn kết nối ngoài VPN nếu muốn Internet tiếp tục đi ngoài tunnel.
+
 ## Nâng cấp và phục hồi
 
 Sao lưu thư mục dữ liệu, chạy bộ cài/gói mới vào vị trí cũ và giữ volume.
@@ -72,7 +77,7 @@ Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm 
 với kiểm thử trên thiết bị thật.
 
 Hướng dẫn truy cập LAN: [Truy cập LAN](lan-access.md). Cập nhật Server và
-Client lên 1.5.4, cài đè APK release để giữ cấu hình. Android bổ sung mạng
+Client lên 1.6.0, cài đè APK release để giữ cấu hình. Android bổ sung mạng
 ngay trong app rồi lưu/kết nối lại; xem [hướng dẫn Android](android-lan-recovery.md).
 Windows ghép lại bằng mã mới nếu cần nhận tuyến mới hoặc sửa danh tính;
 xem [hướng dẫn Windows](windows-client-recovery.md). Không xóa khóa hay dữ liệu cũ.

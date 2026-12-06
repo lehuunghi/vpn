@@ -1,13 +1,18 @@
-# Android và kiến trúc Tailcat của VPN20 1.5.4
+# Android và kiến trúc Tailcat của VPN20 1.6.0
 
 VPN20 chỉ kết nối qua Tailcat, không cần tài khoản hay ứng dụng Tailscale.
 Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500` tại commit
 `1fde7741650034bd33085d2856b74188d9edf178`; dùng API UDP `Server.OnUDP` và
 `Client.DialUDPPort`, không dùng chuyển tiếp TCP để chở WireGuard.
 
+Từ 1.6.0 dùng bản sao nguồn ghim trong `third_party/tailcat` với thay đổi
+tích hợp được ghi tại [VPN20-PATCHES.md](../third_party/tailcat/VPN20-PATCHES.md).
+API opt-in giữ netns bật cho Android/Windows nhúng VPN, thay vì bị upstream
+tắt lại lúc tạo engine hoặc chọn DERP. Giao thức, khóa và framing không đổi.
+
 ## Cài Android
 
-1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-android-arm64.apk).
+1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-android-arm64.apk).
 2. Nếu đang dùng APK debug cũ, gỡ bản cũ trước vì chữ ký release khác. Cài APK mới.
 3. Trên Server, Thiết bị → Thêm thiết bị → Tạo mã mời.
 4. Mở VPN20 Client, quét QR, cho phép camera rồi cấp quyền VPN của Android.
@@ -15,7 +20,9 @@ Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500` tại commit
 
 Yêu cầu Android 8 trở lên, ARM64. Khóa riêng được tạo trên điện thoại và cấu
 hình mã hóa bằng Android Keystore; tắt backup. Split tunnel vào VPN/LAN riêng,
-giữ Internet hiện tại. Full tunnel/Always-on chưa nằm trong phạm vi bản này.
+giữ Internet hiện tại. Android hỗ trợ VPN luôn bật qua cài đặt hệ thống;
+chưa có tùy chọn full tunnel trên Android. Windows có ô dùng Internet qua
+Server, xem [hướng dẫn Windows](windows-client-recovery.md).
 
 ## Duy trì kết nối nền
 
@@ -29,8 +36,7 @@ Trong app chọn **Cho phép chạy nền**, cho phép thông báo và chấp th
 tối ưu pin. Với máy có quản lý pin riêng, đặt VPN20 thành **Không hạn chế** và
 cho phép tự khởi động trong cài đặt của hãng. Android có thể trì hoãn hoặc
 chặn hoạt động nền; Buộc dừng, thu hồi quyền VPN hoặc tắt máy sẽ dừng kết nối.
-Không hứa duy trì kết nối khi hệ điều hành đã chặn ứng dụng. Đây chưa phải
-chế độ Always-on/lockdown của Android. Xem [quy định Doze của Android](https://developer.android.com/training/monitoring-device-state/doze-standby).
+Không hứa duy trì kết nối khi hệ điều hành đã chặn ứng dụng. Có thể bật VPN luôn bật trong cài đặt Android; không bật chặn kết nối ngoài VPN khi dùng split tunnel. Xem [quy định Doze của Android](https://developer.android.com/training/monitoring-device-state/doze-standby).
 
 ## Luồng kết nối
 
@@ -47,16 +53,16 @@ Máy chủ lưu riêng danh tính Tailcat cho ghép thiết bị và đường V
 Server. Danh tính Tailcat được gắn với peer. Tắt/xóa peer thu hồi cả hai quyền.
 Database, khóa và IP cũ được giữ qua nâng cấp.
 
-Mã mời 1.5.4 dùng chung cho các VPN20 Client, không chọn hệ điều hành. Cập nhật
-Server và Client lên 1.5.4 để dùng mã chung. Linux/macOS sau này có thể dùng
+Mã mời 1.6.0 dùng chung cho các VPN20 Client, không chọn hệ điều hành. Cập nhật
+Server và Client lên 1.6.0 để dùng mã chung. Linux/macOS sau này có thể dùng
 cùng giao thức ghép; bản này chưa có ứng dụng Client cho hai hệ điều hành đó.
 
 ## Sửa lỗi Android mới
 
 Bản 1.5.1 thiếu AndroidX Core mà màn hình quét QR cần, gây NoClassDefFoundError
-ngay khi mở camera. Bản 1.5.4 bổ sung thư viện runtime và bài kiểm tra camera
+ngay khi mở camera. Bản 1.6.0 bổ sung thư viện runtime và bài kiểm tra camera
 thật trong giả lập. Các sửa lỗi native/ELF từ bản trước tiếp tục được giữ.
-Bản 1.5.4 liên kết Tailcat và mã upstream `golang.zx2c4.com/wireguard` vào cùng
+Bản 1.6.0 liên kết Tailcat và mã upstream `golang.zx2c4.com/wireguard` vào cùng
 một `libgojni.so`, dùng một `VpnService` quản lý TUN. Vẫn dùng thư viện
 Config/crypto Java chính thức của WireGuard; không nạp `libwg-go.so` thứ hai.
 
@@ -93,11 +99,11 @@ Build bắt buộc link `-linkmode=external -extldflags=-Wl,-z,max-page-size=163
 runtime Go thứ hai. Kiểm tra ZIP alignment bằng `zipalign -c -P 16 4` và chữ
 ký bằng `apksigner verify --print-certs`.
 
-Chứng thư Android release 1.5.4, SHA-256:
+Chứng thư Android release 1.6.0, SHA-256:
 `26dd96cb60127a32b71eefda7795bc53178cc670d830557f9a646979afff9744`.
 
 Xem [báo cáo](tailcat-test-results.md) để biết bản nào đã chạy trên giả lập,
 thiết bị thật và phần kiểm thử mạng di động còn thiếu.
 
-Thêm LAN trên Android 1.5.4 và kiểm tra dịch vụ: [hướng dẫn Android](android-lan-recovery.md).
-Kết quả giả lập/thiết bị thật được tách rõ trong [báo cáo 1.5.4](lan-test-results-1.5.4.md).
+Thêm LAN trên Android 1.6.0 và kiểm tra dịch vụ: [hướng dẫn Android](android-lan-recovery.md).
+Kết quả giả lập/thiết bị thật được tách rõ trong [báo cáo 1.6.0](lan-test-results-1.6.0.md).

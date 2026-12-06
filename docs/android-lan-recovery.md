@@ -1,13 +1,13 @@
-# Android 1.5.4: thêm mạng LAN và kiểm tra dịch vụ
+# Android 1.6.0: thêm mạng LAN và kiểm tra dịch vụ
 
-Cài [APK release ARM64 1.5.4](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-android-arm64.apk)
-đè lên APK release 1.5.1–1.5.3. Cùng khóa ký nên cấu hình được giữ. Nếu đã
+Cài [APK release ARM64 1.6.0](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-android-arm64.apk)
+đè lên APK release 1.5.1–1.5.4. Cùng khóa ký nên cấu hình được giữ. Nếu đã
 cài app có tên VPN20 Client TEST, đó là package riêng: dùng app release và
 mã mời mới; không sao chép khóa riêng giữa hai app.
 
 ## Trường hợp Server 192.168.88.66, máy LAN 192.168.88.77
 
-1. Cập nhật Server lên 1.5.4 và giữ thư mục dữ liệu. Từ chính Server, kiểm
+1. Cập nhật Server lên 1.6.0 và giữ thư mục dữ liệu. Từ chính Server, kiểm
    tra dịch vụ đích trên `192.168.88.77` dùng được. Không cần mở cổng router.
 2. Trong dashboard, lưu `192.168.88.0/24` ở các mạng LAN nếu subnet mask
    thực tế là 255.255.255.0. Thiết bị ghép mới sẽ nhận tuyến này.
@@ -47,8 +47,34 @@ Cho phép thông báo VPN và chọn **Cho phép chạy nền** để mở thi�
 tiết kiệm pin của Android. Một VpnService foreground giữ VPN khi đóng giao
 diện. Chính sách từng hãng vẫn có thể dừng app; **Buộc dừng** dừng VPN.
 
+## Chuyển app rồi hiện Chờ WireGuard bắt tay
+
+Bản 1.6.0 sửa tích hợp socket: Tailcat upstream tắt netns vì không tự tạo
+VPN hệ thống; VPN20 bật bảo vệ cho mọi lần chọn vùng, khởi tạo và kết nối
+lại. UDP/STUN, DERP và DNS/HTTPS điều khiển phải dùng mạng thật, không bị
+đưa ngược vào VPN. App chọn một mạng nền đang hoạt động; thay đổi của mạng
+không được dùng không tự phá phiên hiện hành.
+
+Dịch vụ giữ CPU bằng lease có giới hạn trong khi VPN được yêu cầu, kể cả
+màn hình tắt. Ngắt hoặc thu hồi quyền giải phóng lease. Điều này có thể
+tăng sử dụng pin. Khi đổi mạng hoặc bắt tay cũ hết hạn, app chủ động yêu
+cầu bắt tay; nếu đường Tailcat còn tốt nhưng WireGuard không hồi phục,
+tái tạo tunnel với cùng khóa/tuyến, không tự tạo peer mới.
+
+Để Android tự khôi phục dịch vụ, ghép trước rồi bấm **Thiết lập VPN luôn
+bật** → chọn VPN20/bánh răng → bật **VPN luôn bật**. Không bật **Chặn kết
+nối không qua VPN** khi vẫn muốn Internet đi ngoài VPN trong split tunnel.
+Khi VPN luôn bật đang hoạt động, muốn Ngắt phải tắt tùy chọn đó trong cài
+đặt Android trước. Thêm VPN20 vào mục Pin không hạn chế/tự khởi động của
+hãng nếu có. Không thể bảo đảm 100% khi mất sóng, mất Internet, Buộc dừng
+hoặc chính sách hệ thống/OEM chặn tiến trình.
+
+Chưa có dữ liệu trên điện thoại thật để kết luận đây là nguyên nhân duy
+nhất của lỗi người dùng. Kiểm thử mới phải đưa app ra nền, mở app khác,
+tắt màn hình/Doze lâu hơn 180 giây rồi truyền lại LAN; xem báo cáo bên dưới.
+
 Phạm vi đã kiểm thử và giới hạn thiết bị thật:
-[Báo cáo 1.5.4](lan-test-results-1.5.4.md). Hướng dẫn tổng quát:
+[Báo cáo 1.6.0](lan-test-results-1.6.0.md). Hướng dẫn tổng quát:
 [Truy cập LAN](lan-access.md). Build APK release theo [Tailcat](tailcat.md);
 không commit khóa ký. Script `packaging/android/build-offline-lan-test.ps1`
 chỉ tạo app TEST ký debug để phát triển, không phải gói release.

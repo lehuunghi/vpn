@@ -23,11 +23,11 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
    Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
-3. Trên Android 1.5.4 đã ghép, mở **Mạng LAN**, nhập `192.168.88.0/24`
+3. Trên Android 1.6.0 đã ghép, mở **Mạng LAN**, nhập `192.168.88.0/24`
    rồi **Lưu LAN và kết nối lại**; không cần tạo peer mới chỉ để thêm tuyến.
-   Windows nhận tuyến từ Server khi ghép: tạo mã mời mới rồi ghép lại.
+   Windows 1.6.0 có ô **LAN bổ sung**: nhập cùng CIDR rồi bấm Kết nối.
    Chỉ bấm Ngắt/Kết nối không tải tuyến mới từ Server. Cài đè APK release
-   1.5.4 lên bản release cũ để giữ cấu hình.
+   1.6.0 lên bản release cũ để giữ cấu hình.
 4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
    `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
    khác phải nhập đúng, ví dụ `https://192.168.88.77:8443`.
@@ -74,7 +74,7 @@ Kiểm tra theo thứ tự, giữ nguyên cấu hình đang hoạt động nếu
    không phải bước cần thiết. Chỉ cho phép dịch vụ cần dùng từ Server/LAN
    tương ứng trên **máy đích**, không forward dịch vụ ra Internet.
 2. **Server tới được, Android không tới được:** xem tuyến trong **Mạng LAN**
-   của APK 1.5.4, bổ sung LAN và lưu/kết nối lại. Dùng **Kiểm tra qua VPN**
+   của APK 1.6.0, bổ sung LAN và lưu/kết nối lại. Dùng **Kiểm tra qua VPN**
    với đúng dịch vụ đích; HTTP phải có phản hồi mới chứng minh web trả dữ liệu.
    [Hướng dẫn Android chi tiết](android-lan-recovery.md). So sánh tên thiết
    bị/IP VPN để tránh xem nhầm peer cũ. Thử bằng IP trước tên máy.
@@ -125,7 +125,7 @@ cổng WireGuard ra router để sửa việc này.
 
 ## Đường LAN bị khựng hoặc rất chậm
 
-Cập nhật **cả Server và Client lên 1.5.4**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
+Cập nhật **cả Server và Client lên 1.6.0**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
 khi mất mảnh: trước đây 16 gói thiếu mảnh có thể làm rơi cả gói mới/ACK TCP
 trong tối đa 5 giây. Đồng thời bỏ SQLite khỏi đường xử lý từng gói và tăng
 buffer UDP loopback. Đã tái hiện bằng kiểm thử mất mảnh và truyền 5,6 MB.

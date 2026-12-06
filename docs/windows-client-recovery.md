@@ -1,8 +1,57 @@
-# Windows Client 1.5.4: ghép lại và khay hệ thống
+# Windows Client 1.6.0: ghép lại và khay hệ thống
 
-Cài [Windows Client x64 1.5.4](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-windows-x64-setup.exe)
+Cài [Windows Client x64 1.6.0](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-windows-x64-setup.exe)
 đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
 Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
+
+## Internet qua Server và mạng LAN
+
+Mặc định chỉ VPN/LAN qua Server; IP Internet vẫn của mạng Client. Muốn dùng
+Internet của Server, tích **Dùng Internet qua Server** rồi bấm **Kết nối**.
+DNS dùng cấu hình do Server cấp, hoặc DNS IPv4 dự phòng nếu ghép từ bản cũ.
+Bỏ tích rồi Kết nối để trở lại chế độ chỉ LAN. Giữ nguyên khóa/peer và
+cấu hình ghép gốc; tùy chọn được lưu cho các lần kết nối sau.
+
+Nếu cấu hình cũ thiếu LAN, nhập `192.168.88.0/24` vào **LAN bổ sung** rồi
+bấm Kết nối. Có thể dùng `192.168.88.77/32` để thử riêng máy đích. Không
+cần ghép lại chỉ để thêm LAN. Chỉ nhận IPv4 riêng; tránh trùng subnet với
+mạng hiện tại. Mọi cổng TCP/UDP theo tuyến đó, nhưng máy đích cần có dịch
+vụ và firewall cho phép nguồn Server `192.168.88.66`.
+
+Trong chế độ Internet qua Server, cả hai họ IPv4/IPv6 đều có tuyến VPN.
+Nếu Server chưa cấp IPv6, Client không dùng Internet IPv6 trực tiếp mà dùng
+IPv4. Server có IPv6 cần có đường ra và cấu hình IPv6 phù hợp. Đây không
+phải chế độ kill-switch: khi ngắt VPN hoặc dịch vụ tunnel dừng, Internet
+thông thường trở về mạng hiện tại. Các kết nối LAN ngay trên mạng Client
+có tuyến cụ thể hơn vẫn có thể đi trực tiếp.
+
+## Bật hoặc tắt khởi động cùng Windows
+
+Ô **Khởi động cùng Windows và tự kết nối** áp dụng ngay, không cần bấm
+Kết nối và không dừng phiên VPN hiện hành:
+
+- Bật: dịch vụ tự kết nối khi Windows khởi động, không cần mở app. Giao
+  diện xuống khay khi tài khoản quản trị đã bật tùy chọn này đăng nhập.
+- Tắt: bỏ tự khởi động dịch vụ/tunnel và tác vụ mở giao diện. Sau khi
+  khởi động lại máy, mở shortcut rồi Kết nối thủ công khi cần.
+- **Ngắt kết nối** dừng phiên hiện tại. Nếu vẫn bật tự khởi động, lần
+  khởi động máy tiếp theo sẽ tự kết nối lại. Muốn giữ tắt qua reboot,
+  bỏ tích tùy chọn khởi động.
+- Nâng cấp/repair giữ lựa chọn bật/tắt. Gỡ app xóa tác vụ khởi động của
+  VPN20, giữ dữ liệu và khóa để cài lại. Không thay tác vụ của chương trình khác.
+
+Lệnh PowerShell Administrator tương ứng:
+
+```powershell
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" connect --internet=true --lan=192.168.88.0/24
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" connect --internet=false
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" autostart false
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" autostart true
+```
+
+Lệnh `connect` không có cờ giữ các tùy chọn đã lưu. JSON `status` bổ sung
+`internetViaServer`, `localLanRoutes`, `routes` và `autoStart` để đối chiếu;
+không xuất profile, mã mời hoặc khóa riêng.
 
 ## Khi bản 1.5.3 chỉ báo Đang kết nối lại
 
@@ -36,6 +85,7 @@ loại bằng mã cố định, không xuất địa chỉ Tailcat chứa bí m�
 | `local_udp_busy` | Tiến trình khác đang giữ cổng UDP loopback; kiểm tra đúng lúc cầu chạy |
 | `profile_invalid` | Ghép lại bằng gói mời mới |
 | `wireguard_handshake` | Tailcat đã có đường nhưng WireGuard chưa bắt tay; kiểm tra peer và cập nhật hai đầu |
+| `windows_routes` | Chưa cấu hình được tuyến/DNS/tunnel Windows; thử kết nối lại bằng Administrator hoặc repair bộ cài |
 
 Phản hồi cũ `UDP51830_FREE` không chứng minh có xung đột cổng. Trạng thái
 dịch vụ chạy cũng không chứng minh có đường truyền. Chưa xác định một
@@ -50,7 +100,7 @@ giữ VPN. Icon tự đăng ký lại khi Explorer tạo lại taskbar. Nếu sh
 sẵn sàng, cửa sổ vẫn có trên taskbar để mở lại.
 
 Kết quả kiểm thử GUI, dịch vụ, cài/nâng cấp và truyền LAN:
-[Báo cáo 1.5.4](lan-test-results-1.5.4.md). Bộ cài VPN20 chưa ký Authenticode;
+[Báo cáo 1.6.0](lan-test-results-1.6.0.md). Bộ cài VPN20 chưa ký Authenticode;
 runtime/driver giữ chữ ký chính thức. Đối chiếu SHA-256 trên trang release.
 Script `packaging/windows-client/build-offline-test.ps1` chỉ dành cho bản
 TEST phát triển. Không chạy kiểm thử driver/cài đặt trên máy đang dùng VPN.

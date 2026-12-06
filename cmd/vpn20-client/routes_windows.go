@@ -20,7 +20,7 @@ type connectOptions struct {
 	lan      *string
 }
 
-func preferTunnelDNS() error {
+func preferTunnelDNS(full bool) error {
 	iface, err := net.InterfaceByName(tunnelName)
 	if err != nil {
 		return nil
@@ -33,6 +33,17 @@ func preferTunnelDNS() error {
 		row, err := luid.IPInterface(family)
 		if err != nil {
 			return err
+		}
+		if !full {
+			if row.UseAutomaticMetric || row.Metric != 1 {
+				continue
+			}
+			row.UseAutomaticMetric = true
+			row.Metric = 0
+			if err = row.Set(); err != nil {
+				return err
+			}
+			continue
 		}
 		if !row.UseAutomaticMetric && row.Metric == 1 {
 			continue

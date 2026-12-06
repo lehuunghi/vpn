@@ -1,15 +1,15 @@
-# VPN20 1.5.4 — Windows Server và Client
+# VPN20 1.6.0 — Windows Server và Client
 
 Dành cho Windows 10/11 và Windows Server Intel/AMD 64 bit. Chỉ dùng Tailcat;
 không cần tài khoản Tailscale, mở cổng router hoặc tự cài WireGuard.
 
 ## Tải bộ cài
 
-- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Server-1.5.4-windows-x64-setup.exe)
-- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-windows-x64-setup.exe)
-- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.4)
+- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Server-1.6.0-windows-x64-setup.exe)
+- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-windows-x64-setup.exe)
+- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.6.0)
 
-File `VPN20-1.5.4-windows-x64-setup.exe` trên trang phát hành là bản sao
+File `VPN20-1.6.0-windows-x64-setup.exe` trên trang phát hành là bản sao
 nguyên byte của bộ cài Server, giữ tương thích trình cập nhật bản cũ.
 Máy khách dùng file có tên `VPN20-Client`.
 
@@ -32,6 +32,13 @@ WireGuard nhận dữ liệu nội bộ từ cầu Tailcat. Không forward UDP 5
 2. Đồng ý UAC; bấm Ghép thiết bị rồi chọn gói mời còn hạn.
 3. App tự tạo khóa, ghép và kết nối. Các lần sau bấm Kết nối/Ngắt kết nối.
 4. Đã kết nối · Trực tiếp hoặc Qua relay cần cả Tailcat và bắt tay VPN thành công.
+
+Tích **Dùng Internet qua Server** rồi Kết nối để chuyển Internet qua máy
+chủ. Bỏ tích để chỉ VPN/LAN đi qua máy chủ. Ô **LAN bổ sung** nhận ví dụ
+`192.168.88.0/24` cho cấu hình đã ghép. Ô **Khởi động cùng Windows và tự
+kết nối** có thể bật/tắt ngay, không ngắt phiên VPN hiện tại. Khi bật, VPN
+tự kết nối lúc Windows khởi động; giao diện mở xuống khay lúc đăng nhập.
+Chi tiết và giới hạn IPv6: [tùy chọn Windows](windows-client-recovery.md).
 
 Client chạy dịch vụ tự khởi động và kết nối lại; có thể đóng cửa sổ giao diện.
 Ngắt kết nối sẽ giữ trạng thái tắt qua lần khởi động sau. Runtime WireGuard riêng
@@ -61,7 +68,7 @@ thiết bị trên Server trước khi xóa hẳn dữ liệu. Không sao chép 
 
 - Mã mời hết hạn/đã dùng: tạo mã mới.
 - Đang kết nối lại: kiểm tra Internet hai đầu, Server và quyền thiết bị.
-  Bản 1.5.4 hiển thị giai đoạn lỗi và cho ghép lại bằng mã mới;
+  Bản 1.6.0 hiển thị giai đoạn lỗi và cho ghép lại bằng mã mới;
   [hướng dẫn phục hồi và khay hệ thống](windows-client-recovery.md).
 - LAN không truy cập được: kiểm tra tuyến LAN và firewall dịch vụ đích; tránh trùng subnet.
 - Server không khởi động: xem `%ProgramData%\VPN20\install-error.txt` và `vpn20.log`.
