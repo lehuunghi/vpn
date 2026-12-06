@@ -59,7 +59,11 @@ Dịch vụ giữ CPU bằng lease có giới hạn trong khi VPN được yêu 
 màn hình tắt. Ngắt hoặc thu hồi quyền giải phóng lease. Điều này có thể
 tăng sử dụng pin. Khi đổi mạng hoặc bắt tay cũ hết hạn, app chủ động yêu
 cầu bắt tay; nếu đường Tailcat còn tốt nhưng WireGuard không hồi phục,
-tái tạo tunnel với cùng khóa/tuyến, không tự tạo peer mới.
+tái tạo cầu UDP và WireGuard với cùng khóa/tuyến, không tự tạo peer mới.
+Khi tuyến vẫn đúng, giữ nguyên interface VPN của Android trong lúc phục
+hồi để tránh khoảng trống định tuyến. Chỉ báo Đã kết nối khi Android đã
+áp dụng IP và đủ tuyến của profile. Thay đổi mạng LAN sẽ tạo lại interface
+để áp dụng tuyến mới.
 
 Để Android tự khôi phục dịch vụ, ghép trước rồi bấm **Thiết lập VPN luôn
 bật** → chọn VPN20/bánh răng → bật **VPN luôn bật**. Không bật **Chặn kết
@@ -70,8 +74,9 @@ hãng nếu có. Không thể bảo đảm 100% khi mất sóng, mất Internet,
 hoặc chính sách hệ thống/OEM chặn tiến trình.
 
 Chưa có dữ liệu trên điện thoại thật để kết luận đây là nguyên nhân duy
-nhất của lỗi người dùng. Kiểm thử mới phải đưa app ra nền, mở app khác,
-tắt màn hình/Doze lâu hơn 180 giây rồi truyền lại LAN; xem báo cáo bên dưới.
+nhất của lỗi người dùng. CI đã qua 5 cấu hình giả lập API 35/36/37 với
+trang nhớ 4 KB/16 KB: đưa app ra nền, mở app khác, tắt màn hình/Doze 190
+giây rồi truyền lại LAN và kết nối lại; xem báo cáo bên dưới.
 
 Phạm vi đã kiểm thử và giới hạn thiết bị thật:
 [Báo cáo 1.6.0](lan-test-results-1.6.0.md). Hướng dẫn tổng quát:
