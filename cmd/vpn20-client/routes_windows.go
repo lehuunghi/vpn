@@ -32,6 +32,9 @@ func preferTunnelDNS(full bool) error {
 	for _, family := range []winipcfg.AddressFamily{windows.AF_INET, windows.AF_INET6} {
 		row, err := luid.IPInterface(family)
 		if err != nil {
+			if !full && (err == windows.ERROR_NOT_FOUND || err == windows.ERROR_FILE_NOT_FOUND) {
+				continue
+			}
 			return err
 		}
 		if !full {
