@@ -14,6 +14,7 @@ func TestStatusRequiresBridgeAndTransport(t *testing.T) {
 		want   string
 	}{
 		{clientStatus{}, "Dịch vụ chưa chạy"},
+		{clientStatus{Paired: true, Paused: true}, "Đã ngắt kết nối"},
 		{clientStatus{BridgeRunning: true}, "Chưa ghép thiết bị"},
 		{clientStatus{BridgeRunning: true, Paired: true}, "Đã ngắt kết nối"},
 		{clientStatus{BridgeRunning: true, Paired: true, WireGuardRunning: true}, "Đang kết nối lại"},
@@ -28,12 +29,29 @@ func TestStatusRequiresBridgeAndTransport(t *testing.T) {
 	}
 }
 
+func TestTransportFailureDetails(t *testing.T) {
+	for _, tc := range []struct{ code, want string }{
+		{"tailcat_connect", "Không mở được đường Tailcat"},
+		{"local_udp_busy", "Cổng UDP nội bộ"},
+		{"wireguard_handshake", "WireGuard chưa bắt tay"},
+		{"profile_invalid", "Cấu hình thiết bị"},
+	} {
+		title, _ := statusText(clientStatus{Paired: true, BridgeRunning: true, WireGuardRunning: true, ErrorCode: tc.code})
+		if !strings.Contains(title, tc.want) {
+			t.Fatalf("code %s did not show its failure stage", tc.code)
+		}
+	}
+	if title, detail := connectionErrorText("unknown-secret-bearing-address"); title != "" || detail != "" {
+		t.Fatal("untrusted code reflected into UI")
+	}
+}
+
 func TestNativeWindowsABI(t *testing.T) {
 	// These structures cross Win32 ABI boundaries in the x64 installer.
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("x64 installer ABI")
 	}
-	if unsafe.Sizeof(windowClass{}) != 80 || unsafe.Sizeof(message{}) != 48 || unsafe.Sizeof(openFileName{}) != 152 {
+	if unsafe.Sizeof(windowClass{}) != 80 || unsafe.Sizeof(message{}) != 48 || unsafe.Sizeof(openFileName{}) != 152 || unsafe.Sizeof(trayIconData{}) != 976 {
 		t.Fatal("incorrect Windows ABI structure size")
 	}
 }

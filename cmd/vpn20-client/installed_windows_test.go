@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -45,9 +46,11 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if _, err := os.Stat(exe); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
-	run := func(verb string) error { return exec.CommandContext(ctx, exe, verb).Run() }
+	run := func(verb string, args ...string) error {
+		return exec.CommandContext(ctx, exe, append([]string{verb}, args...)...).Run()
+	}
 	t.Cleanup(func() { _ = exec.Command(exe, "disconnect").Run() })
 	envknob.Setenv("IN_TS_TEST", "true")
 	dm := integration.RunDERPAndSTUN(t, func(string, ...any) {}, "127.0.0.1")
@@ -55,19 +58,13 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientKey, err := wg.GeneratePrivateKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity := key.NewNode()
 	tun, lan, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.254.248.1")}, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := device.NewDevice(tun, &installedTestBind{wgconn.NewDefaultBind()}, device.NewLogger(device.LogLevelSilent, ""))
 	defer d.Close()
-	clientPublic := clientKey.PublicKey()
-	if err = d.IpcSet(fmt.Sprintf("private_key=%x\nlisten_port=0\npublic_key=%x\nallowed_ip=10.254.248.2/32\n", serverKey[:], clientPublic[:])); err != nil {
+	if err = d.IpcSet(fmt.Sprintf("private_key=%x\nlisten_port=0\n", serverKey[:])); err != nil {
 		t.Fatal(err)
 	}
 	if err = d.Up(); err != nil {
@@ -86,7 +83,9 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if port == 0 {
 		t.Fatal("server UDP port missing")
 	}
-	tc := &tailcat.Server{Key: key.NewNode(), PresharedKey: tailcat.NewPresharedKey(), Region: dm.Regions[1], Logf: func(string, ...any) {}, AllowClient: func(k key.NodePublic) bool { return k == identity.Public() }}
+	var authMu sync.Mutex
+	authorized := map[key.NodePublic]bool{}
+	tc := &tailcat.Server{Key: key.NewNode(), PresharedKey: tailcat.NewPresharedKey(), Region: dm.Regions[1], Logf: func(string, ...any) {}, AllowClient: func(k key.NodePublic) bool { authMu.Lock(); defer authMu.Unlock(); return authorized[k] }}
 	tc.OnUDP = func(p uint16) func(tailcat.ConnPacketConn) {
 		if p != 51820 {
 			return nil
@@ -104,6 +103,56 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tc.Close()
+	// Exercise the installed pair command rather than hand-writing its files.
+	// Registration has its own Tailcat identity, just as production does.
+	enroll := &tailcat.Server{Key: key.NewNode(), PresharedKey: tailcat.NewPresharedKey(), Region: dm.Regions[1], Logf: func(string, ...any) {}}
+	tokens := map[string]bool{"first": true, "replacement": true}
+	enroll.OnTCP = func(port uint16) func(net.Conn) {
+		if port != 51822 {
+			return nil
+		}
+		return func(c net.Conn) {
+			defer c.Close()
+			c.SetDeadline(time.Now().Add(15 * time.Second))
+			var request struct {
+				Token  string `json:"token"`
+				Public string `json:"wireGuardPublicKey"`
+			}
+			if json.NewDecoder(io.LimitReader(c, 8192)).Decode(&request) != nil {
+				return
+			}
+			node, ok := enroll.PeerKey(c.RemoteAddr())
+			pub, e := wg.ParseKey(request.Public)
+			if !ok || e != nil {
+				return
+			}
+			authMu.Lock()
+			defer authMu.Unlock()
+			if !tokens[request.Token] {
+				json.NewEncoder(c).Encode(map[string]string{"error": "invalid invitation"})
+				return
+			}
+			tokens[request.Token] = false
+			if d.IpcSet(fmt.Sprintf("replace_peers=true\npublic_key=%x\nallowed_ip=10.254.248.2/32\n", pub[:])) != nil {
+				return
+			}
+			authorized[node] = true
+			conf := fmt.Sprintf("[Interface]\nAddress = 10.254.248.2/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", serverKey.PublicKey().String())
+			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf})
+		}
+	}
+	if err = enroll.StartContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer enroll.Close()
+	invite := func(token string) string {
+		path := filepath.Join(t.TempDir(), "invite.json")
+		b, _ := json.Marshal(map[string]any{"version": 1, "platform": "client", "token": token, "address": string(enroll.TailcatAddr()), "expiresAt": time.Now().Add(10 * time.Minute)})
+		if err := os.WriteFile(path, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
 	listener, err := lan.ListenTCPAddrPort(netip.MustParseAddrPort("10.254.248.1:39841"))
 	if err != nil {
 		t.Fatal(err)
@@ -118,47 +167,63 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 			go func(c net.Conn) { defer c.Close(); _, _ = io.Copy(c, c) }(c)
 		}
 	}()
-	conf := fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = 10.254.248.2/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientKey.String(), serverKey.PublicKey().String())
-	if err = os.WriteFile(configPath(), []byte(conf), 0600); err != nil {
-		t.Fatal(err)
-	}
-	privateText, _ := identity.MarshalText()
-	saved, _ := json.Marshal(profile{Address: string(tc.TailcatAddr()), Identity: string(privateText)})
-	encrypted, err := crypt(saved, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(filepath.Join(dataDir(), "device.dpapi"), encrypted, 0600); err != nil {
-		t.Fatal(err)
+	firstInvite := invite("first")
+	if err = run("pair", firstInvite); err != nil {
+		t.Fatal("installed enrollment failed", err)
 	}
 	if err = run("connect"); err != nil {
 		t.Fatal("installed connect failed", err)
 	}
-	var stream net.Conn
-	deadline := time.Now().Add(45 * time.Second)
-	for time.Now().Before(deadline) {
-		dialCtx, stop := context.WithTimeout(ctx, 4*time.Second)
-		stream, err = (&net.Dialer{}).DialContext(dialCtx, "tcp", "10.254.248.1:39841")
-		stop()
-		if err == nil {
-			break
+	assertTraffic := func() {
+		var stream net.Conn
+		deadline := time.Now().Add(45 * time.Second)
+		for time.Now().Before(deadline) {
+			dialCtx, stop := context.WithTimeout(ctx, 4*time.Second)
+			stream, err = (&net.Dialer{}).DialContext(dialCtx, "tcp", "10.254.248.1:39841")
+			stop()
+			if err == nil {
+				break
+			}
+			time.Sleep(300 * time.Millisecond)
 		}
-		time.Sleep(300 * time.Millisecond)
+		if err != nil {
+			t.Fatal("installed WireGuard/Tailcat could not reach synthetic LAN", err)
+		}
+		defer stream.Close()
+		stream.SetDeadline(time.Now().Add(10 * time.Second))
+		want := bytes.Repeat([]byte("VPN20 installed Windows traffic "), 500)
+		if _, err = stream.Write(want); err != nil {
+			t.Fatal(err)
+		}
+		got := make([]byte, len(want))
+		if _, err = io.ReadFull(stream, got); err != nil || !bytes.Equal(got, want) {
+			t.Fatal("installed encrypted LAN traffic failed", err)
+		}
+		t.Log("Installed SCM bridge + official WireGuard tunnel passed encrypted LAN stream")
 	}
+	assertTraffic()
+	old, err := readProfile()
 	if err != nil {
-		t.Fatal("installed WireGuard/Tailcat could not reach synthetic LAN", err)
-	}
-	defer stream.Close()
-	stream.SetDeadline(time.Now().Add(10 * time.Second))
-	want := bytes.Repeat([]byte("VPN20 installed Windows traffic "), 500)
-	if _, err = stream.Write(want); err != nil {
 		t.Fatal(err)
 	}
-	got := make([]byte, len(want))
-	if _, err = io.ReadFull(stream, got); err != nil || !bytes.Equal(got, want) {
-		t.Fatal("installed encrypted LAN traffic failed", err)
+	if run("pair", firstInvite) == nil {
+		t.Fatal("reused invitation accepted")
 	}
-	t.Log("Installed SCM bridge + official WireGuard tunnel passed encrypted LAN stream")
+	current, err := readProfile()
+	if err != nil || current.Identity != old.Identity {
+		t.Fatal("failed enrollment destroyed working profile")
+	}
+	if err = run("pair", invite("replacement")); err != nil {
+		t.Fatal("installed re-pair failed", err)
+	}
+	current, err = readProfile()
+	if err != nil || current.Identity == old.Identity {
+		t.Fatal("re-pair did not replace identity")
+	}
+	if err = run("connect"); err != nil {
+		t.Fatal("reconnect after re-pair failed", err)
+	}
+	assertTraffic()
 	if err = run("disconnect"); err != nil {
 		t.Fatal("installed disconnect failed", err)
 	}

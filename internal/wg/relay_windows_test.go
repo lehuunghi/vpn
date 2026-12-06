@@ -52,6 +52,7 @@ func prepareRelayNetwork(t *testing.T, be wg.Backend, port int) {
 
 func checkRelayHostAccess(t *testing.T, client relayClient) {
 	t.Helper()
+	t.Run("separate LAN forwarding", func(t *testing.T) { checkSeparateLAN(t, client) })
 	// Exercise unsolicited connections into services bound to the VPN address,
 	// in addition to connections initiated by the Windows host below.
 	for _, ip := range []netip.Addr{netip.MustParseAddr("10.254.249.1"), netip.MustParseAddr("fd20:249::1")} {

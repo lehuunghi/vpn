@@ -227,12 +227,26 @@ func migrateProfile() error {
 }
 
 func connect() error {
-	if _, err := readProfile(); err != nil {
+	p, err := readProfile()
+	if err != nil {
 		return errors.New("Chưa có cấu hình hợp lệ. Bấm Ghép thiết bị và chọn gói mời Windows.")
 	}
-	if err := migrateProfile(); err != nil {
+	if p.Config == "" {
+		if err := migrateProfile(); err != nil {
+			return err
+		}
+	}
+	// Retry means reload the current identity and tunnel, rather than leave a
+	// running bridge retrying an old profile forever after pairing/recovery.
+	if err := manageServices(false); err != nil {
 		return err
 	}
+	if p.Config != "" {
+		if err := atomicPrivateFile(configPath(), []byte(p.Config)); err != nil {
+			return err
+		}
+	}
+	writeConnectionState("connecting")
 	_ = os.Remove(filepath.Join(dataDir(), "paused"))
 	m, err := mgr.Connect()
 	if err != nil {
@@ -359,13 +373,37 @@ func disconnect() error {
 	return s.UpdateConfig(cfg)
 }
 
-func writeConnectionState(phase string) {
-	body, _ := json.Marshal(map[string]any{"path": phase, "updatedAt": time.Now().UTC()})
-	_ = os.WriteFile(filepath.Join(dataDir(), "connection.json"), body, 0600)
+type connectionState struct {
+	Path           string    `json:"path"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	ErrorCode      string    `json:"errorCode,omitempty"`
+	Attempts       int       `json:"attempts,omitempty"`
+	TransportStats string    `json:"transportStats,omitempty"`
+}
+
+func transportErrorCode(err error) string {
+	// Only fixed codes leave the process. Never persist raw network errors,
+	// because upstream errors may include a secret-bearing Tailcat address.
+	message := err.Error()
+	if strings.Contains(message, "cổng UDP") {
+		return "local_udp_busy"
+	}
+	if strings.Contains(message, "danh tính") || strings.Contains(message, "địa chỉ") {
+		return "profile_invalid"
+	}
+	return "tailcat_connect"
+}
+
+func writeConnectionState(phase string) { writeTransportState(phase, "", 0, "") }
+func writeTransportState(phase, code string, attempts int, stats string) {
+	body, _ := json.Marshal(connectionState{phase, time.Now().UTC(), code, attempts, stats})
+	_ = atomicPrivateFile(filepath.Join(dataDir(), "connection.json"), body)
 }
 
 func printStatus() error {
 	result := map[string]any{"version": version, "paired": false, "bridgeRunning": false, "wireguardRunning": false, "connected": false, "path": "disconnected"}
+	_, pauseErr := os.Stat(filepath.Join(dataDir(), "paused"))
+	result["paused"] = pauseErr == nil
 	if _, err := readProfile(); err == nil {
 		result["paired"] = true
 	}
@@ -382,12 +420,12 @@ func printStatus() error {
 			s.Close()
 		}
 	}
-	var state struct {
-		Path      string    `json:"path"`
-		UpdatedAt time.Time `json:"updatedAt"`
-	}
+	var state connectionState
 	if b, e := os.ReadFile(filepath.Join(dataDir(), "connection.json")); e == nil && json.Unmarshal(b, &state) == nil && time.Since(state.UpdatedAt) < 45*time.Second && result["bridgeRunning"] == true {
 		result["path"] = state.Path
+		result["errorCode"] = state.ErrorCode
+		result["attempts"] = state.Attempts
+		result["transportStats"] = state.TransportStats
 	}
 	if result["wireguardRunning"] == true && (result["path"] == "direct" || result["path"] == "relay") {
 		exe, e := wireguardPath()
@@ -407,6 +445,9 @@ func printStatus() error {
 				}
 			}
 		}
+	}
+	if result["wireguardRunning"] == true && result["connected"] != true && (result["path"] == "direct" || result["path"] == "relay") {
+		result["errorCode"] = "wireguard_handshake"
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
 }

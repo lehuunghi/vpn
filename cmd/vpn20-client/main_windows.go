@@ -25,6 +25,7 @@ const serviceName = "VPN20Client"
 type profile struct {
 	Address  string `json:"address"`
 	Identity string `json:"identity"`
+	Config   string `json:"config,omitempty"`
 }
 
 var clientDataDirectory = func() string { return filepath.Join(os.Getenv("ProgramData"), "VPN20Client") }
@@ -63,12 +64,12 @@ func crypt(data []byte, decrypt bool) ([]byte, error) {
 }
 
 func pair(invitePath string) error {
-	if _, err := os.Stat(filepath.Join(dataDir(), "device.dpapi")); err == nil {
-		return errors.New("device already paired; revoke it and remove its local profile before pairing again")
-	}
 	b, err := os.ReadFile(invitePath)
 	if err != nil {
 		return err
+	}
+	if len(b) > 8192 {
+		return errors.New("a VPN20 invitation package is required")
 	}
 	var invite struct {
 		Platform string `json:"platform"`
@@ -102,18 +103,7 @@ func pair(invitePath string) error {
 		return err
 	}
 	config := strings.Replace(result.Config, "[Interface]\n", "[Interface]\nPrivateKey = "+private.String()+"\n", 1)
-	if err = os.WriteFile(configPath(), []byte(config), 0600); err != nil {
-		return err
-	}
-	if err = restrict(configPath()); err != nil {
-		return err
-	}
-	saved, _ := json.Marshal(profile{result.Address, identity})
-	encrypted, err := crypt(saved, false)
-	if err != nil {
-		return err
-	}
-	if err = os.WriteFile(filepath.Join(dataDir(), "device.dpapi"), encrypted, 0600); err != nil {
+	if err = savePairedDevice(profile{Address: result.Address, Identity: identity, Config: config}, func() error { return manageServices(false) }); err != nil {
 		return err
 	}
 	fmt.Println("Đã ghép thiết bị. Bấm Kết nối để bật VPN.")
@@ -140,6 +130,7 @@ func readProfile() (profile, error) {
 func bridgeLoop(ctx context.Context, p profile) {
 	var session *mobile.Session
 	failures := 0
+	attempts, lastError := 0, ""
 	defer func() {
 		if session != nil {
 			session.Close()
@@ -156,12 +147,22 @@ func bridgeLoop(ctx context.Context, p profile) {
 				session.Close()
 				session = nil
 			}
-			writeConnectionState("connecting")
-			session, _ = mobile.Connect(p.Address, p.Identity)
+			writeTransportState("connecting", lastError, attempts, "")
+			var err error
+			session, err = mobile.Connect(p.Address, p.Identity)
+			if err != nil {
+				attempts++
+				lastError = transportErrorCode(err)
+				writeTransportState("connecting", lastError, attempts, "")
+			}
 		}
 		if session != nil {
 			path := session.Path()
-			writeConnectionState(path)
+			if path == "direct" || path == "relay" {
+				lastError = ""
+				attempts = 0
+			}
+			writeTransportState(path, lastError, attempts, session.Stats())
 			if path == "direct" || path == "relay" {
 				failures = 0
 			} else {
@@ -197,7 +198,11 @@ func (clientService) Execute(_ []string, requests <-chan svc.ChangeRequest, stat
 				bridgeLoop(ctx, p)
 				return
 			}
-			writeConnectionState("disconnected")
+			code := ""
+			if !os.IsNotExist(err) && err != nil {
+				code = "profile_invalid"
+			}
+			writeTransportState("disconnected", code, 0, "")
 			select {
 			case <-ctx.Done():
 				return

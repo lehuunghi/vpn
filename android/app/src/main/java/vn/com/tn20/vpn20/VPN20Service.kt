@@ -72,7 +72,7 @@ class VPN20Service : VpnService() {
     private fun notification(message: String): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val disconnect = PendingIntent.getService(this, 1, Intent(this, VPN20Service::class.java).setAction("disconnect"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, "vpn").setContentTitle("VPN20 Client")
+        return Notification.Builder(this, "vpn").setContentTitle(getString(R.string.app_name))
             .setContentText(message).setSmallIcon(R.drawable.ic_vpn_status)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Ngắt kết nối", disconnect).build()).build()
@@ -94,16 +94,13 @@ class VPN20Service : VpnService() {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
+        val previousWanted = wanted
         wanted = true
         val invite = intent?.getStringExtra("invite")
-        if (invite != null && tunnelUp) {
-            status = "Ngắt kết nối trước khi ghép với máy chủ khác."
-            return START_STICKY
-        }
+        val localRoutes = intent?.getStringExtra("lanRoutes")
         worker.execute {
             try {
                 if (invite != null) {
-                    wanted = false; shutdownTunnel()
                     status = "Đang ghép thiết bị…"
                     val keys = KeyPair()
                     val identity = Mobile.newIdentity()
@@ -113,15 +110,31 @@ class VPN20Service : VpnService() {
                     // Validate before persisting; a malformed server response never
                     // overwrites a working profile.
                     Config.parse(ByteArrayInputStream(config.toByteArray()))
+                    if (destroyed || requestID != requests.get()) return@execute
                     Vault(this).save(response.toString())
+                    shutdownTunnel()
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
+                if (localRoutes != null) {
+                    val updated = JSONObject(profile.toString()).put("localLanRoutes", LANRoutes.normalize(localRoutes))
+                    ProfileConfig.effective(updated)
+                    Vault(this).save(updated.toString())
+                    shutdownTunnel()
+                    profile = updated
+                }
+                if (destroyed || requestID != requests.get()) return@execute
                 ConnectionState.paired = true
+                ConnectionState.routes = ProfileConfig.routes(profile!!).joinToString(", ")
                 BackgroundPrefs(this).wanted = true
-                wanted = true; maintain()
+                wanted = true; maintain(requestID)
             } catch (_: Exception) {
                 if (destroyed || requestID != requests.get()) return@execute
+                if (previousWanted && profile != null) {
+                    wanted = true; BackgroundPrefs(this).wanted = true
+                    status = "Chưa cập nhật được. Giữ cấu hình VPN đã lưu; kiểm tra mã mời hoặc tuyến LAN."
+                    return@execute
+                }
                 BackgroundPrefs(this).wanted = false
                 wanted = false; shutdownTunnel()
                 status = "Không ghép/kết nối được. Kiểm tra Internet, quyền VPN hoặc tạo mã mời mới."
@@ -130,8 +143,8 @@ class VPN20Service : VpnService() {
         }
         return START_STICKY
     }
-    private fun maintain() {
-        if (destroyed) return
+    private fun maintain(expectedRequest: Long = requests.get()) {
+        if (destroyed || !wanted || expectedRequest != requests.get()) return
         try {
             val saved = profile ?: return
             if (networkChanged || session?.isClosed != false) {
@@ -140,12 +153,13 @@ class VPN20Service : VpnService() {
                 status = "Đang thiết lập lại kết nối…"
                 session = Mobile.connect(saved.getString("address"), saved.getString("identity"))
             }
-            if (!wanted) { session?.close(); session = null; return }
+            if (!wanted || expectedRequest != requests.get()) { session?.close(); session = null; return }
             if (!tunnelUp) {
                 synchronized(tunnelLock) {
-                    if (!wanted) return
-                    val config = Config.parse(ByteArrayInputStream(saved.getString("config").toByteArray()))
-                    val builder = Builder().setSession("VPN20").setMtu(1280).setBlocking(true)
+                    if (!wanted || expectedRequest != requests.get()) return
+                    val config = ProfileConfig.effective(saved)
+                    ConnectionState.routes = config.peers.flatMap { p -> p.allowedIps.map { it.toString() } }.joinToString(", ")
+                    val builder = Builder().setSession(getString(R.string.app_name)).setMtu(1280).setBlocking(true)
                     config.`interface`.addresses.forEach { builder.addAddress(it.address, it.mask) }
                     config.`interface`.dnsServers.forEach { builder.addDnsServer(it) }
                     config.`interface`.dnsSearchDomains.forEach { builder.addSearchDomain(it) }

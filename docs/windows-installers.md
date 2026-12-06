@@ -1,15 +1,15 @@
-# VPN20 1.5.3 — Windows Server và Client
+# VPN20 1.5.4 — Windows Server và Client
 
 Dành cho Windows 10/11 và Windows Server Intel/AMD 64 bit. Chỉ dùng Tailcat;
 không cần tài khoản Tailscale, mở cổng router hoặc tự cài WireGuard.
 
 ## Tải bộ cài
 
-- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Server-1.5.3-windows-x64-setup.exe)
-- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Client-1.5.3-windows-x64-setup.exe)
-- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.3)
+- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Server-1.5.4-windows-x64-setup.exe)
+- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-windows-x64-setup.exe)
+- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.4)
 
-File `VPN20-1.5.3-windows-x64-setup.exe` trên trang phát hành là bản sao
+File `VPN20-1.5.4-windows-x64-setup.exe` trên trang phát hành là bản sao
 nguyên byte của bộ cài Server, giữ tương thích trình cập nhật bản cũ.
 Máy khách dùng file có tên `VPN20-Client`.
 

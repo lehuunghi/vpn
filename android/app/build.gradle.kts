@@ -1,14 +1,16 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 val localDebugKeystore = layout.projectDirectory.file(".debug-signing/debug.keystore")
+val testApp = providers.gradleProperty("vpn20TestApp").orNull == "true"
 android {
     namespace = "vn.com.tn20.vpn20"
     compileSdk = 35
     defaultConfig {
-        applicationId = "vn.com.tn20.vpn20"
+        applicationId = if (testApp) "vn.com.tn20.vpn20.test" else "vn.com.tn20.vpn20"
+        resValue("string", "app_name", if (testApp) "VPN20 Client TEST" else "VPN20 Client")
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.5.3"
+        versionCode = 5
+        versionName = if (testApp) "1.5.4-test" else "1.5.4"
         ndk { abiFilters += (providers.gradleProperty("vpn20Abis").orNull ?: "arm64-v8a").split(',') }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -45,6 +47,7 @@ val createDebugKeystore by tasks.registering(Exec::class) {
 }
 tasks.matching { it.name == "validateSigningDebug" }.configureEach { dependsOn(createDebugKeystore) }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(files("libs/tailcat.aar"))
     implementation("com.wireguard.android:tunnel:1.0.20260102")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")

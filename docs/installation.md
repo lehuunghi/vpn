@@ -1,4 +1,4 @@
-# Cài đặt VPN20 Server 1.5.3 — Tailcat duy nhất
+# Cài đặt VPN20 Server 1.5.4 — Tailcat duy nhất
 
 VPN20 Server và VPN20 Client kết nối qua Tailcat. WireGuard chỉ là lớp mã hóa
 nội bộ. Không mở UDP WireGuard, không có tệp cấu hình trực tiếp để phát cho
@@ -12,15 +12,15 @@ runtime/driver cần thiết. Dashboard quản trị mặc định ở cổng TC
 
 ## Linux
 
-Tải `VPN20-1.5.3-linux-amd64.tar.gz` hoặc `VPN20-1.5.3-linux-arm64.tar.gz` tại
-[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.5.3).
+Tải `VPN20-1.5.4-linux-amd64.tar.gz` hoặc `VPN20-1.5.4-linux-arm64.tar.gz` tại
+[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.5.4).
 Cần systemd, root, nftables và hỗ trợ WireGuard trong kernel; nếu kernel không
 hỗ trợ, cài wireguard-go để dùng backend userspace.
 
 Trong checkout mã nguồn:
 
 ```sh
-sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.5.3-linux-amd64.tar.gz
+sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.5.4-linux-amd64.tar.gz
 ```
 
 Dữ liệu trong `/var/lib/vpn20`, cấu hình dịch vụ trong `/etc/vpn20/vpn20.env`.
@@ -71,4 +71,4 @@ docker exec -it vpn20 vpn20 reset-password admin
 Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm thử tự động
 với kiểm thử trên thiết bị thật.
 
-Hướng dẫn truy cập LAN, thêm tuyến và kiểm tra dịch vụ: [Truy cập LAN](lan-access.md). Cập nhật cả Server và Android Client lên 1.5.3 để nhận bản sửa phân mảnh và hiệu năng. Cài đè APK release để giữ cấu hình.
+Hướng dẫn truy cập LAN, thêm tuyến và kiểm tra dịch vụ: [Truy cập LAN](lan-access.md). Cập nhật cả Server và Android Client lên 1.5.4 để nhận bản sửa phân mảnh và hiệu năng. Cài đè APK release để giữ cấu hình.

@@ -24,6 +24,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.EditText
+import android.widget.CheckBox
+import android.text.InputType
+import org.json.JSONObject
+import java.util.concurrent.Executors
 import com.google.zxing.integration.android.IntentIntegrator
 
 class MainActivity : Activity() {
@@ -34,6 +39,11 @@ class MainActivity : Activity() {
     private lateinit var disconnectButton: Button
     private var profileError = false
     private var invite: String? = null
+    private var pendingLanRoutes: String? = null
+    private lateinit var lanRoutesInput: EditText
+    private lateinit var lanSummary: TextView
+    private lateinit var lanResult: TextView
+    private val diagnostics = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val navy = Color.rgb(21, 49, 67)
     private val muted = Color.rgb(91, 113, 126)
@@ -57,24 +67,25 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
     }
     private val refresh = object : Runnable {
-        override fun run() { status.text = ConnectionState.message; updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
+        override fun run() { status.text = ConnectionState.message; lanSummary.text = "Tuyến trên APK: ${ConnectionState.routes.ifBlank { "chưa có cấu hình" }}"; updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         invite = state?.getString("pendingInvite")
+        pendingLanRoutes = state?.getString("pendingLanRoutes")
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         window.statusBarColor = Color.rgb(243, 247, 250)
         window.navigationBarColor = Color.rgb(243, 247, 250)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.rgb(243, 247, 250)) }
-        val layout = column().apply { setPadding(dp(22), dp(20), dp(22), dp(24)) }
+        val layout = column().apply { setPadding(dp(22), dp(20), dp(22), dp(24)); isFocusableInTouchMode = true }
         scroll.addView(layout)
         scroll.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom); insets
         }
         val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply { setImageResource(R.drawable.ic_vpn20); contentDescription = "Biểu tượng VPN20" }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        brand.addView(column().apply { addView(label("VPN20 Client", 25f, bold = true)); addView(label("Mạng riêng của bạn", 14f, muted)) })
+        brand.addView(column().apply { addView(label(getString(R.string.app_name), 25f, bold = true)); addView(label("Mạng riêng của bạn", 14f, muted)) })
         layout.addView(brand); space(layout, 24)
         card(layout, navy).apply {
             addView(label("KẾT NỐI VPN", 12f, teal, true)); space(this, 14)
@@ -97,6 +108,7 @@ class MainActivity : Activity() {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 30)
             })
         }
+        addLANPanel(layout)
         card(layout).apply {
             addView(label("Kết nối nền", 18f, bold = true)); space(this, 8)
             addView(label("VPN tiếp tục hoạt động khi bạn đóng giao diện. Bấm Ngắt kết nối khi bạn muốn tắt VPN.", 14f, muted)); space(this, 10)
@@ -111,6 +123,41 @@ class MainActivity : Activity() {
         }
         layout.addView(label("Kết nối riêng tư · Cấu hình lưu an toàn trên thiết bị", 12f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
+        layout.requestFocus()
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
+    private fun addLANPanel(layout: LinearLayout) {
+        card(layout).apply {
+            addView(label("Mạng LAN", 18f, bold = true)); space(this, 8)
+            lanSummary = label("Chưa có cấu hình", 14f, muted); addView(lanSummary)
+            addView(label("Bổ sung mạng LAN riêng trên thiết bị, không đổi khóa hoặc ghép lại. Dịch vụ và firewall phía Server vẫn phải cho phép truy cập.", 14f, muted))
+            lanRoutesInput = EditText(this@MainActivity).apply {
+                hint = "192.168.88.0/24 hoặc 192.168.88.77/32"; contentDescription = "Mạng LAN bổ sung"
+                isSingleLine = true; textSize = 14f
+            }; addView(lanRoutesInput)
+            addView(button("Lưu LAN và kết nối lại", true) { setLANRoutes(lanRoutesInput.text.toString()) })
+            space(this, 14); addView(label("Kiểm tra qua VPN", 16f, bold = true))
+            val target = EditText(this@MainActivity).apply { hint = "IP máy LAN, ví dụ 192.168.88.77"; contentDescription = "IP LAN kiểm tra"; isSingleLine = true; inputType = InputType.TYPE_CLASS_PHONE }
+            val port = EditText(this@MainActivity).apply { hint = "Cổng dịch vụ"; setText("80"); contentDescription = "Cổng LAN kiểm tra"; inputType = InputType.TYPE_CLASS_NUMBER }
+            val http = CheckBox(this@MainActivity).apply { text = "Kiểm tra phản hồi HTTP (web thường)"; isChecked = true }
+            addView(target); addView(port); addView(http)
+            addView(label("Cổng này chỉ dùng để kiểm tra, không giới hạn cổng được đi qua VPN. Tắt HTTP khi thử SMB/RDP hoặc HTTPS.", 13f, muted))
+            val check = button("Kiểm tra LAN") {}
+            check.setOnClickListener {
+                val ip = target.text.toString().trim(); val value = port.text.toString().toIntOrNull() ?: 0; val web = http.isChecked
+                check.isEnabled = false; lanResult.text = "Đang kiểm tra qua mạng VPN…"
+                diagnostics.execute {
+                    val result = try { LANCheck.run(this@MainActivity, ip, value, web) } catch (_: Exception) { "Không thực hiện được kiểm tra; thử lại khi VPN đã bật." }
+                    handler.post { if (!isFinishing && !isDestroyed) { lanResult.text = result; check.isEnabled = true } }
+                }
+            }; addView(check)
+            lanResult = label("Chọn IP và một dịch vụ thực sự đang chạy. TCP mở chưa chắc dịch vụ đã trả dữ liệu.", 14f, muted); addView(lanResult)
+        }
+    }
+    internal fun setLANRoutes(value: String) {
+        if (!ConnectionState.paired) { lanResult.text = "Quét QR để ghép thiết bị trước."; return }
+        try { pendingLanRoutes = LANRoutes.normalize(value); invite = null; authorize() }
+        catch (e: IllegalArgumentException) { lanResult.text = e.message ?: "Tuyến LAN không hợp lệ." }
     }
     private fun scan() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 22)
@@ -161,6 +208,7 @@ class MainActivity : Activity() {
         ConnectionState.message = "Đang kết nối…"
         val request = Intent(this, VPN20Service::class.java).setAction("connect")
         invite?.let { request.putExtra("invite", it) }; invite = null
+        pendingLanRoutes?.let { request.putExtra("lanRoutes", it) }; pendingLanRoutes = null
         try { startForegroundService(request) } catch (_: Exception) { ConnectionState.message = "Không khởi động được VPN. Kiểm tra quyền VPN và chạy nền." }
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -187,12 +235,17 @@ class MainActivity : Activity() {
             invite = contents; authorize()
         } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời VPN20 hợp lệ." }
     }
-    override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; super.onSaveInstanceState(state) }
+    override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; pendingLanRoutes?.let { state.putString("pendingLanRoutes", it) }; super.onSaveInstanceState(state) }
     override fun onResume() {
         super.onResume(); handler.post(refresh)
-        try { ConnectionState.paired = Vault(this).load() != null; profileError = false }
+        try {
+            val saved = Vault(this).load()?.let { JSONObject(it) }
+            ConnectionState.paired = saved != null; profileError = false
+            if (saved != null) { ConnectionState.routes = ProfileConfig.routes(saved).joinToString(", "); lanRoutesInput.setText(saved.optString("localLanRoutes")) }
+        }
         catch (_: Exception) { ConnectionState.paired = false; profileError = true }
         updateConnectionControls()
     }
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
+    override fun onDestroy() { diagnostics.shutdownNow(); super.onDestroy() }
 }

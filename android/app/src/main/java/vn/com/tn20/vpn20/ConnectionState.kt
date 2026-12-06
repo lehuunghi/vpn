@@ -5,5 +5,6 @@ object ConnectionState {
     @Volatile var serviceRunning = false
     @Volatile var paired = false
     @Volatile var transportStats = "no session"
+    @Volatile var routes = ""
     @Volatile var message = "Chưa kết nối"
 }

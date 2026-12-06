@@ -1,4 +1,4 @@
-# Android và kiến trúc Tailcat của VPN20 1.5.3
+# Android và kiến trúc Tailcat của VPN20 1.5.4
 
 VPN20 chỉ kết nối qua Tailcat, không cần tài khoản hay ứng dụng Tailscale.
 Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500` tại commit
@@ -7,7 +7,7 @@ Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500` tại commit
 
 ## Cài Android
 
-1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Client-1.5.3-android-arm64.apk).
+1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-android-arm64.apk).
 2. Nếu đang dùng APK debug cũ, gỡ bản cũ trước vì chữ ký release khác. Cài APK mới.
 3. Trên Server, Thiết bị → Thêm thiết bị → Tạo mã mời.
 4. Mở VPN20 Client, quét QR, cho phép camera rồi cấp quyền VPN của Android.
@@ -47,16 +47,16 @@ Máy chủ lưu riêng danh tính Tailcat cho ghép thiết bị và đường V
 Server. Danh tính Tailcat được gắn với peer. Tắt/xóa peer thu hồi cả hai quyền.
 Database, khóa và IP cũ được giữ qua nâng cấp.
 
-Mã mời 1.5.3 dùng chung cho các VPN20 Client, không chọn hệ điều hành. Cập nhật
-Server và Client lên 1.5.3 để dùng mã chung. Linux/macOS sau này có thể dùng
+Mã mời 1.5.4 dùng chung cho các VPN20 Client, không chọn hệ điều hành. Cập nhật
+Server và Client lên 1.5.4 để dùng mã chung. Linux/macOS sau này có thể dùng
 cùng giao thức ghép; bản này chưa có ứng dụng Client cho hai hệ điều hành đó.
 
 ## Sửa lỗi Android mới
 
 Bản 1.5.1 thiếu AndroidX Core mà màn hình quét QR cần, gây NoClassDefFoundError
-ngay khi mở camera. Bản 1.5.3 bổ sung thư viện runtime và bài kiểm tra camera
+ngay khi mở camera. Bản 1.5.4 bổ sung thư viện runtime và bài kiểm tra camera
 thật trong giả lập. Các sửa lỗi native/ELF từ bản trước tiếp tục được giữ.
-Bản 1.5.3 liên kết Tailcat và mã upstream `golang.zx2c4.com/wireguard` vào cùng
+Bản 1.5.4 liên kết Tailcat và mã upstream `golang.zx2c4.com/wireguard` vào cùng
 một `libgojni.so`, dùng một `VpnService` quản lý TUN. Vẫn dùng thư viện
 Config/crypto Java chính thức của WireGuard; không nạp `libwg-go.so` thứ hai.
 
@@ -93,7 +93,7 @@ Build bắt buộc link `-linkmode=external -extldflags=-Wl,-z,max-page-size=163
 runtime Go thứ hai. Kiểm tra ZIP alignment bằng `zipalign -c -P 16 4` và chữ
 ký bằng `apksigner verify --print-certs`.
 
-Chứng thư Android release 1.5.3, SHA-256:
+Chứng thư Android release 1.5.4, SHA-256:
 `26dd96cb60127a32b71eefda7795bc53178cc670d830557f9a646979afff9744`.
 
 Xem [báo cáo](tailcat-test-results.md) để biết bản nào đã chạy trên giả lập,

@@ -19,6 +19,12 @@ try{
  Write-Host 'Client: installed GUI check'
  $gui=Start-Process -FilePath "$app/vpn20-client-ui.exe" -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
  if($gui.ExitCode){throw 'Console-free GUI launcher check failed'}
+ $before=(Get-CimInstance Win32_Service -Filter "Name='VPN20Client'").ProcessId
+ $tray=Start-Process -FilePath "$app/vpn20-client-ui.exe" -ArgumentList '--tray-self-test' -WindowStyle Hidden -Wait -PassThru
+ if($tray.ExitCode -eq 77){Write-Host 'Tray interaction SKIPPED: runner has no interactive Explorer taskbar'}
+ elseif($tray.ExitCode){throw 'Tray hide/restore/Explorer recovery check failed'}
+ $after=Get-CimInstance Win32_Service -Filter "Name='VPN20Client'"
+ if($after.State -ne 'Running' -or $after.ProcessId -ne $before){throw 'Tray operations restarted or stopped the VPN bridge'}
  Write-Host 'Client: installed encrypted LAN traffic'
  $env:VPN20_CLIENT_INSTALLED_TEST='1'
  try{& go test -count=1 -v -timeout 3m ./cmd/vpn20-client -run '^TestInstalledClientEncryptedTraffic$';if($LASTEXITCODE){throw 'Installed encrypted Client traffic test failed'}}finally{Remove-Item Env:VPN20_CLIENT_INSTALLED_TEST -ErrorAction SilentlyContinue}

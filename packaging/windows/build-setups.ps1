@@ -53,7 +53,7 @@ try {
  & go test -count=1 ./...;if($LASTEXITCODE){throw 'Go tests failed'}
  if(!$BuildOnly){
   $env:VPN20_DRIVER_DLL="$server/wireguard.dll";$env:VPN20_WINTUN_DLL="$server/wintun.dll";$env:VPN20_WINDOWS_INTEGRATION='1'
-  try{& go test -count=1 -v -timeout 5m ./internal/wg -run '^TestWindowsNativeTunnel$';if($LASTEXITCODE){throw 'Native Windows driver tests failed'}}finally{Remove-Item Env:VPN20_WINDOWS_INTEGRATION -ErrorAction SilentlyContinue}
+  try{& go test -count=1 -v -timeout 5m ./internal/wg -run '^Test(WindowsNativeTunnel|RelayEncryptedTraffic)$';if($LASTEXITCODE){throw 'Native Windows driver and LAN forwarding tests failed'}}finally{Remove-Item Env:VPN20_WINDOWS_INTEGRATION -ErrorAction SilentlyContinue}
  }
  & go build -trimpath -ldflags "-s -w -X github.com/lehuunghi/vpn/internal/engine.Version=$Version" -o "$server/vpn20.exe" ./cmd/vpn20
  if($LASTEXITCODE){throw 'Server build failed'}

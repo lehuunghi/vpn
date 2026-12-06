@@ -9,12 +9,12 @@ WireGuard chỉ chạy bên trong VPN20 để mã hóa gói tin. Thiết bị đ
 mã mời một lần; không có luồng kết nối WireGuard trực tiếp hoặc tải `.conf`.
 Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi cần.
 
-## Tải và cài 1.5.3
+## Tải và cài 1.5.4
 
-- [Android ARM64 — APK release](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Client-1.5.3-android-arm64.apk)
-- [Windows Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Server-1.5.3-windows-x64-setup.exe)
-- [Windows Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Client-1.5.3-windows-x64-setup.exe)
-- [Tất cả gói Linux, mã nguồn, checksum và kết quả kiểm thử](https://github.com/lehuunghi/vpn/releases/tag/v1.5.3)
+- [Android ARM64 — APK release](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-android-arm64.apk)
+- [Windows Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Server-1.5.4-windows-x64-setup.exe)
+- [Windows Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-windows-x64-setup.exe)
+- [Tất cả gói Linux, mã nguồn, checksum và kết quả kiểm thử](https://github.com/lehuunghi/vpn/releases/tag/v1.5.4)
 
 1. Cài Server trên máy có mạng LAN cần truy cập. Mở `http://127.0.0.1:51821`
    trên máy chủ hoặc dùng IP LAN; tạo tài khoản quản trị.
@@ -25,7 +25,7 @@ Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi c�
    **Ghép thiết bị** rồi mở gói mời JSON. Mã dùng một lần trong 10 phút.
 5. Các lần sau bấm **Kết nối**. Internet thông thường tiếp tục dùng mạng hiện tại.
 
-Android cần Android 8 trở lên và ARM64. APK 1.5.3 dùng cùng khóa ký release 1.5.1/1.5.2:
+Android cần Android 8 trở lên và ARM64. APK 1.5.4 dùng cùng khóa ký release 1.5.1–1.5.3:
 nếu đang dùng APK debug cũ, gỡ app cũ, cài APK mới và ghép lại. Windows dùng
 Intel/AMD 64 bit; runtime WireGuard đã được đóng gói, không cần cài riêng.
 Bộ cài Windows chưa có chứng thư Authenticode của VPN20; driver giữ chữ ký
@@ -37,7 +37,7 @@ chính thức. Chỉ tải từ repo này và kiểm tra SHA-256.
 - [Windows Server và Client](docs/windows-installers.md)
 - [Android, kiến trúc Tailcat và build APK release](docs/tailcat.md)
 - [Truy cập LAN, ping và Remote Desktop](docs/lan-access.md)
-- [Sửa lỗi LAN chậm và kiểm thử 1.5.3](docs/lan-test-results-1.5.3.md)
+- [Sửa lỗi LAN chậm và kiểm thử 1.5.4](docs/lan-test-results-1.5.4.md)
 - [MTU và hiệu năng](docs/performance.md)
 - [Kết quả kiểm thử và giới hạn thực tế](docs/tailcat-test-results.md)
 

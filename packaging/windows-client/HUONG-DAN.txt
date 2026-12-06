@@ -1,24 +1,27 @@
-VPN20 Client 1.5.2 — Windows x64
+VPN20 Client — Windows x64
 
-VPN20 chỉ kết nối qua Tailcat. Không cần tài khoản Tailscale, VPS, tên miền,
-mở cổng router hoặc tự cài WireGuard. Runtime VPN nội bộ đã được đóng gói.
+Bấm X hoặc Thu nhỏ: cửa sổ xuống khay hệ thống; dịch vụ VPN tiếp tục chạy.
+Bấm biểu tượng ở khay để mở lại; mở shortcut lần nữa cũng khôi phục cửa sổ.
+Chuột phải: Mở VPN20 Client / Ngắt kết nối VPN / Thoát giao diện — giữ VPN.
+Chỉ Ngắt kết nối mới chủ động dừng VPN. Windows có thể đặt icon trong dấu ^.
 
-1. Cài VPN20 Server trên máy có LAN cần truy cập.
-2. Trên Server: Thiết bị → Thêm thiết bị → Tạo mã mời.
-3. Tải gói mời JSON. Mở VPN20 Client từ shortcut mới, đồng ý UAC.
-4. Bấm Ghép thiết bị, chọn gói mời còn hạn. App tự tạo khóa và kết nối.
+GHÉP VÀ GHÉP LẠI
+1. Trên Server: Thiết bị > Thêm thiết bị > Tạo mã mời mới, tải JSON.
+2. Mở VPN20 Client, đồng ý UAC, bấm Ghép thiết bị và chọn gói mời còn hạn.
+3. Có thể ghép lại khi đang có cấu hình cũ; không cần xóa file thủ công.
+4. Nếu mã mới sai/hết hạn/dùng rồi hoặc Server không tới được, cấu hình cũ
+   được giữ. Khi ghép thành công, Client nạp lại danh tính và tunnel mới.
+5. Chỉ thu hồi/xóa peer cũ trên Server sau khi cấu hình mới đã dùng được.
 
-Mã mời dùng một lần trong 10 phút. Không chia sẻ công khai QR/gói mời.
-Những lần sau bấm Kết nối hoặc Ngắt kết nối. Dịch vụ tự chạy sau khi Windows
-khởi động; đóng cửa sổ giao diện không tắt VPN. Internet vẫn dùng mạng hiện tại.
+CHẨN ĐOÁN
+- Không mở được đường Tailcat: kiểm tra Server/Internet, thử mã mời mới.
+- Tailcat đã mở, WireGuard chưa bắt tay: kiểm tra peer còn bật trên Server.
+- Cổng UDP nội bộ 51830 không dùng được: kiểm tra cổng dự trữ/ứng dụng khác.
+- PowerShell Administrator:
+  & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" status
+  Kết quả chỉ có trạng thái, mã lỗi và số gói; không chứa khóa hay mã mời.
 
-Shortcut mở vpn20-client-ui.exe, không có cửa sổ CMD đi kèm. Nếu dùng shortcut
-CLI/script cũ, xóa shortcut cũ và dùng shortcut do bộ cài mới tạo.
-
-Nâng cấp/gỡ app giữ dữ liệu trong %ProgramData%\VPN20Client. Dữ liệu mã hóa
-DPAPI gắn với máy Windows; không sao chép profile sang máy khác. Để xóa hẳn,
-thu hồi thiết bị trên Server trước khi xóa dữ liệu cục bộ.
-
-Hai setup Windows chưa ký chứng thư Authenticode VPN20. Runtime/driver giữ
-chữ ký chính thức. Chỉ tải từ GitHub và kiểm tra SHA-256.
-https://github.com/lehuunghi/vpn/releases/tag/v1.5.2
+Bản này giữ split tunnel: chỉ mạng VPN/LAN đã cấp đi qua Server; Internet
+thông thường vẫn theo mạng hiện tại. Server 1.5.3 tương thích.
+Khóa ở lại thiết bị; dữ liệu DPAPI gắn với máy Windows. Cài đè giữ cấu hình.
+Không gửi QR, JSON mời, file .conf hoặc device.dpapi lên chat/log công khai.

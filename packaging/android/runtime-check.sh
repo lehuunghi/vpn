@@ -76,7 +76,7 @@ curl -fsS -c "$work/cookies" -H 'Content-Type: application/json' -d '{"username"
 curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/settings > "$work/settings.json"
 python3 - "$work" <<'PY'
 import json,pathlib,sys
-d=pathlib.Path(sys.argv[1]);s=json.loads((d/'settings.json').read_text());s['clientRoutes']='10.254.248.0/24,192.168.200.1/32';s['dns']='';(d/'settings.json').write_text(json.dumps(s))
+d=pathlib.Path(sys.argv[1]);s=json.loads((d/'settings.json').read_text());s['clientRoutes']='10.254.248.0/24';s['dns']='';(d/'settings.json').write_text(json.dumps(s))
 PY
 curl -fsS -b "$work/cookies" -X PUT -H 'Content-Type: application/json' --data-binary "@$work/settings.json" http://127.0.0.1:51821/api/settings > /dev/null
 curl -fsS -b "$work/cookies" -H 'Content-Type: application/json' -d '{"name":"Android runtime"}' http://127.0.0.1:51821/api/tailcat/invites > "$work/invitation.json"

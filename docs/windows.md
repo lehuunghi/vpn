@@ -1,7 +1,7 @@
 # Vận hành Windows
 
 Hướng dẫn cài đặt chính: [Windows Server và Client](windows-installers.md).
-VPN20 1.5.3 chỉ dùng Tailcat; không cấp profile WireGuard trực tiếp.
+VPN20 1.5.4 chỉ dùng Tailcat; không cấp profile WireGuard trực tiếp.
 
 - Server: dịch vụ `VPN20`, dữ liệu `%ProgramData%\VPN20`.
 - Client: dịch vụ `VPN20Client`, tunnel nội bộ `VPN20Client`, dữ liệu `%ProgramData%\VPN20Client`.

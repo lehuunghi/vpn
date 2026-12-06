@@ -44,7 +44,8 @@ class StartupTest {
         return fd.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
     }
     private fun foreground(scenario: ActivityScenario<MainActivity>) {
-        shell("am start -W -n vn.com.tn20.vpn20/.MainActivity")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        shell("am start -W -n ${context.packageName}/${MainActivity::class.java.name}")
         scenario.moveToState(Lifecycle.State.RESUMED)
     }
     private fun assertLAN(stage: String) {
@@ -135,7 +136,18 @@ class StartupTest {
                     Thread.sleep(300)
                 }
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                val before = org.json.JSONObject(Vault(context).load()!!)
+                assertFalse("fixture must omit LAN initially", LANRoutes.covers(ProfileConfig.routes(before), "192.168.200.1"))
+                scenario.onActivity { it.setLANRoutes("192.168.200.1/32") }
+                val updated = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < updated && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
+                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                val after = org.json.JSONObject(Vault(context).load()!!)
+                assertTrue("LAN edit changed identity", before.getString("identity") == after.getString("identity"))
+                assertTrue("LAN route not saved", LANRoutes.covers(ProfileConfig.routes(after), "192.168.200.1"))
                 assertLAN("initial")
+                val http = LANCheck.run(context, "192.168.200.1", 18991, true)
+                assertTrue("VPN-bound HTTP diagnostic did not receive service data: $http", http.startsWith("Đã nhận phản hồi HTTP"))
                 assertTrue(BackgroundPrefs(context).wanted)
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
@@ -190,7 +202,7 @@ class StartupTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val views = descendants(activity.window.decorView)
-                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "VPN20 Client" })
+                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString().startsWith("VPN20 Client") })
                 val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
                 assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
                 assertTrue("Application icon missing", activity.applicationInfo.icon != 0)

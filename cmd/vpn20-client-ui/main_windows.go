@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -20,6 +19,7 @@ import (
 )
 
 var activeUI *clientUI
+var buildLabel string
 var texts = map[string]*uint16{}
 
 func text(s string) *uint16 {
@@ -32,6 +32,12 @@ func text(s string) *uint16 {
 }
 func ptr(s string) uintptr { return uintptr(unsafe.Pointer(text(s))) }
 func showError(s string)   { messageBox.Call(0, ptr(s), ptr("VPN20 Client"), 0x10) }
+func appTitle() string {
+	if buildLabel != "" {
+		return "VPN20 Client · " + buildLabel
+	}
+	return "VPN20 Client"
+}
 
 type clientStatus struct {
 	Paired           bool   `json:"paired"`
@@ -39,6 +45,8 @@ type clientStatus struct {
 	BridgeRunning    bool   `json:"bridgeRunning"`
 	WireGuardRunning bool   `json:"wireguardRunning"`
 	Path             string `json:"path"`
+	ErrorCode        string `json:"errorCode"`
+	Paused           bool   `json:"paused"`
 }
 type result struct {
 	action string
@@ -50,15 +58,21 @@ type queuedCommand struct {
 	arguments []string
 }
 type clientUI struct {
-	window, state, detail uintptr
-	buttons, fonts        []uintptr
-	cli                   string
-	busy, testing, failed bool
-	busyAction            string
-	pending               *queuedCommand
-	results               chan result
-	context               context.Context
-	cancel                context.CancelFunc
+	window, state, detail             uintptr
+	buttons, fonts                    []uintptr
+	cli                               string
+	busy, testing, failed             bool
+	busyAction                        string
+	pending                           *queuedCommand
+	results                           chan result
+	context                           context.Context
+	cancel                            context.CancelFunc
+	icon                              uintptr
+	ownedIcon, trayAdded, trayTesting bool
+	taskbarCreated                    uint32
+	trayStep                          int
+	trayStatus                        string
+	trayFallback                      bool
 }
 
 func main() {
@@ -68,7 +82,8 @@ func main() {
 		showError("Không xác định được thư mục VPN20 Client. Hãy cài lại.")
 		return
 	}
-	testing := len(os.Args) == 2 && os.Args[1] == "--self-test"
+	trayTesting := len(os.Args) == 2 && os.Args[1] == "--tray-self-test"
+	testing := trayTesting || len(os.Args) == 2 && os.Args[1] == "--self-test"
 	if !testing && !windows.GetCurrentProcessToken().IsElevated() {
 		if len(os.Args) == 2 && os.Args[1] == "--elevated" {
 			showError("Windows chưa cấp quyền Administrator cho VPN20 Client. Hãy chọn Run as administrator hoặc kiểm tra chính sách của máy.")
@@ -85,7 +100,20 @@ func main() {
 			os.Exit(2)
 		}
 	}
-	ui := &clientUI{cli: filepath.Join(filepath.Dir(exe), "vpn20-client.exe"), testing: testing, results: make(chan result, 8)}
+	if trayTesting {
+		if shell, _, _ := findWindow.Call(ptr("Shell_TrayWnd"), 0); shell == 0 {
+			fmt.Println("SKIP: no interactive Explorer taskbar is accessible in this session")
+			os.Exit(77)
+		}
+	}
+	if !testing {
+		if window, _, _ := findWindow.Call(ptr("VPN20ClientNative"), 0); window != 0 {
+			postMessage.Call(window, wmShow, 0, 0)
+			foregroundWindow.Call(window)
+			return
+		}
+	}
+	ui := &clientUI{cli: filepath.Join(filepath.Dir(exe), "vpn20-client.exe"), testing: testing, trayTesting: trayTesting, results: make(chan result, 8)}
 	ui.context, ui.cancel = context.WithCancel(context.Background())
 	activeUI = ui
 	err = ui.run()
@@ -109,7 +137,7 @@ func (ui *clientUI) run() error {
 		return fmt.Errorf("RegisterClass: %w", e)
 	}
 	var err error
-	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr("VPN20 Client"), 0x00ca0000, 0x80000000, 0x80000000, 590, 450, 0, 0, instance, 0)
+	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr(appTitle()), 0x00ca0000, 0x80000000, 0x80000000, 590, 450, 0, 0, instance, 0)
 	if ui.window == 0 {
 		return fmt.Errorf("CreateWindow: %w", err)
 	}
@@ -124,11 +152,11 @@ func (ui *clientUI) run() error {
 			}
 		}
 	}()
-	title := ui.control("STATIC", "VPN20 Client", 28, 20, 520, 48, 0, 0)
+	title := ui.control("STATIC", appTitle(), 28, 20, 520, 48, 0, 0)
 	sendMessage.Call(title, 0x30, ui.fonts[1], 1)
 	ui.control("STATIC", "Kết nối an toàn vào mạng VPN và LAN của bạn.", 30, 78, 520, 40, 0, 0)
 	ui.state = ui.control("STATIC", "Đang kiểm tra trạng thái…", 30, 132, 520, 42, 0, 0)
-	ui.detail = ui.control("STATIC", "Chọn gói mời Windows do quản trị viên VPN20 cung cấp.", 30, 184, 520, 70, 0, 0)
+	ui.detail = ui.control("STATIC", "Chọn gói mời mới của VPN20. Có thể ghép lại để thay cấu hình cũ.", 30, 184, 520, 70, 0, 0)
 	for index, caption := range []string{"Ghép thiết bị", "Kết nối", "Ngắt kết nối"} {
 		ui.buttons = append(ui.buttons, ui.control("BUTTON", caption, 30+175*index, 270, 155, 42, uintptr(1001+index), 0x10000))
 	}
@@ -140,7 +168,16 @@ func (ui *clientUI) run() error {
 		showWindow.Call(ui.window, windows.SW_SHOWNORMAL)
 	}
 	updateWindow.Call(ui.window)
-	if ui.testing {
+	ui.setupTray()
+	defer func() {
+		ui.removeTray()
+		if ui.ownedIcon {
+			destroyIcon.Call(ui.icon)
+		}
+	}()
+	if ui.trayTesting {
+		setTimer.Call(ui.window, 3, 350, 0)
+	} else if ui.testing {
 		setTimer.Call(ui.window, 2, 2000, 0)
 	} else {
 		setTimer.Call(ui.window, 1, 3000, 0)
@@ -170,7 +207,28 @@ func (ui *clientUI) control(class, caption string, x, y, width, height int, id, 
 func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 	ui := activeUI
 	if ui != nil {
+		if msg == ui.taskbarCreated && ui.taskbarCreated != 0 {
+			ui.trayAdded = false
+			ui.ensureTray()
+			return 0
+		}
 		switch msg {
+		case wmTray:
+			switch uint32(lparam) & 0xffff {
+			case 0x202, 0x203, 0x400, 0x401:
+				ui.restoreWindow()
+			case 0x205, 0x7b:
+				ui.trayMenu()
+			}
+			return 0
+		case wmShow:
+			ui.restoreWindow()
+			return 0
+		case wmSize:
+			if wparam == 1 && !ui.testing && !ui.trayFallback {
+				ui.hideToTray()
+			}
+			return 0
 		case wmCommand:
 			if ui.busy && (ui.busyAction != "status" || ui.pending != nil) {
 				return 0
@@ -187,7 +245,9 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			}
 			return 0
 		case wmTimer:
-			if wparam == 2 {
+			if wparam == 3 && ui.trayTesting {
+				ui.testTrayStep()
+			} else if wparam == 2 {
 				visible, _, _ := visibleWindow.Call(window)
 				if visible == 0 || len(ui.buttons) != 3 || ui.state == 0 || ui.detail == 0 {
 					ui.failed = true
@@ -201,10 +261,15 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			ui.complete(<-ui.results)
 			return 0
 		case wmClose:
-			ui.cancel()
-			destroyWindow.Call(window)
+			ui.hideToTray()
+			return 0
+		case 0x16: // WM_ENDSESSION: allow logout/installer Restart Manager to exit.
+			if wparam != 0 {
+				destroyWindow.Call(window)
+			}
 			return 0
 		case wmDestroy:
+			ui.removeTray()
 			postQuit.Call(0)
 			return 0
 		}
@@ -271,8 +336,8 @@ func (ui *clientUI) complete(r result) {
 		if r.action == "status" {
 			detail = "Không đọc được trạng thái dịch vụ. Hãy cài lại hoặc sửa chữa VPN20 Client."
 		}
-		if strings.Contains(string(r.output), "device already paired") {
-			detail = "Thiết bị đã được ghép. Bấm Kết nối; muốn ghép lại hãy thu hồi thiết bị cũ trước."
+		if r.action == "pair" {
+			detail = "Ghép chưa thành công. Tạo gói mời mới, kiểm tra Internet và Server rồi thử lại. Cấu hình đã ghép trước đó được giữ."
 		}
 		setText.Call(ui.detail, ptr(detail))
 		return
@@ -291,15 +356,23 @@ func (ui *clientUI) complete(r result) {
 		return
 	}
 	title, detail := statusText(status)
+	ui.trayStatus = title
+	ui.ensureTray()
 	setText.Call(ui.state, ptr(title))
 	setText.Call(ui.detail, ptr(detail))
 }
 func statusText(s clientStatus) (string, string) {
+	if s.Paired && s.Paused {
+		return "Đã ngắt kết nối", "Bấm Kết nối để bật VPN20. Đóng hoặc thu nhỏ cửa sổ không ngắt VPN."
+	}
 	if !s.BridgeRunning {
 		return "Dịch vụ chưa chạy", "Hãy cài lại hoặc sửa chữa VPN20 Client bằng quyền Administrator."
 	}
 	if !s.Paired {
 		return "Chưa ghép thiết bị", "Bấm Ghép thiết bị và chọn gói mời Windows còn hạn."
+	}
+	if title, detail := connectionErrorText(s.ErrorCode); title != "" {
+		return title, detail
 	}
 	if s.Connected && (s.Path == "direct" || s.Path == "relay") {
 		path := "Trực tiếp"
@@ -312,4 +385,18 @@ func statusText(s clientStatus) (string, string) {
 		return "Đã ngắt kết nối", "Bấm Kết nối để bật VPN20."
 	}
 	return "Đang kết nối lại…", "Kiểm tra Internet và máy chủ. VPN20 tự thử lại khi mất mạng."
+}
+
+func connectionErrorText(code string) (string, string) {
+	switch code {
+	case "tailcat_connect":
+		return "Không mở được đường Tailcat tới Server", "VPN20 đang thử lại. Nếu Server vẫn hoạt động, tạo mã mời mới và bấm Ghép thiết bị để thay cấu hình cũ."
+	case "local_udp_busy":
+		return "Cổng UDP nội bộ 51830 không dùng được", "Đóng VPN20 Client khác đang chạy; kiểm tra cổng bị Windows dự trữ hoặc ứng dụng khác chiếm."
+	case "profile_invalid":
+		return "Cấu hình thiết bị không hợp lệ", "Tạo mã mời mới trên Server rồi bấm Ghép thiết bị. Không cần xóa file cấu hình thủ công."
+	case "wireguard_handshake":
+		return "Tailcat đã mở, WireGuard chưa bắt tay", "Kiểm tra thiết bị còn bật trên Server. Nếu đã đổi Server hoặc tạo lại thiết bị, ghép lại bằng mã mời mới."
+	}
+	return "", ""
 }
