@@ -1,57 +1,56 @@
-# Windows Client: ghép lại và khay hệ thống
+# Windows Client 1.5.4: ghép lại và khay hệ thống
 
-Bản vá trong working tree sau 1.5.3; chưa công bố bản ổn định trên GitHub.
+Cài [Windows Client x64 1.5.4](https://github.com/lehuunghi/vpn/releases/download/v1.5.4/VPN20-Client-1.5.4-windows-x64-setup.exe)
+đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
+Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
-## Chẩn đoán từ phản hồi người dùng
+## Khi bản 1.5.3 chỉ báo Đang kết nối lại
 
-Server/Client đều 1.5.3, mạng Windows khác LAN Server. Server còn bật peer,
-Android kết nối được cùng Server. Windows báo `bridgeRunning=true`,
-`wireguardRunning=true`, `paired=true`, `connected=false`, `path=connecting`.
-Thử bind loopback UDP 51830 trả `UDP51830_FREE`.
+1. Mở shortcut **VPN20 Client**, cho phép UAC. Shortcut trỏ tới giao diện
+   `vpn20-client-ui.exe`; không mở CLI hoặc shortcut PowerShell cũ.
+2. Trên Server, tạo một mã mời mới cho thiết bị. Chọn **Ghép thiết bị** trong
+   Client, mở gói mời JSON đó. Không dùng mã đã ghép cho Android/thiết bị khác.
+3. Bấm **Kết nối**. Client nạp lại cấu hình và danh tính mới. Chỉ thu hồi peer
+   cũ sau khi kết nối mới truyền dữ liệu thành công.
+4. Thử dịch vụ LAN bằng IP/cổng thực. Nếu đã kết nối nhưng LAN không tới,
+   kiểm tra tuyến trong cấu hình Server trước khi ghép, đường ra LAN của
+   Server và firewall đích. Tránh trùng subnet giữa Client và Server.
 
-Như vậy chưa mở được đường Tailcat từ Windows, chưa tới bước định tuyến LAN.
-Chưa có đủ dữ liệu khẳng định nguyên nhân gốc là mạng dưới LocalSystem,
-danh tính cũ hay Server từ chối. Không coi đây là lỗi cổng đã được xác nhận.
+Mã mời sai, hết hạn hoặc đã dùng không thay cấu hình cũ. Cấu hình tunnel
+được giữ trong profile DPAPI; ghi tạm rồi đổi tên và phục hồi cấu hình cũ
+nếu lưu profile thất bại. Không sao chép profile DPAPI sang máy khác.
 
-## Thay đổi
+Nếu còn lỗi, mở PowerShell Administrator và chạy:
 
-- Không bỏ qua lỗi của mobile.Connect: lưu mã lỗi cố định và lần thử, giữ lỗi
-  qua các lần retry, hiển thị đúng giai đoạn thay vì chỉ Đang kết nối lại.
-- Không đưa lỗi mạng raw có thể chứa địa chỉ Tailcat bí mật ra JSON/log.
-- Windows cho phép ghép lại bằng mã mới. Đăng ký từ xa phải thành công trước
-  khi dừng dịch vụ/thay cấu hình cũ. Mã sai/hết hạn/dùng lại giữ cấu hình cũ.
-- DPAPI bổ sung bản cấu hình tunnel làm nguồn khôi phục. Ghi file tạm và
-  rename; nếu commit profile thất bại, giữ danh tính cũ và phục hồi tunnel.
-- Kết nối lại nạp lại cấu hình và danh tính hiện hành, không để cầu đang chạy
-  giữ danh tính cũ sau khi ghép lại. Giữ tương thích profile cũ.
-- Bấm X/Thu nhỏ ẩn xuống khay; không gửi lệnh ngắt VPN, không hủy tác vụ đang
-  ghép. Icon có tooltip trạng thái, menu Mở/Ngắt/Thoát giao diện giữ VPN.
-  Khôi phục icon khi Explorer tạo lại taskbar. Mở shortcut khôi phục cửa sổ.
-  Nếu shell chưa sẵn sàng, để cửa sổ thu nhỏ ở taskbar để vẫn mở lại được.
+```powershell
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" status
+```
 
-## Kiểm tra
+Có thể gửi JSON trạng thái gồm errorCode/attempts cho người hỗ trợ. Không
+gửi QR, gói mời, `.conf`, database hoặc `device.dpapi`. Lỗi mạng được phân
+loại bằng mã cố định, không xuất địa chỉ Tailcat chứa bí mật:
 
-Go test và go vet hai package Windows chạy cục bộ, không sửa dịch vụ/mạng.
-Kiểm tra rollback DPAPI, giữ profile khi mã mời thất bại, phân loại lỗi,
-trạng thái tạm dừng và ABI Win32/NOTIFYICONDATAW x64.
+| Mã | Kiểm tra tiếp |
+| --- | --- |
+| `tailcat_connect` | Internet hai đầu, Server đang chạy, peer còn bật; ghép lại bằng mã mới |
+| `local_udp_busy` | Tiến trình khác đang giữ cổng UDP loopback; kiểm tra đúng lúc cầu chạy |
+| `profile_invalid` | Ghép lại bằng gói mời mới |
+| `wireguard_handshake` | Tailcat đã có đường nhưng WireGuard chưa bắt tay; kiểm tra peer và cập nhật hai đầu |
 
-`--tray-self-test` chỉ tạo icon/cửa sổ, thử ẩn, khôi phục, tạo lại icon và
-WM_CLOSE; không chạy CLI, driver hay dịch vụ. Kịch bản cài trong CI bổ sung
-kiểm tra PID dịch vụ giữ nguyên khi thao tác khay và ghép thực qua Tailcat,
-mã dùng lại thất bại giữ cấu hình, ghép lại và truyền LAN sau ghép lại.
-Kịch bản CI mới chưa chạy: bước ngoài sandbox bị hệ thống duyệt tự động từ
-chối vì workspace hết credits; đây là lỗi duyệt, không phải đánh giá an toàn.
-Chưa xác minh trên máy Windows/mạng của người dùng.
+Phản hồi cũ `UDP51830_FREE` không chứng minh có xung đột cổng. Trạng thái
+dịch vụ chạy cũng không chứng minh có đường truyền. Chưa xác định một
+nguyên nhân gốc duy nhất trên mạng Windows của người dùng.
 
-Nếu có bộ cài TEST đi kèm, đó là build cục bộ dùng runtime WireGuard được
-kiểm chữ ký và cache đã có; chưa phải release chính thức/đã kiểm cài trong CI.
-Không đổi Server hoặc APK để thử bản vá Client này. Sao lưu thư mục dữ liệu
-trước khi thử; giữ profile, không xóa khóa. Tạo mã mời mới rồi Ghép thiết bị;
-chỉ thu hồi peer cũ sau khi kết nối mới hoạt động. Nếu còn lỗi, gửi `status`
-với errorCode/attempts; không gửi QR, .conf, JSON mời hay device.dpapi.
+## Đóng giao diện mà giữ VPN
 
-Kết quả cục bộ: Go test và go vet đã qua; GUI --self-test exit 0.
-Tray --tray-self-test SKIP (exit 77) vì phiên sandbox không có Explorer
-Shell_TrayWnd tương tác. Chưa quan sát/kiểm thử khay trên desktop thật.
-Bộ cài TEST build offline bằng Inno Setup, runtime WireGuard cache kiểm
-chữ ký Valid; VPN20 setup chưa ký Authenticode. Không cài thử lên máy làm việc.
+Bấm **X** hoặc Thu nhỏ để ẩn xuống khay hệ thống. VPN tiếp tục chạy trong
+dịch vụ; thao tác này không gửi lệnh Ngắt. Bấm icon hoặc mở lại shortcut để
+khôi phục cửa sổ. Menu chuột phải có Mở, Ngắt kết nối và Thoát giao diện
+giữ VPN. Icon tự đăng ký lại khi Explorer tạo lại taskbar. Nếu shell chưa
+sẵn sàng, cửa sổ vẫn có trên taskbar để mở lại.
+
+Kết quả kiểm thử GUI, dịch vụ, cài/nâng cấp và truyền LAN:
+[Báo cáo 1.5.4](lan-test-results-1.5.4.md). Bộ cài VPN20 chưa ký Authenticode;
+runtime/driver giữ chữ ký chính thức. Đối chiếu SHA-256 trên trang release.
+Script `packaging/windows-client/build-offline-test.ps1` chỉ dành cho bản
+TEST phát triển. Không chạy kiểm thử driver/cài đặt trên máy đang dùng VPN.

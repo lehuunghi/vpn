@@ -61,6 +61,8 @@ thiết bị trên Server trước khi xóa hẳn dữ liệu. Không sao chép 
 
 - Mã mời hết hạn/đã dùng: tạo mã mới.
 - Đang kết nối lại: kiểm tra Internet hai đầu, Server và quyền thiết bị.
+  Bản 1.5.4 hiển thị giai đoạn lỗi và cho ghép lại bằng mã mới;
+  [hướng dẫn phục hồi và khay hệ thống](windows-client-recovery.md).
 - LAN không truy cập được: kiểm tra tuyến LAN và firewall dịch vụ đích; tránh trùng subnet.
 - Server không khởi động: xem `%ProgramData%\VPN20\install-error.txt` và `vpn20.log`.
 - Vẫn thấy cửa sổ console: kiểm tra đang chạy shortcut mới trỏ `vpn20-client-ui.exe`,

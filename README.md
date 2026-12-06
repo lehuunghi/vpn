@@ -25,6 +25,10 @@ Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi c�
    **Ghép thiết bị** rồi mở gói mời JSON. Mã dùng một lần trong 10 phút.
 5. Các lần sau bấm **Kết nối**. Internet thông thường tiếp tục dùng mạng hiện tại.
 
+Android 1.5.4 đã ghép có thể bổ sung tuyến ngay trong **Mạng LAN → Lưu LAN
+và kết nối lại**, không đổi khóa/peer. Dùng **Kiểm tra qua VPN** để kiểm tra
+dịch vụ trả dữ liệu. Windows bấm X/Thu nhỏ sẽ ẩn xuống khay và giữ VPN.
+
 Android cần Android 8 trở lên và ARM64. APK 1.5.4 dùng cùng khóa ký release 1.5.1–1.5.3:
 nếu đang dùng APK debug cũ, gỡ app cũ, cài APK mới và ghép lại. Windows dùng
 Intel/AMD 64 bit; runtime WireGuard đã được đóng gói, không cần cài riêng.
@@ -37,6 +41,8 @@ chính thức. Chỉ tải từ repo này và kiểm tra SHA-256.
 - [Windows Server và Client](docs/windows-installers.md)
 - [Android, kiến trúc Tailcat và build APK release](docs/tailcat.md)
 - [Truy cập LAN, ping và Remote Desktop](docs/lan-access.md)
+- [Thêm LAN trên Android và kiểm tra dịch vụ](docs/android-lan-recovery.md)
+- [Windows: ghép lại, trạng thái lỗi và khay hệ thống](docs/windows-client-recovery.md)
 - [Sửa lỗi LAN chậm và kiểm thử 1.5.4](docs/lan-test-results-1.5.4.md)
 - [MTU và hiệu năng](docs/performance.md)
 - [Kết quả kiểm thử và giới hạn thực tế](docs/tailcat-test-results.md)

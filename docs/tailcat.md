@@ -98,3 +98,6 @@ Chứng thư Android release 1.5.4, SHA-256:
 
 Xem [báo cáo](tailcat-test-results.md) để biết bản nào đã chạy trên giả lập,
 thiết bị thật và phần kiểm thử mạng di động còn thiếu.
+
+Thêm LAN trên Android 1.5.4 và kiểm tra dịch vụ: [hướng dẫn Android](android-lan-recovery.md).
+Kết quả giả lập/thiết bị thật được tách rõ trong [báo cáo 1.5.4](lan-test-results-1.5.4.md).

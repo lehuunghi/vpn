@@ -71,4 +71,8 @@ docker exec -it vpn20 vpn20 reset-password admin
 Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm thử tự động
 với kiểm thử trên thiết bị thật.
 
-Hướng dẫn truy cập LAN, thêm tuyến và kiểm tra dịch vụ: [Truy cập LAN](lan-access.md). Cập nhật cả Server và Android Client lên 1.5.4 để nhận bản sửa phân mảnh và hiệu năng. Cài đè APK release để giữ cấu hình.
+Hướng dẫn truy cập LAN: [Truy cập LAN](lan-access.md). Cập nhật Server và
+Client lên 1.5.4, cài đè APK release để giữ cấu hình. Android bổ sung mạng
+ngay trong app rồi lưu/kết nối lại; xem [hướng dẫn Android](android-lan-recovery.md).
+Windows ghép lại bằng mã mới nếu cần nhận tuyến mới hoặc sửa danh tính;
+xem [hướng dẫn Windows](windows-client-recovery.md). Không xóa khóa hay dữ liệu cũ.
