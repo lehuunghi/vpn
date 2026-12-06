@@ -44,7 +44,7 @@ func checkSeparateLAN(t *testing.T, client relayClient) {
 	luid := winipcfg.LUID(host.(*tun.NativeTun).LUID())
 	// Provision IPv4 before reading its interface row, as the production
 	// Wintun host adapter does. A fresh adapter may have no IPv4 row yet.
-	if err = luid.SetIPAddresses([]netip.Prefix{netip.PrefixFrom(hostIP, 24)}); err != nil {
+	if err = luid.SetIPAddresses([]netip.Prefix{netip.PrefixFrom(hostIP, 32)}); err != nil {
 		t.Fatalf("set LAN fixture address: %v", err)
 	}
 	row, err := luid.IPInterface(windows.AF_INET)
@@ -55,12 +55,15 @@ func checkSeparateLAN(t *testing.T, client relayClient) {
 	row.NLMTU = 1280
 	row.RouterDiscoveryBehavior = winipcfg.RouterDiscoveryDisabled
 	if err = row.Set(); err != nil {
-		t.Fatal(err)
+		t.Fatalf("configure LAN fixture IPv4 interface: %v", err)
 	}
-	if err = luid.SetRoutes([]*winipcfg.RouteData{{Destination: prefix, NextHop: netip.IPv4Unspecified(), Metric: 0}}); err != nil {
-		t.Fatal(err)
+	// This is a new adapter. Add just our route instead of flushing Windows'
+	// automatically managed host/multicast routes, which can disappear while
+	// FlushRoutes enumerates and deletes them during adapter initialization.
+	if err = luid.AddRoute(prefix, netip.IPv4Unspecified(), 0); err != nil {
+		t.Fatalf("add LAN fixture route: %v", err)
 	}
-	defer luid.FlushRoutes(windows.AF_INET)
+	defer luid.DeleteRoute(prefix, netip.IPv4Unspecified())
 	remote, lan, err := netstack.CreateNetTUN([]netip.Addr{remoteIP}, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
