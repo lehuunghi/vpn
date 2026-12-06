@@ -182,10 +182,12 @@ class StartupTest {
                 shell("dumpsys deviceidle unforce")
                 UiDevice.getInstance(instrumentation).wakeUp()
                 foreground(scenario)
+                val networkBefore = context.getSystemService(ConnectivityManager::class.java).activeNetwork
                 scenario.onActivity { it.authorize() }
                 val restarted = System.currentTimeMillis() + 90000
                 while (System.currentTimeMillis() < restarted && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                assertEquals("Native reconnect replaced Android VPN network", networkBefore, context.getSystemService(ConnectivityManager::class.java).activeNetwork)
                 assertLAN("explicit-reconnect")
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->

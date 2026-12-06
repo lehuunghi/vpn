@@ -38,6 +38,9 @@ class VPN20Service : VpnService() {
         }
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private var wireGuardTunnel: mobile.Tunnel? = null
+    private var vpnInterface: ParcelFileDescriptor? = null
+    private var interfacePredecessors = emptySet<Network>()
+    private var activeConfig: Config? = null
     private val tunnelLock = Any()
     private var session: Session? = null
     private var profile: JSONObject? = null
@@ -177,7 +180,7 @@ class VPN20Service : VpnService() {
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
-                if (reconnect) shutdownTunnel()
+                if (reconnect) shutdownTunnel(keepInterface = true)
                 if (localRoutes != null) {
                     val updated = JSONObject(profile.toString()).put("localLanRoutes", LANRoutes.normalize(localRoutes))
                     ProfileConfig.effective(updated)
@@ -226,18 +229,25 @@ class VPN20Service : VpnService() {
                     if (!wanted || expectedRequest != requests.get()) return
                     val config = ProfileConfig.effective(saved)
                     ConnectionState.routes = config.peers.flatMap { p -> p.allowedIps.map { it.toString() } }.joinToString(", ")
-                    val builder = Builder().setSession(getString(R.string.app_name)).setMtu(1280).setBlocking(true)
-                    underlyingNetwork?.let { builder.setUnderlyingNetworks(arrayOf(it)) }
-                    config.`interface`.addresses.forEach { builder.addAddress(it.address, it.mask) }
-                    config.`interface`.dnsServers.forEach { builder.addDnsServer(it) }
-                    config.`interface`.dnsSearchDomains.forEach { builder.addSearchDomain(it) }
-                    config.peers.forEach { peer -> peer.allowedIps.forEach { builder.addRoute(it.address, it.mask) } }
-                    builder.allowFamily(OsConstants.AF_INET).allowFamily(OsConstants.AF_INET6)
-                    if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
-                    val descriptor = builder.establish() ?: error("Cần cấp quyền VPN.")
-                    val fd = descriptor.detachFd()
-                    descriptor.close()
+                    if (vpnInterface == null) {
+                        val builder = Builder().setSession(getString(R.string.app_name)).setMtu(1280).setBlocking(true)
+                        underlyingNetwork?.let { builder.setUnderlyingNetworks(arrayOf(it)) }
+                        config.`interface`.addresses.forEach { builder.addAddress(it.address, it.mask) }
+                        config.`interface`.dnsServers.forEach { builder.addDnsServer(it) }
+                        config.`interface`.dnsSearchDomains.forEach { builder.addSearchDomain(it) }
+                        config.peers.forEach { peer -> peer.allowedIps.forEach { builder.addRoute(it.address, it.mask) } }
+                        builder.allowFamily(OsConstants.AF_INET).allowFamily(OsConstants.AF_INET6)
+                        if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false)
+                        interfacePredecessors = networks.allNetworks.filter {
+                            networks.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                        }.toSet()
+                        vpnInterface = builder.establish() ?: error("Cần cấp quyền VPN.")
+                    }
+                    // WireGuard owns only a duplicate. Retaining the original
+                    // keeps Android's Network/routes while native WG restarts.
+                    val fd = ParcelFileDescriptor.dup(vpnInterface!!.fileDescriptor).use { it.detachFd() }
                     wireGuardTunnel = Mobile.startTunnel(fd.toLong(), config.toWgUserspaceString())
+                    activeConfig = config
                     tunnelUp = true
                     requestHandshake = true
                 }
@@ -250,11 +260,12 @@ class VPN20Service : VpnService() {
             } else pathFailures = 0
             val at = wireGuardTunnel?.latestHandshakeMillis() ?: 0L
             val handshake = at > 0 && System.currentTimeMillis() - at < 180000
+            val routeReady = androidRoutesReady()
             val now = SystemClock.elapsedRealtime()
             if ((requestHandshake || !handshake) && now - lastHandshakeRequest >= 10000) {
                 wireGuardTunnel?.requestHandshake(); lastHandshakeRequest = now
             }
-            if (handshake) unhealthySince = 0L
+            if (handshake && routeReady) unhealthySince = 0L
             else if (path == "direct" || path == "relay") {
                 if (unhealthySince == 0L) unhealthySince = now
                 if (now - unhealthySince >= 60000) {
@@ -263,10 +274,11 @@ class VPN20Service : VpnService() {
                     // A new WireGuard device gets a new loopback source port.
                     // Recreate its bridge too: a live Session deliberately pins
                     // its first source and would reject the replacement port.
-                    shutdownTunnel()
+                    shutdownTunnel(keepInterface = routeReady)
                 }
             }
             status = if (!handshake) "Đang chờ WireGuard bắt tay. Kiểm tra máy chủ và quyền thiết bị."
+                else if (!routeReady) "Đang chờ Android áp dụng tuyến VPN…"
                 else when (path) {
                     "direct" -> "Đã kết nối · Trực tiếp"
                     "relay" -> "Đã kết nối · Qua relay"
@@ -277,12 +289,30 @@ class VPN20Service : VpnService() {
             status = "Mất kết nối. VPN20 tự thử lại; kiểm tra Internet và máy chủ."
         }
     }
-    private fun shutdownTunnel() {
+    private fun androidRoutesReady(): Boolean {
+        val config = activeConfig ?: return false
+        val network = networks.activeNetwork ?: return false
+        if (network in interfacePredecessors || networks.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true) return false
+        val properties = networks.getLinkProperties(network) ?: return false
+        val addresses = config.`interface`.addresses.map { it.address }.toSet()
+        if (properties.linkAddresses.none { it.address in addresses }) return false
+        val routes = config.peers.flatMap { it.allowedIps }
+        if (!routes.all { prefix -> properties.routes.any { route -> route.destination.prefixLength == prefix.mask && route.destination.address == prefix.address } }) return false
+        ConnectionState.vpnNetwork = network
+        return true
+    }
+    private fun shutdownTunnel(keepInterface: Boolean = false) {
         unhealthySince = 0L; pathFailures = 0; lastHandshakeRequest = 0L
         session?.close(); session = null
         synchronized(tunnelLock) {
             wireGuardTunnel?.close(); wireGuardTunnel = null
+            activeConfig = null
             tunnelUp = false
+            if (!keepInterface) {
+                vpnInterface?.close(); vpnInterface = null
+                interfacePredecessors = emptySet()
+                ConnectionState.vpnNetwork = null
+            }
         }
     }
     override fun onRevoke() { BackgroundPrefs(this).wanted = false; wanted = false; releaseWakeLease(); status = "Quyền VPN đã bị thu hồi."; shutdownTunnel(); stopSelf(); super.onRevoke() }

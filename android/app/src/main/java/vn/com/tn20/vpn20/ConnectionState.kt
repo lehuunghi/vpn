@@ -6,6 +6,7 @@ object ConnectionState {
     @Volatile var paired = false
     @Volatile var backgroundLockHeld = false
     @Volatile var alwaysOn = false
+    @Volatile var vpnNetwork: android.net.Network? = null
     @Volatile var transportStats = "no session"
     @Volatile var routes = ""
     @Volatile var message = "Chưa kết nối"

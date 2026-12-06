@@ -19,9 +19,14 @@ object LANCheck {
         if (!LANRoutes.covers(routes, target)) return "APK chưa có tuyến tới $target. Thêm mạng LAN hoặc IP /32 ở trên rồi Lưu LAN và kết nối lại."
         val manager = context.getSystemService(ConnectivityManager::class.java)
         val addresses = config.`interface`.addresses.map { it.address.hostAddress }.toSet()
-        val network = manager.allNetworks.firstOrNull {
+        val expectedRoutes = config.peers.flatMap { it.allowedIps }
+        val candidates = listOfNotNull(ConnectionState.vpnNetwork) + manager.allNetworks.sortedByDescending { it.networkHandle }
+        val network = candidates.firstOrNull {
             manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true &&
-                manager.getLinkProperties(it)?.linkAddresses?.any { address -> address.address.hostAddress in addresses } == true
+                manager.getLinkProperties(it)?.let { properties ->
+                    properties.linkAddresses.any { address -> address.address.hostAddress in addresses } &&
+                    expectedRoutes.all { prefix -> properties.routes.any { route -> route.destination.prefixLength == prefix.mask && route.destination.address == prefix.address } }
+                } == true
         } ?: return "Chưa có mạng VPN20 hoạt động. Bấm Kết nối, chờ rồi kiểm tra lại."
         val number = LANRoutes.address(target)
         val address = InetAddress.getByAddress(ByteArray(4) { ((number ushr ((3-it)*8)) and 255).toByte() })
