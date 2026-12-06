@@ -168,6 +168,16 @@ try {
     if ($p.ExitCode -ne 0) { throw 'Installer did not recover after releasing the administration port' }
     $null = Invoke-RestMethod "$base/api/health"
     Write-Output 'PASS: install, actual LAN IP, scoped admin TCP firewall, automatic loopback-to-LAN upgrade with a custom port, automatic service, UI/API, peer config/QR, scoped ping/RDP helper and undo, restart/persistence, routed upgrade, failed-install exit code and recovery'
+} catch {
+    $originalFailure = $_
+    if (Test-Path "$data\install-error.txt") {
+        $detail = Get-Content "$data\install-error.txt" -Raw
+        $detail = $detail -replace '(?i)tailcat://\S+', '[redacted Tailcat address]'
+        $detail = $detail -replace '(?i)(?:nodekey|privkey|mkey):[a-z0-9]+', '[redacted key]'
+        $detail = $detail -replace '[A-Za-z0-9+/]{43}=', '[redacted key]'
+        Write-Host "Server setup diagnostics: $detail"
+    }
+    throw $originalFailure
 } finally {
     if (Test-Path "$app\unins000.exe") {
         $p=Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru

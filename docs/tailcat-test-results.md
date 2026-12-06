@@ -10,7 +10,17 @@ Môi trường thực hiện: Windows amd64; Go 1.27.4, Tailcat v0.8.0,
 gomobile/gobind `v0.0.0-20261202152028-1141fba19917`, JDK 21.0.9,
 Gradle 8.11.1, Android SDK 35, NDK 27.2.12479018.
 
-## Android APK
+## APK hiện tại trong bản phát hành Windows 1.5.0-preview.1
+
+APK đã được build sạch với Tailcat được ghim ở trên, vẫn ký **Android Debug**:
+
+- `VPN20-Client-ARM64-debug.apk`: 44.074.841 byte.
+- SHA-256: `fca4f15dd2ac92c37718bcdcb8e75e8770ae7ade1536d8cf38e887afedfe8f6b`.
+- `apksigner verify` và `zipalign -c -P 16 4`: thành công.
+- Chưa kiểm thử trên điện thoại thật; xem checksum công bố trong
+  `SHA256SUMS-Windows.txt` tại trang phát hành.
+
+## Android APK bản cơ sở trước đóng gói Windows
 
 - Đã build AAR Go cho `android/arm64`, nhúng vào APK Kotlin cùng tunnel chính thức WireGuard.
 - Đã chạy thành công nguyên `packaging/android/build.ps1`, gồm build lại AAR,

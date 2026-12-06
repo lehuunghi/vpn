@@ -39,6 +39,7 @@ jobs:
         shell: pwsh
         run: ./packaging/windows/smoke-install.ps1 -Installer (Resolve-Path dist/release/VPN20-Server-1.5.0-preview.1-windows-x64-setup.exe)
       - name: Test Client install, upgrade and uninstall
+        if: ${{ !cancelled() }}
         timeout-minutes: 10
         shell: pwsh
         run: ./packaging/windows-client/smoke-install.ps1 -Installer (Resolve-Path dist/release/VPN20-Client-1.5.0-preview.1-windows-x64-setup.exe)
