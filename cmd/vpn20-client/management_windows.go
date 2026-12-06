@@ -181,6 +181,9 @@ func install() error {
 		return err
 	}
 	if _, err = readProfile(); err == nil {
+		if _, paused := os.Stat(filepath.Join(dataDir(), "paused")); paused == nil {
+			return nil
+		}
 		return connect()
 	}
 	return nil
