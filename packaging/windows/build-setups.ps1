@@ -29,8 +29,8 @@ try {
  $wt=@(Get-ChildItem "$downloads/wintun" -Recurse -Filter wintun.dll | Where-Object {$_.Directory.Name -eq 'amd64'})
  if($nt.Count -ne 1 -or $wt.Count -ne 1){throw 'Driver architecture missing'}
  SignedWireGuard $nt[0].FullName;SignedWireGuard $wt[0].FullName
- Copy-Item -LiteralPath $nt[0].FullName -Destination "$server/wireguard.dll"
- Copy-Item -LiteralPath $wt[0].FullName -Destination "$server/wintun.dll"
+ Copy-Item -Force -LiteralPath $nt[0].FullName -Destination "$server/wireguard.dll"
+ Copy-Item -Force -LiteralPath $wt[0].FullName -Destination "$server/wintun.dll"
  SignedWireGuard "$downloads/wireguard-amd64-1.1.1.msi"
  $runtime=[IO.Path]::GetFullPath((Join-Path $downloads 'wireguard-runtime'))
  if(!(Test-Path "$runtime/WireGuard/wireguard.exe")){
@@ -39,7 +39,7 @@ try {
   if($p.ExitCode -notin @(0,3010)){throw "WireGuard administrative extraction failed: $($p.ExitCode)"}
  }
  New-Item -ItemType Directory -Force "$client/WireGuard" | Out-Null
- foreach($name in @('wireguard.exe','wg.exe')){SignedWireGuard "$runtime/WireGuard/$name";Copy-Item "$runtime/WireGuard/$name" "$client/WireGuard/$name"}
+ foreach($name in @('wireguard.exe','wg.exe')){SignedWireGuard "$runtime/WireGuard/$name";Copy-Item -Force "$runtime/WireGuard/$name" "$client/WireGuard/$name"}
  if(!$InnoCompiler){$InnoCompiler="${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"}
  if(!(Test-Path -LiteralPath $InnoCompiler)){throw 'Set VPN20_ISCC / -InnoCompiler to Inno Setup 6.7.4 ISCC.exe.'}
  Push-Location web
@@ -60,13 +60,13 @@ try {
  & go build -trimpath -ldflags "-s -w -X main.version=$Version" -o "$client/vpn20-client.exe" ./cmd/vpn20-client
  if($LASTEXITCODE){throw 'Client build failed'}
  foreach($dest in @($server,$client)){
-  Copy-Item LICENSE,NOTICE $dest;Copy-Item web/public/favicon.ico "$dest/vpn20.ico"
+  Copy-Item -Force LICENSE,NOTICE $dest;Copy-Item -Force web/public/favicon.ico "$dest/vpn20.ico"
   New-Item -ItemType Directory -Force "$dest/licenses" | Out-Null
   & go list -m -f '{{.Path}}|{{.Dir}}' all | ForEach-Object {
    $parts=$_ -split '\|',2
    if($parts.Count -eq 2 -and $parts[1]){
     $texts=@(Get-ChildItem -LiteralPath $parts[1] -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE|AUTHORS|PATENTS|COPYRIGHT)'})
-    if($texts.Count){$target=Join-Path "$dest/licenses" ($parts[0] -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $target}}
+    if($texts.Count){$target=Join-Path "$dest/licenses" ($parts[0] -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -Force -LiteralPath $_.FullName -Destination $target}}
    }
   }
   "Source: https://github.com/lehuunghi/vpn/tree/$(git rev-parse HEAD)" | Set-Content "$dest/SOURCE.txt" -Encoding UTF8
@@ -75,19 +75,20 @@ try {
   $pkg=Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
   if($pkg.PSObject.Properties['name'] -and $pkg.PSObject.Properties['version']){
    $texts=@(Get-ChildItem -LiteralPath $_.Directory.FullName -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE|COPYRIGHT)'})
-   if($texts.Count){$target=Join-Path "$server/licenses" (('npm_'+$pkg.name+'_'+$pkg.version) -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $target}}
+   if($texts.Count){$target=Join-Path "$server/licenses" (('npm_'+$pkg.name+'_'+$pkg.version) -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -Force -LiteralPath $_.FullName -Destination $target}}
   }
  }
  foreach($driver in @('wireguard-nt','wintun')){
   $target="$server/licenses/$driver";New-Item -ItemType Directory -Force $target|Out-Null
-  Get-ChildItem "$downloads/$driver" -Recurse -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE)'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $target}
+  Get-ChildItem "$downloads/$driver" -Recurse -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE)'} | ForEach-Object {Copy-Item -Force -LiteralPath $_.FullName -Destination $target}
  }
- Copy-Item packaging/windows/config.example.json "$server/config.example.json"
- Copy-Item docs/windows.md "$server/README-Windows.md"
- Copy-Item docs/tailcat.md "$server/Tailcat.md"
+ Copy-Item -Force packaging/windows/config.example.json "$server/config.example.json"
+ Copy-Item -Force docs/windows.md "$server/README-Windows.md"
+ Copy-Item -Force docs/tailcat.md "$server/Tailcat.md"
  $helper=[IO.File]::ReadAllText((Join-Path $root 'internal/server/peer_access.ps1')).Replace('__VPN20_SUBNET__','10.8.0.0/24')
  [IO.File]::WriteAllText("$server/Enable-VPN20-PeerAccess.ps1",$helper,[Text.UTF8Encoding]::new($true))
- Copy-Item packaging/windows-client/HUONG-DAN.txt "$client/HUONG-DAN.txt"
+ Copy-Item -Force packaging/windows-client/HUONG-DAN.txt "$client/HUONG-DAN.txt"
+ Get-ChildItem -LiteralPath $server,$client -Recurse -File | ForEach-Object { $_.IsReadOnly=$false }
  $gui=[IO.File]::ReadAllText((Join-Path $root 'packaging/windows-client/VPN20-Client.ps1'))
  [IO.File]::WriteAllText("$client/VPN20-Client.ps1",$gui,[Text.UTF8Encoding]::new($true))
  & "$env:WINDIR/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -File "$client/VPN20-Client.ps1" -SelfTest
