@@ -83,7 +83,8 @@ try {
   Get-ChildItem "$downloads/$driver" -Recurse -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE)'} | ForEach-Object {Copy-Item -Force -LiteralPath $_.FullName -Destination $target}
  }
  Copy-Item -Force packaging/windows/config.example.json "$server/config.example.json"
- Copy-Item -Force docs/windows.md "$server/README-Windows.md"
+ Copy-Item -Force docs/windows-installers.md "$server/README-Windows.md"
+ Copy-Item -Force docs/windows.md "$server/Advanced-Windows.md"
  Copy-Item -Force docs/tailcat.md "$server/Tailcat.md"
  $helper=[IO.File]::ReadAllText((Join-Path $root 'internal/server/peer_access.ps1')).Replace('__VPN20_SUBNET__','10.8.0.0/24')
  [IO.File]::WriteAllText("$server/Enable-VPN20-PeerAccess.ps1",$helper,[Text.UTF8Encoding]::new($true))
