@@ -59,7 +59,7 @@ func (b *relayBackend) Up(ctx context.Context, cfg DeviceConfig, addrs []netip.P
 	}
 	bind := newRelayBind()
 	if cfg.LoopbackOnly {
-		bind = &loopbackBind{}
+		bind = NewLoopbackBind()
 	}
 	d := device.NewDevice(router, bind, logger)
 	text := fmt.Sprintf("private_key=%x\nlisten_port=%d\nreplace_peers=true\n", cfg.PrivateKey[:], cfg.ListenPort)

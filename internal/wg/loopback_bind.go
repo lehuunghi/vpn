@@ -15,6 +15,9 @@ type loopbackBind struct {
 	socket *net.UDPConn
 }
 
+// NewLoopbackBind is shared by the server and Android's embedded WireGuard.
+func NewLoopbackBind() conn.Bind { return &loopbackBind{} }
+
 func (b *loopbackBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

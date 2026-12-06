@@ -4,8 +4,8 @@ package mobile
 
 import (
 	"errors"
+	"github.com/lehuunghi/vpn/internal/wg"
 	"golang.org/x/sys/unix"
-	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
 	"runtime/debug"
@@ -21,37 +21,6 @@ type Tunnel struct {
 	device *device.Device
 }
 
-type protectedBind struct{ conn.Bind }
-
-func (b *protectedBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
-	functions, actual, err := b.Bind.Open(port)
-	if err != nil {
-		return nil, 0, err
-	}
-	peek, ok := b.Bind.(conn.PeekLookAtSocketFd)
-	if !ok {
-		b.Bind.Close()
-		return nil, 0, errors.New("WireGuard socket protection unavailable")
-	}
-	protected := 0
-	for _, get := range []func() (int, error){peek.PeekLookAtSocketFd4, peek.PeekLookAtSocketFd6} {
-		fd, e := get()
-		if e != nil || fd < 0 {
-			continue
-		}
-		if e = protectFD(fd); e != nil {
-			b.Bind.Close()
-			return nil, 0, e
-		}
-		protected++
-	}
-	if protected == 0 {
-		b.Bind.Close()
-		return nil, 0, errors.New("no protected WireGuard sockets")
-	}
-	return functions, actual, nil
-}
-
 // StartTunnel takes ownership of a TUN descriptor detached by VpnService.
 // uapi is produced by the official WireGuard Config Java library, never logged.
 func StartTunnel(fd int, uapi string) (*Tunnel, error) {
@@ -63,7 +32,7 @@ func StartTunnel(fd int, uapi string) (*Tunnel, error) {
 		unix.Close(fd)
 		return nil, errors.New("cannot open Android VPN interface")
 	}
-	d := device.NewDevice(tunDevice, &protectedBind{conn.NewDefaultBind()}, device.NewLogger(device.LogLevelSilent, ""))
+	d := device.NewDevice(tunDevice, wg.NewLoopbackBind(), device.NewLogger(device.LogLevelSilent, ""))
 	if err = d.IpcSet(uapi); err == nil {
 		err = d.Up()
 	}
