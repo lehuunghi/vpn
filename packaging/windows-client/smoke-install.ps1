@@ -6,6 +6,7 @@ if(Get-Service VPN20Client -ErrorAction SilentlyContinue){throw 'Smoke test requ
 if(Test-Path -LiteralPath $data){throw 'Smoke test refuses to touch an existing client data directory.'}
 $installed=$false
 try{
+ Write-Host 'Client: fresh install'
  $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode -ne 0){throw "Client setup failed: $($p.ExitCode)"};$installed=$true
  $service=Get-CimInstance Win32_Service -Filter "Name='VPN20Client'"
@@ -15,22 +16,27 @@ try{
  if($LASTEXITCODE -ne 0 -or $status.paired -or !$status.bridgeRunning -or $status.connected){throw 'Unpaired service state incorrect'}
  $acl=Get-Acl -LiteralPath $data
  foreach($ace in $acl.Access){if($ace.AccessControlType -eq 'Allow' -and $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -in @('S-1-1-0','S-1-5-11','S-1-5-32-545')){throw 'Private data ACL is too broad'}}
+ Write-Host 'Client: installed GUI check'
  & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "$app/VPN20-Client.ps1" -SelfTest
  if($LASTEXITCODE){throw 'Installed GUI check failed'}
+ Write-Host 'Client: installed encrypted LAN traffic'
  $env:VPN20_CLIENT_INSTALLED_TEST='1'
  try{& go test -count=1 -v -timeout 3m ./cmd/vpn20-client -run '^TestInstalledClientEncryptedTraffic$';if($LASTEXITCODE){throw 'Installed encrypted Client traffic test failed'}}finally{Remove-Item Env:VPN20_CLIENT_INSTALLED_TEST -ErrorAction SilentlyContinue}
  $profileHash=(Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash
  # Upgrade preserves profile data without attempting to register it as a peer.
  $marker=Join-Path $data 'upgrade-marker.txt';Set-Content -LiteralPath $marker -Value 'retain-data'
+ Write-Host 'Client: upgrade preserving identity and disconnected state'
  $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $marker)){throw 'Upgrade failed or deleted data'}
  if((Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash -ne $profileHash){throw 'Upgrade changed client identity'}
  $status=& "$app/vpn20-client.exe" status | ConvertFrom-Json
  if($status.wireguardRunning -or $status.connected){throw 'Upgrade did not preserve the disconnected state'}
+ Write-Host 'Client: repair'
  & "$app/vpn20-client.exe" disconnect;if($LASTEXITCODE){throw 'Disconnect failed'}
  & "$app/vpn20-client.exe" install;if($LASTEXITCODE){throw 'Repair installation failed'}
 }finally{
  if($installed){
+  Write-Host 'Client: silent uninstall preserving data'
   $uninstall=Join-Path $app 'unins000.exe'
   $p=Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
   if($p.ExitCode -ne 0){throw 'Client uninstall failed'}

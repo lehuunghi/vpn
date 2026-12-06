@@ -75,11 +75,11 @@ end;
 function InitializeUninstall(): Boolean;
 begin
  Result := Command('uninstall-services');
- if not Result then MsgBox('Không dừng được dịch vụ VPN20 Client. Hãy thử lại bằng quyền Administrator.', mbError, MB_OK);
+ if not Result and not UninstallSilent then MsgBox('Không dừng được dịch vụ VPN20 Client. Hãy thử lại bằng quyền Administrator.', mbError, MB_OK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
- if CurUninstallStep = usPostUninstall then
+ if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
   MsgBox('Đã gỡ VPN20 Client. Cấu hình thiết bị được giữ trong ProgramData\VPN20Client. Thu hồi thiết bị trên máy chủ trước khi xóa dữ liệu.', mbInformation, MB_OK);
 end;
