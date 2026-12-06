@@ -1,22 +1,120 @@
-# Truy cập LAN qua Tailcat
+# Truy cập LAN qua VPN20
 
-1. Cài VPN20 Server trên máy truy cập được dịch vụ LAN đích.
-2. Cài đặt → tuyến LAN: thêm mạng đích, ví dụ `192.168.1.0/24`, cùng mạng VPN
-   mặc định `10.8.0.0/24`. Tránh trùng subnet phía Client.
-3. Ghép Android/Windows bằng mã mời Tailcat rồi bấm Kết nối.
-4. Truy cập dịch vụ bằng IP LAN, ví dụ `192.168.1.20:3389` hoặc địa chỉ web nội bộ.
+## Trường hợp Windows Server và Android qua 4G/5G
 
-Không cần mở cổng router, tạo tên miền hay cài WireGuard riêng. Chỉ tuyến
-VPN/LAN đi trong tunnel; Internet thông thường ở lại mạng hiện tại.
+Ví dụ đã được người dùng xác nhận truy cập bằng IP sau khi bổ sung tuyến:
+Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
+Đây là xác nhận của người dùng, không phải phép thử trên thiết bị của nhóm build.
 
-Nếu không vào được LAN, kiểm tra Server có truy cập được đích hay không,
-firewall dịch vụ đích và tuyến LAN đã được cấp. Sau khi thay tuyến cấp cho
-thiết bị, tạo mã mời và ghép lại để Client nhận cấu hình mới.
+1. Trên Server chạy `ipconfig`, tìm card Ethernet/Wi-Fi có IP `192.168.88.66`.
+   Nếu Subnet Mask là `255.255.255.0`, mạng LAN là `192.168.88.0/24`.
+   Không lấy địa chỉ adapter VPN `10.8.0.x`. Nếu mask khác, dùng CIDR đúng;
+   để thử riêng hai máy mà không cần biết mask, có thể dùng hai tuyến
+   `192.168.88.66/32, 192.168.88.77/32`.
+2. Mở dashboard tại `http://192.168.88.66:51821` hoặc localhost trên Server.
+   Vào **Cài đặt → Mạng VPN và LAN (AllowedIPs)**. Với mask /24, nhập:
 
-Để nhận ping/RDP trên Windows, cho phép firewall từ subnet VPN. Công cụ
-`Enable-VPN20-PeerAccess.ps1` đi kèm Server hỗ trợ tạo quy tắc giới hạn theo
-subnet/interface; `-EnableRemoteDesktop` bật RDP với NLA, `-Undo` hoàn tác.
-Windows Home không có máy chủ Microsoft RDP tích hợp.
+   ```text
+   10.8.0.0/24, 192.168.88.0/24
+   ```
 
-Tắt Cô lập thiết bị nếu cần thiết bị VPN liên lạc với nhau. Tắt/xóa thiết bị
-trong dashboard để thu hồi đồng thời quyền Tailcat và peer VPN nội bộ.
+   Giữ mạng VPN thực tế của bạn nếu đã đổi khỏi `10.8.0.0/24`.
+   Bản Server 1.5.3 có **Truy cập LAN → Tìm mạng LAN của Server**: kiểm tra
+   IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
+   Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
+   không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
+3. Trong **Thiết bị**, tạo mã mời mới. Trên Android, ngắt VPN, quét mã mới
+   và chờ kết nối. Cấu hình được lưu trên Client nên chỉ bấm Ngắt/Kết nối
+   lại không nhận tuyến mới. Không cần gỡ/cài lại APK 1.5.2.
+4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
+   `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
+   khác phải nhập đúng, ví dụ `https://192.168.88.77:8443`.
+   Thư mục chia sẻ cần app Android hỗ trợ SMB, thêm Server `192.168.88.77`,
+   tên share và tài khoản. RDP cần app Remote Desktop và dịch vụ RDP trên
+   máy đích; Windows Home không có máy chủ Microsoft RDP tích hợp.
+5. Sau khi cấu hình mới hoạt động, xóa/thu hồi peer cũ không còn sử dụng.
+   Mã mời chỉ dùng một lần và hết hạn sau 10 phút.
+
+Không cần mở cổng router, tài khoản Tailscale hay cài WireGuard riêng.
+Internet thông thường vẫn đi qua 4G/5G. Không đổi AllowedIPs thành `0.0.0.0/0`
+để sửa lỗi LAN: bản này chỉ cấp tuyến VPN/LAN riêng.
+
+## Máy Windows chuyển tiếp ra LAN thế nào?
+
+Chế độ mặc định `VPN20_BACKEND=auto`, `VPN20_WINDOWS_NETWORK_MODE=auto`
+dùng backend chuyển tiếp qua socket của máy chủ (`backend/networkMode=relay`).
+Đây là bộ chuyển tiếp nội bộ trên Server, không phải VPS relay.
+Kết nối TCP/UDP tới máy LAN sử dụng địa chỉ nguồn của Windows Server theo
+bảng định tuyến, thông thường là `192.168.88.66`. Máy đích không cần route
+trở về `10.8.0.0/24`, không cần NAT thủ công hoặc thay gateway router.
+
+Nếu đã chủ động chọn `routed`/WireGuardNT thì khác: cần IP forwarding và
+đường trả về subnet VPN hoặc NAT. Không tự tạo thêm WinNAT khi máy đang dùng
+Hyper-V/Docker/ICS. Trước tiên kiểm tra `networkMode`, `networkWarning` và
+`firewallError` trong `/api/status` hoặc trang tổng quan; cấu hình mặc định
+không yêu cầu WinNAT. Giữ dữ liệu/khóa khi chỉnh cấu hình và khởi động lại.
+
+## Khi vẫn không vào được
+
+Kiểm tra theo thứ tự, giữ nguyên cấu hình đang hoạt động nếu không có lỗi:
+
+1. **Server có tới được đích không?** Chạy PowerShell trên Server, dùng đúng
+   cổng dịch vụ (ví dụ web, SMB, RDP dưới đây; không phải mọi máy mở cả ba):
+
+   ```powershell
+   Test-NetConnection 192.168.88.77 -Port 80
+   Test-NetConnection 192.168.88.77 -Port 445
+   Test-NetConnection 192.168.88.77 -Port 3389
+   ```
+
+   Nếu cổng cần dùng trả `TcpTestSucceeded: False`, sửa dịch vụ, firewall,
+   VLAN/client isolation hoặc tuyến trên LAN trước. Tắt toàn bộ firewall
+   không phải bước cần thiết. Chỉ cho phép dịch vụ cần dùng từ Server/LAN
+   tương ứng trên **máy đích**, không forward dịch vụ ra Internet.
+2. **Server tới được, Android không tới được:** kiểm tra AllowedIPs của peer
+   mới có LAN đích, đã Lưu trước khi tạo mã và đã quét mã mới. So sánh tên
+   thiết bị/IP VPN để tránh xem nhầm peer cũ. Thử bằng IP trước tên máy.
+3. **Vào được Server nhưng không tới máy khác:** kiểm tra máy đích chấp nhận
+   kết nối từ `192.168.88.66`, các LAN/VLAN có định tuyến và Server chọn đúng
+   card LAN. Biến `VPN20_EGRESS_INTERFACE` nếu được đặt sẽ ràng buộc card ra;
+   không đặt tên card Internet riêng nếu muốn tới LAN trên card khác.
+4. **IP được nhưng tên không được:** đó là phân giải tên, không phải mất
+   tunnel. Tên như `NAS`, `PC-OFFICE`, `.local` không tự chuyển từ mạng 4G
+   vào LAN. Bản Client hiện tại nên thêm dịch vụ bằng IP cố định hoặc DHCP
+   reservation. Cấu hình DNS trong Server chưa được cấp vào gói ghép Tailcat;
+   không xem việc đổi ô DNS là cách bảo đảm sửa tên máy trong bản hiện tại.
+5. **Ping không được nhưng web/SMB được:** máy đích hoặc backend có thể hạn
+   chế ICMP. Kiểm tra đúng cổng TCP/UDP của dịch vụ thay vì chỉ dựa vào ping.
+6. **Chuyển từ 4G sang Wi-Fi rồi lỗi:** kiểm tra Wi-Fi phía Client có trùng
+   `192.168.88.0/24` không. Nếu trùng, thử 4G để xác nhận. Cách bền vững là
+   đổi một dải LAN; tuyến host `/32` chỉ phù hợp cho các máy cụ thể và không
+   giải quyết mọi trường hợp trùng địa chỉ.
+
+## Có giống 100% máy cắm trong LAN không?
+
+VPN20 dùng WireGuard nội bộ vận chuyển IP (L3), không bridge Ethernet (L2).
+Có thể dùng các dịch vụ IP mà Server tới được: NAS/SMB, RDP, web, camera,
+cơ sở dữ liệu, ứng dụng TCP/UDP; vẫn cần quyền/tài khoản và firewall dịch vụ.
+Không có cam kết mọi giao thức hoặc mọi ứng dụng đều tương thích.
+
+Không tự chuyển DHCP, ARP, broadcast dò máy, NetBIOS, mDNS/SSDP hoặc mọi
+multicast giữa LAN và Client. Vì vậy danh sách Network trong Windows,
+tự dò máy in và một số phần mềm chỉ tìm thiết bị cùng subnet có thể không
+hiện. Thêm thiết bị bằng IP trong ứng dụng là cách dùng hiện tại. Muốn
+trong suốt cả Ethernet cần kiến trúc L2 hoặc gateway discovery riêng;
+không thể đạt được chỉ bằng thêm AllowedIPs và chưa có trong bản này.
+Xem [mô hình IP của WireGuard](https://www.wireguard.com/#conceptual-overview).
+
+Tắt Cô lập thiết bị chỉ khi cần các **peer VPN** liên lạc với nhau; tùy chọn
+này không thay thế tuyến LAN. Thu hồi/tắt/xóa peer vẫn thu hồi cả danh tính
+Tailcat và WireGuard tương ứng.
+
+## Linux/Docker và nhiều card mạng
+
+Cần IP forwarding và NAT hoặc route trả về. Từ 1.5.3, NAT cho đích LAN riêng
+được áp dụng theo card ra thực tế, kể cả khi card LAN khác card Internet mặc
+định; không NAT peer-to-peer trên tunnel. Tường lửa khác trên host vẫn có thể
+chặn FORWARD; quy tắc ACCEPT của VPN20 không vô hiệu hóa các chain DROP khác.
+Docker bridge có thể chỉ phát hiện được subnet container; nhập subnet LAN
+thật bằng tay và kiểm tra container/host có tới được đích. Không publish
+cổng WireGuard ra router để sửa việc này.

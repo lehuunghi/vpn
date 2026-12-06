@@ -3,6 +3,7 @@ import { api, type Settings } from "../api";
 import { errorMessage, useAuth, useLive, useToast } from "../state";
 import { Check, Field } from "../components/ui";
 import { Updater } from "../components/Updater";
+import { LANNetworks } from "../components/LANNetworks";
 
 
 export function SettingsPage() {
@@ -50,6 +51,7 @@ export function SettingsPage() {
       <form onSubmit={submit} className="stack">
         {error && <div className="error">{error}</div>}
         {readOnly && <div className="notice">Bạn có vai trò chỉ xem nên không thể chỉnh sửa cài đặt.</div>}
+        {!readOnly && <LANNetworks routes={s.clientRoutes} onChange={(routes) => set("clientRoutes", routes)} />}
         <div className="card">
           <div className="card-head">
             <h2>Mặc định cho thiết bị</h2>
@@ -59,8 +61,8 @@ export function SettingsPage() {
               <Field label="DNS" hint="Phân tách bằng dấu phẩy. Thiết bị dùng các DNS này khi kết nối. Để trống nếu không cấp DNS.">
                 <input className="input" value={s.dns} onChange={(e) => set("dns", e.target.value)} disabled={readOnly} />
               </Field>
-              <Field label="AllowedIPs" hint="Các mạng thiết bị truy cập qua VPN, phân tách bằng dấu phẩy.">
-                <input className="input mono" value={s.clientRoutes} onChange={(e) => set("clientRoutes", e.target.value)} disabled={readOnly} required />
+              <Field label="Mạng VPN và LAN (AllowedIPs)" hint="Cần cả mạng VPN và LAN đích. Ví dụ: 10.8.0.0/24, 192.168.88.0/24. Lưu rồi ghép lại thiết bị để nhận tuyến mới.">
+                <input className="input mono" aria-label="Mạng VPN và LAN (AllowedIPs)" value={s.clientRoutes} placeholder="10.8.0.0/24, 192.168.88.0/24" onChange={(e) => set("clientRoutes", e.target.value)} disabled={readOnly} required />
               </Field>
               <Field label="MTU" hint="VPN20 dùng 1280 cho đường Tailcat để giới hạn phân mảnh và hỗ trợ IPv6.">
                 <input className="input" type="number" value={s.mtu} disabled />

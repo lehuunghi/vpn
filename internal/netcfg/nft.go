@@ -55,6 +55,17 @@ func Ruleset(r Rules) string {
 			fam = "ip6"
 		}
 		if r.Egress != "" {
+			// A LAN on a second NIC may not use the default Internet egress.
+			// SNAT private destinations on their actual outgoing interface so
+			// LAN hosts need no return route to the VPN subnet. Never NAT
+			// peer-to-peer traffic on the tunnel itself.
+			if r.Tailcat {
+				private := "{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }"
+				if s.Addr().Is6() {
+					private = "fc00::/7"
+				}
+				fmt.Fprintf(&b, "    %s saddr %s %s daddr %s oifname != %q masquerade comment \"VPN20 LAN return path\"\n", fam, s.Masked(), fam, private, r.Iface)
+			}
 			fmt.Fprintf(&b, "    %s saddr %s oifname %q masquerade\n", fam, s.Masked(), r.Egress)
 		} else {
 			fmt.Fprintf(&b, "    %s saddr %s oifname != %q masquerade\n", fam, s.Masked(), r.Iface)

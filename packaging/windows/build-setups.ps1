@@ -1,5 +1,5 @@
 param(
- [string]$Version='1.5.2',
+ [string]$Version=(Get-Content "$PSScriptRoot/../../VERSION" -Raw).Trim(),
  [string]$InnoCompiler=$env:VPN20_ISCC,
  [switch]$BuildOnly
 )

@@ -218,6 +218,8 @@ export interface UpdateStatus {
 
 // --- endpoints --------------------------------------------------------------
 
+export interface LANNetwork { interface: string; address: string; prefix: string }
+
 export const api = {
   updateStatus: () => get<UpdateStatus>("/api/update"),
   checkUpdate: () => post<UpdateStatus>("/api/update/check"),
@@ -247,6 +249,7 @@ export const api = {
   usage: (range: Range) => get<TrafficPoint[]>(`/api/usage?range=${range}`),
   usageByPeer: (range: Range) => get<PeerUsage[]>(`/api/usage/peers?range=${range}`),
   settings: () => get<Settings>("/api/settings"),
+  lanNetworks: () => get<LANNetwork[]>("/api/network/lan"),
   saveSettings: (body: Settings) => put<Settings>("/api/settings", body),
   audit: (limit = 200) => get<AuditEntry[]>(`/api/audit?limit=${limit}`),
   users: () => get<User[]>("/api/users"),

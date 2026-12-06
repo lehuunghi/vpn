@@ -43,6 +43,20 @@ func TestRuleset(t *testing.T) {
 	}
 }
 
+func TestTailcatLANOnSecondaryInterface(t *testing.T) {
+	out := Ruleset(Rules{Tailcat: true, Iface: "wg0", Egress: "wan0", Subnets: []netip.Prefix{
+		netip.MustParsePrefix("10.8.0.0/24"), netip.MustParsePrefix("fd42::/64"),
+	}})
+	for _, want := range []string{
+		`ip saddr 10.8.0.0/24 ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } oifname != "wg0" masquerade`,
+		`ip6 saddr fd42::/64 ip6 daddr fc00::/7 oifname != "wg0" masquerade`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("LAN return path missing: %s", out)
+		}
+	}
+}
+
 func TestWanted(t *testing.T) {
 	v4 := Wanted(false)
 	v6 := Wanted(true)

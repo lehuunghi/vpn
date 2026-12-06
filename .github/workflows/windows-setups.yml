@@ -2,7 +2,7 @@ name: Windows Server and Client installers
 on:
   push:
     branches: [main, feat/tailcat-android]
-    paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', '.github/workflows/windows-setups.yml']
+    paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', 'VERSION', '.github/workflows/windows-setups.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,14 +37,18 @@ jobs:
         run: ./packaging/windows/build-setups.ps1
       - name: Test Server install and upgrade
         shell: pwsh
-        run: ./packaging/windows/smoke-install.ps1 -Installer (Resolve-Path dist/release/VPN20-Server-1.5.2-windows-x64-setup.exe)
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          ./packaging/windows/smoke-install.ps1 -Installer (Resolve-Path "dist/release/VPN20-Server-$version-windows-x64-setup.exe")
       - name: Test Client install, upgrade and uninstall
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         shell: pwsh
-        run: ./packaging/windows-client/smoke-install.ps1 -Installer (Resolve-Path dist/release/VPN20-Client-1.5.2-windows-x64-setup.exe)
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          ./packaging/windows-client/smoke-install.ps1 -Installer (Resolve-Path "dist/release/VPN20-Client-$version-windows-x64-setup.exe")
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: VPN20-Windows-complete-installers
-          path: dist/release/*1.5.2*setup.exe
+          path: dist/release/*setup.exe
           if-no-files-found: error

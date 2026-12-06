@@ -50,6 +50,11 @@ jobs:
           name: web-dist
           path: internal/server/static/dist/
       - run: go vet ./...
+      - name: Check actual nftables syntax for transport and LAN return paths
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nftables
+          sudo env "PATH=$PATH" GOTOOLCHAIN=local VPN20_NFT_INTEGRATION=1 go test -count=1 ./internal/netcfg -run '^TestWireGuardRestrictionNFTSyntax$'
       - run: go test -count=1 ./...
       - run: VPN20_TEST_FORCE_DERP=1 go test -count=1 -v ./internal/server -run TestTailcatEnrollmentAndVPN
       - run: go test -race -count=1 ./internal/store ./internal/tailtransport

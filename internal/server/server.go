@@ -168,6 +168,7 @@ func (s *Server) routes() {
 	m.Handle("GET /api/users", s.authed(s.handleUsers))
 
 	// Admin role required.
+	m.Handle("GET /api/network/lan", s.admin(s.handleLANNetworks))
 	m.Handle("GET /api/update", s.admin(s.handleUpdateStatus))
 	m.Handle("POST /api/update/check", s.admin(s.handleUpdateCheck))
 	m.Handle("POST /api/update", s.admin(s.handleUpdateStart))
