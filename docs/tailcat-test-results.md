@@ -3,6 +3,23 @@
 VPN20 chỉ dùng Tailcat để vận chuyển; WireGuard chạy nội bộ. Không cần tài
 khoản Tailscale, tên miền hay mở cổng UDP trên router.
 
+## Kiểm tra sau phát hành
+
+Các workflow trên nhánh chính đã hoàn tất thành công: [CI](https://github.com/lehuunghi/vpn/actions/runs/47642419979),
+[Windows](https://github.com/lehuunghi/vpn/actions/runs/47642419980),
+[Android APK](https://github.com/lehuunghi/vpn/actions/runs/47642420271),
+[Linux](https://github.com/lehuunghi/vpn/actions/runs/47642419984) và
+[Docker đa kiến trúc](https://github.com/lehuunghi/vpn/actions/runs/47642419959).
+Image công khai `ghcr.io/lehuunghi/vpn20:1.5.1` và `latest` có amd64/arm64;
+nhãn revision đã được đối chiếu với commit phát hành.
+
+Hai checksum Linux riêng được workflow tag bổ sung ban đầu mô tả gói build
+lại, khác gói đã công bố. Đã sửa hai file checksum đó và tải lại từ URL công
+khai để đối chiếu với các archive đã kiểm thử. Các gói cài và `SHA256SUMS.txt`
+tổng giữ nguyên. Quy trình mới lấy digest của archive thực trên GitHub, kiểm
+tra checksum đã tồn tại và báo lỗi nếu sai; có kiểm thử hồi quy cho trường hợp
+giữ gói cũ, thiếu/trùng gói hoặc thiếu digest.
+
 ## Máy chủ, Windows và Linux
 
 Mã nguồn sản phẩm được kiểm tra: `5f17816146b66b212b75a1e6a57519d182756645`.
