@@ -9,8 +9,6 @@ import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.google.zxing.integration.android.IntentIntegrator
 
 class MainActivity : Activity() {
@@ -18,7 +16,7 @@ class MainActivity : Activity() {
     private var invite: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
-        override fun run() { status.text = VPN20Service.status; handler.postDelayed(this, 1000) }
+        override fun run() { status.text = ConnectionState.message; handler.postDelayed(this, 1000) }
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -49,14 +47,14 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 20) { if (resultCode == RESULT_OK) startVPN() else VPN20Service.status = "Cần cấp quyền VPN để kết nối."; return }
+        if (requestCode == 20) { if (resultCode == RESULT_OK) startVPN() else ConnectionState.message = "Cần cấp quyền VPN để kết nối."; return }
         val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
         result?.contents?.let {
             try {
                 val qr = org.json.JSONObject(it)
                 require(qr.getInt("version") == 1 && qr.getString("platform") == "android" && it.length < 8192)
                 invite = it; authorize()
-            } catch (_: Exception) { VPN20Service.status = "QR không phải mã mời Android VPN20 hợp lệ." }
+            } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời Android VPN20 hợp lệ." }
         }
     }
     override fun onResume() { super.onResume(); handler.post(refresh) }

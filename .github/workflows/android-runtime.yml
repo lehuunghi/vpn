@@ -16,7 +16,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 36]
+        include:
+          - api: 35
+            target: google_apis
+          - api: 35
+            target: google_apis_ps16k
+          - api: 36
+            target: google_apis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
@@ -37,15 +43,16 @@ jobs:
           export GOBIN="$PWD/android/.native-bin"
           mkdir -p "$GOBIN" android/app/libs
           go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
-          gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -o android/app/libs/tailcat.aar ./mobile
+          gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -ldflags='-linkmode=external -extldflags=-Wl,-z,max-page-size=16384' -o android/app/libs/tailcat.aar ./mobile
           cd android
           bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 assembleDebug assembleDebugAndroidTest
+          go run ../packaging/android/checkapk app/build/outputs/apk/debug/*.apk
       - name: Exercise installed application on Android
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          target: ${{ matrix.target }}
           disable-animations: true
           script: cd android && bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 connectedDebugAndroidTest
       - name: Collect runtime evidence
@@ -56,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: Android-runtime-${{ matrix.api }}
+          name: Android-runtime-${{ matrix.api }}-${{ matrix.target }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/

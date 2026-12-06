@@ -22,7 +22,9 @@ import java.util.concurrent.TimeUnit
 
 /** The only VpnService: WireGuard owns its TUN, Tailcat owns protected sockets. */
 class VPN20Service : GoBackend.VpnService() {
-    companion object { @Volatile var status = "Chưa kết nối. Quét QR để ghép thiết bị." }
+    private var status: String
+        get() = ConnectionState.message
+        set(value) { ConnectionState.message = value }
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private lateinit var backend: GoBackend
     private var session: Session? = null
