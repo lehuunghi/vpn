@@ -59,6 +59,7 @@ python3 packaging/android/echo-fixture.py &
 echo_pid=$!
 sudo sh -c 'echo $$ > "$1"; shift; exec env "$@"' _ "$work/server.pid" \
   PATH="$RUNNER_TEMP:$PATH" \
+  GITHUB_ACTIONS=true \
   VPN20_DATA_DIR="$work/data" VPN20_HTTP_LISTEN=127.0.0.1:51821 VPN20_SUBNET=10.254.248.0/24 \
   VPN20_TRANSPORT=tailcat VPN20_UPDATE_MODE=disabled "$RUNNER_TEMP/vpn20-android-server" > "$work/server.log" 2>&1 &
 ready=false
