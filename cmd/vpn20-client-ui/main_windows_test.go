@@ -14,6 +14,8 @@ func TestStatusRequiresBridgeAndTransport(t *testing.T) {
 		want   string
 	}{
 		{clientStatus{}, "Dịch vụ chưa chạy"},
+		{clientStatus{Paired: true, AutoStart: false}, "Đã ngắt kết nối"},
+		{clientStatus{Paired: true, AutoStart: true}, "Dịch vụ chưa chạy"},
 		{clientStatus{Paired: true, Paused: true}, "Đã ngắt kết nối"},
 		{clientStatus{BridgeRunning: true}, "Chưa ghép thiết bị"},
 		{clientStatus{BridgeRunning: true, Paired: true}, "Đã ngắt kết nối"},

@@ -439,6 +439,9 @@ func (ui *clientUI) complete(r result) {
 	setText.Call(ui.detail, ptr(detail))
 }
 func statusText(s clientStatus) (string, string) {
+	if s.Paired && !s.AutoStart && !s.BridgeRunning && !s.WireGuardRunning {
+		return "Đã ngắt kết nối", "Tự khởi động cùng Windows đang tắt. Bấm Kết nối khi bạn muốn dùng VPN."
+	}
 	if s.Paired && s.Paused {
 		return "Đã ngắt kết nối", "Bấm Kết nối để bật VPN20. Đóng hoặc thu nhỏ cửa sổ không ngắt VPN."
 	}
