@@ -1,0 +1,35 @@
+param([Parameter(Mandatory)][string]$Installer)
+$ErrorActionPreference='Stop'
+$app=Join-Path $env:ProgramFiles 'VPN20Client'
+$data=Join-Path $env:ProgramData 'VPN20Client'
+if(Get-Service VPN20Client -ErrorAction SilentlyContinue){throw 'Smoke test requires a disposable machine without VPN20 Client.'}
+if(Test-Path -LiteralPath $data){throw 'Smoke test refuses to touch an existing client data directory.'}
+$installed=$false
+try{
+ $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
+ if($p.ExitCode -ne 0){throw "Client setup failed: $($p.ExitCode)"};$installed=$true
+ $service=Get-CimInstance Win32_Service -Filter "Name='VPN20Client'"
+ if($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or $service.StartName -ne 'LocalSystem'){throw 'Bridge is not an automatic running service'}
+ foreach($f in @('vpn20-client.exe','VPN20-Client.ps1','WireGuard/wireguard.exe','WireGuard/wg.exe')){if(!(Test-Path (Join-Path $app $f))){throw "Missing $f"}}
+ $status=& "$app/vpn20-client.exe" status | ConvertFrom-Json
+ if($LASTEXITCODE -ne 0 -or $status.paired -or !$status.bridgeRunning -or $status.connected){throw 'Unpaired service state incorrect'}
+ $acl=Get-Acl -LiteralPath $data
+ foreach($ace in $acl.Access){if($ace.AccessControlType -eq 'Allow' -and $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -in @('S-1-1-0','S-1-5-11','S-1-5-32-545')){throw 'Private data ACL is too broad'}}
+ & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "$app/VPN20-Client.ps1" -SelfTest
+ if($LASTEXITCODE){throw 'Installed GUI check failed'}
+ # Upgrade preserves profile data without attempting to register it as a peer.
+ $marker=Join-Path $data 'upgrade-marker.txt';Set-Content -LiteralPath $marker -Value 'retain-data'
+ $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
+ if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $marker)){throw 'Upgrade failed or deleted data'}
+ & "$app/vpn20-client.exe" disconnect;if($LASTEXITCODE){throw 'Disconnect failed'}
+ & "$app/vpn20-client.exe" install;if($LASTEXITCODE){throw 'Repair installation failed'}
+}finally{
+ if($installed){
+  $uninstall=Join-Path $app 'unins000.exe'
+  $p=Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
+  if($p.ExitCode -ne 0){throw 'Client uninstall failed'}
+  if(Get-Service VPN20Client -ErrorAction SilentlyContinue){throw 'Bridge service survived uninstall'}
+  if(!(Test-Path -LiteralPath $marker)){throw 'Uninstall unexpectedly deleted user data'}
+ }
+}
+'VPN20 Client install, GUI, idle service, upgrade, repair and uninstall PASS'

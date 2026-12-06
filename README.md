@@ -36,13 +36,19 @@ riêng hoặc tài khoản Tailscale. Có QR mời một lần, khóa sinh ở t
 tunnel VPN/LAN và APK Android ARM64 thử nghiệm. VPS relay cũ đã ngừng chạy;
 giữ nguyên dữ liệu và ghép lại thiết bị theo hướng dẫn nâng cấp.
 
-## Cài trực tiếp trên Windows
+## Bộ cài Windows đầy đủ
 
-Tải bộ cài Windows x64/x86 tại **[Releases](https://github.com/lehuunghi/vpn/releases)**.
-Bộ cài kèm WireGuardNT và dịch vụ **VPN20** tự chạy khi bật máy, không cần
-Docker/WSL. Bộ cài tự bật LAN khi cài mới và nâng cấp, giữ cổng đã cấu hình.
-Mở <http://127.0.0.1:51821> trên máy chủ hoặc `http://IP-LAN:51821` từ máy cùng mạng để thiết lập. Xem **[hướng dẫn Windows](docs/windows.md)**
-về bộ cài x64/x86, relay TCP/UDP/ping ra LAN không cần WinNAT, IPv6, TCP MSS và giới hạn nền tảng.
+- **[Cài VPN20 Server](https://github.com/lehuunghi/vpn/releases/download/v1.5.0-tailcat-preview.1/VPN20-Server-1.5.0-preview.1-windows-x64-setup.exe)** trên máy có mạng LAN cần truy cập.
+- **[Cài VPN20 Client](https://github.com/lehuunghi/vpn/releases/download/v1.5.0-tailcat-preview.1/VPN20-Client-1.5.0-preview.1-windows-x64-setup.exe)** trên máy muốn kết nối VPN.
+
+Bản **1.5.0-preview.1**, Windows x64 Intel/AMD, đã kèm runtime/driver WireGuard
+chính thức. Client có giao diện tiếng Việt: **Ghép thiết bị → chọn gói mời →
+Kết nối**; dịch vụ tự chạy và kết nối lại. Không cần tự cài WireGuard hoặc Tailscale.
+Máy chủ cài mới mặc định dùng Tailcat; không mở cổng router, không cần VPS relay.
+
+Mở <http://127.0.0.1:51821> trên máy chủ để tạo tài khoản và mã mời.
+Xem **[hướng dẫn cài Server/Client, nâng cấp và xử lý lỗi](docs/windows-installers.md)**.
+Hai bộ cài hiện chưa có chữ ký nhà phát hành VPN20; driver giữ chữ ký chính thức.
 
 ## Container tự động trên GHCR
 

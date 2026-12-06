@@ -13,7 +13,11 @@
 
 [Setup]
 AppId={{F46A58C2-8B71-4EA8-BFF5-D2C0C0BB5020}
+#ifdef TailcatBuild
+AppName=VPN20 Server
+#else
 AppName=VPN20
+#endif
 AppVersion={#Version}
 AppPublisher=Công ty TNHH TN20
 AppPublisherURL=https://20.com.vn
@@ -24,7 +28,11 @@ DisableProgramGroupPage=yes
 LicenseFile={#SourceDir}\LICENSE
 InfoAfterFile={#SourceDir}\README-Windows.md
 OutputDir={#OutputDir}
+#ifdef TailcatBuild
+OutputBaseFilename=VPN20-Server-{#Version}-windows-{#Architecture}-setup
+#else
 OutputBaseFilename=VPN20-{#Version}-windows-{#Architecture}-setup
+#endif
 SetupIconFile=..\..\web\public\favicon.ico
 UninstallDisplayIcon={app}\vpn20.ico
 Compression=lzma2

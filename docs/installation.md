@@ -7,6 +7,11 @@ thiết lập tài khoản, HTTPS và quy tắc truy cập phù hợp.
 
 ## Chọn cách cài
 
+Windows Tailcat: tải hai bộ cài **Server/Client x64** tại
+[hướng dẫn Windows đầy đủ](windows-installers.md). Client có giao diện ghép
+thiết bị, đã kèm WireGuard; không cần chạy lệnh CLI. Các bản Windows x86 cũ
+không phải bộ cài Tailcat đầy đủ 1.5.0-preview.1 này.
+
 | Máy chạy máy chủ | Cách cài | Ghi chú |
 | --- | --- | --- |
 | Windows 10 1607+/11, Server 2016–2025, Server Core | Bộ cài x64 hoặc x86 | Không cần Docker/WSL; x86 cho Windows 32-bit, x64 cho Intel/AMD 64-bit |

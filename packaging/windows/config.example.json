@@ -1,4 +1,5 @@
 {
+  "VPN20_TRANSPORT": "tailcat",
   "VPN20_BACKEND": "auto",
   "VPN20_HTTP_LISTEN": "0.0.0.0:51821",
   "VPN20_INTERFACE": "wg0",

@@ -1,0 +1,106 @@
+param(
+ [string]$Version='1.5.0-preview.1',
+ [string]$InnoCompiler=$env:VPN20_ISCC,
+ [switch]$BuildOnly
+)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+if($Version -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$'){throw 'Invalid version'}
+$root=(Resolve-Path "$PSScriptRoot/../..").Path
+Push-Location $root
+try {
+ $stage=Join-Path $root 'dist/windows-setups';$out=Join-Path $root 'dist/release'
+ $downloads=Join-Path $stage 'downloads';$server=Join-Path $stage 'server';$client=Join-Path $stage 'client'
+ New-Item -ItemType Directory -Force $downloads,$server,$client,$out | Out-Null
+ function Fetch([string]$Url,[string]$Path,[string]$Hash){
+  if(!(Test-Path -LiteralPath $Path)){Invoke-WebRequest $Url -OutFile $Path}
+  if((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $Hash){throw "Checksum mismatch: $Path"}
+ }
+ Fetch 'https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip' "$downloads/wireguard-nt-1.1.zip" 'DCEB30A9BC4BE48CCE0F74160FC88A585A2C2627366E8F846FC6658F9038DACE'
+ Fetch 'https://www.wintun.net/builds/wintun-0.14.1.zip' "$downloads/wintun-0.14.1.zip" '07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51'
+ Fetch 'https://download.wireguard.com/windows-client/wireguard-amd64-1.1.1.msi' "$downloads/wireguard-amd64-1.1.1.msi" '7BFED60AD61B785C914B38B61555A975488E1D3EC472DBFB2FCDF498FCA75242'
+ Expand-Archive "$downloads/wireguard-nt-1.1.zip" "$downloads/wireguard-nt" -Force
+ Expand-Archive "$downloads/wintun-0.14.1.zip" "$downloads/wintun" -Force
+ function SignedWireGuard([string]$Path){
+  $sig=Get-AuthenticodeSignature -LiteralPath $Path
+  if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'WireGuard'){throw "Official WireGuard signature invalid: $Path"}
+ }
+ $nt=@(Get-ChildItem "$downloads/wireguard-nt" -Recurse -Filter wireguard.dll | Where-Object {$_.Directory.Name -eq 'amd64'})
+ $wt=@(Get-ChildItem "$downloads/wintun" -Recurse -Filter wintun.dll | Where-Object {$_.Directory.Name -eq 'amd64'})
+ if($nt.Count -ne 1 -or $wt.Count -ne 1){throw 'Driver architecture missing'}
+ SignedWireGuard $nt[0].FullName;SignedWireGuard $wt[0].FullName
+ Copy-Item -LiteralPath $nt[0].FullName -Destination "$server/wireguard.dll"
+ Copy-Item -LiteralPath $wt[0].FullName -Destination "$server/wintun.dll"
+ SignedWireGuard "$downloads/wireguard-amd64-1.1.1.msi"
+ $runtime=[IO.Path]::GetFullPath((Join-Path $downloads 'wireguard-runtime'))
+ if(!(Test-Path "$runtime/WireGuard/wireguard.exe")){
+  $msiSource=(Resolve-Path -LiteralPath "$downloads/wireguard-amd64-1.1.1.msi").Path
+  $p=Start-Process -FilePath "$env:WINDIR/System32/msiexec.exe" -ArgumentList '/a',('"'+$msiSource+'"'),'/qn','/norestart',('TARGETDIR="'+$runtime+'"') -WindowStyle Hidden -Wait -PassThru
+  if($p.ExitCode -notin @(0,3010)){throw "WireGuard administrative extraction failed: $($p.ExitCode)"}
+ }
+ New-Item -ItemType Directory -Force "$client/WireGuard" | Out-Null
+ foreach($name in @('wireguard.exe','wg.exe')){SignedWireGuard "$runtime/WireGuard/$name";Copy-Item "$runtime/WireGuard/$name" "$client/WireGuard/$name"}
+ if(!$InnoCompiler){$InnoCompiler="${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"}
+ if(!(Test-Path -LiteralPath $InnoCompiler)){throw 'Set VPN20_ISCC / -InnoCompiler to Inno Setup 6.7.4 ISCC.exe.'}
+ Push-Location web
+ try {
+  if($env:VPN20_NPM_CLI){& node $env:VPN20_NPM_CLI ci --ignore-scripts --no-audit --no-fund;if($LASTEXITCODE){throw 'npm ci failed'};& node $env:VPN20_NPM_CLI run build}
+  else {& npm ci --ignore-scripts --no-audit --no-fund;if($LASTEXITCODE){throw 'npm ci failed'};& npm run build}
+  if($LASTEXITCODE){throw 'Web build failed'}
+ }finally{Pop-Location}
+ $env:GOOS='windows';$env:GOARCH='amd64';$env:CGO_ENABLED='0'
+ & go vet ./...;if($LASTEXITCODE){throw 'Go vet failed'}
+ & go test -count=1 ./...;if($LASTEXITCODE){throw 'Go tests failed'}
+ if(!$BuildOnly){
+  $env:VPN20_DRIVER_DLL="$server/wireguard.dll";$env:VPN20_WINTUN_DLL="$server/wintun.dll";$env:VPN20_WINDOWS_INTEGRATION='1'
+  try{& go test -count=1 -v -timeout 5m ./internal/wg -run '^TestWindowsNativeTunnel$';if($LASTEXITCODE){throw 'Native Windows driver tests failed'}}finally{Remove-Item Env:VPN20_WINDOWS_INTEGRATION -ErrorAction SilentlyContinue}
+ }
+ & go build -trimpath -ldflags "-s -w -X github.com/lehuunghi/vpn/internal/engine.Version=$Version" -o "$server/vpn20.exe" ./cmd/vpn20
+ if($LASTEXITCODE){throw 'Server build failed'}
+ & go build -trimpath -ldflags "-s -w -X main.version=$Version" -o "$client/vpn20-client.exe" ./cmd/vpn20-client
+ if($LASTEXITCODE){throw 'Client build failed'}
+ foreach($dest in @($server,$client)){
+  Copy-Item LICENSE,NOTICE $dest;Copy-Item web/public/favicon.ico "$dest/vpn20.ico"
+  New-Item -ItemType Directory -Force "$dest/licenses" | Out-Null
+  & go list -m -f '{{.Path}}|{{.Dir}}' all | ForEach-Object {
+   $parts=$_ -split '\|',2
+   if($parts.Count -eq 2 -and $parts[1]){
+    $texts=@(Get-ChildItem -LiteralPath $parts[1] -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE|AUTHORS|PATENTS|COPYRIGHT)'})
+    if($texts.Count){$target=Join-Path "$dest/licenses" ($parts[0] -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $target}}
+   }
+  }
+  "Source: https://github.com/lehuunghi/vpn/tree/$(git rev-parse HEAD)" | Set-Content "$dest/SOURCE.txt" -Encoding UTF8
+ }
+ Get-ChildItem web/node_modules -Recurse -Filter package.json | ForEach-Object {
+  $pkg=Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+  if($pkg.PSObject.Properties['name'] -and $pkg.PSObject.Properties['version']){
+   $texts=@(Get-ChildItem -LiteralPath $_.Directory.FullName -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE|COPYRIGHT)'})
+   if($texts.Count){$target=Join-Path "$server/licenses" (('npm_'+$pkg.name+'_'+$pkg.version) -replace '[^a-zA-Z0-9_.-]','_');New-Item -ItemType Directory -Force $target|Out-Null;$texts|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $target}}
+  }
+ }
+ foreach($driver in @('wireguard-nt','wintun')){
+  $target="$server/licenses/$driver";New-Item -ItemType Directory -Force $target|Out-Null
+  Get-ChildItem "$downloads/$driver" -Recurse -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|NOTICE)'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $target}
+ }
+ Copy-Item packaging/windows/config.example.json "$server/config.example.json"
+ Copy-Item docs/windows.md "$server/README-Windows.md"
+ Copy-Item docs/tailcat.md "$server/Tailcat.md"
+ $helper=[IO.File]::ReadAllText((Join-Path $root 'internal/server/peer_access.ps1')).Replace('__VPN20_SUBNET__','10.8.0.0/24')
+ [IO.File]::WriteAllText("$server/Enable-VPN20-PeerAccess.ps1",$helper,[Text.UTF8Encoding]::new($true))
+ Copy-Item packaging/windows-client/HUONG-DAN.txt "$client/HUONG-DAN.txt"
+ $gui=[IO.File]::ReadAllText((Join-Path $root 'packaging/windows-client/VPN20-Client.ps1'))
+ [IO.File]::WriteAllText("$client/VPN20-Client.ps1",$gui,[Text.UTF8Encoding]::new($true))
+ & "$env:WINDIR/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -File "$client/VPN20-Client.ps1" -SelfTest
+ if($LASTEXITCODE){throw 'Client GUI check failed'}
+ & "$PSScriptRoot/prepare-signing.ps1" -Required:($env:VPN20_REQUIRE_SIGNING -eq 'true')
+ $serverArgs=@("/DVersion=$Version",'/DArchitecture=x64','/DTailcatBuild=1',"/DSourceDir=$server","/DOutputDir=$out")
+ $clientArgs=@("/DVersion=$Version","/DSourceDir=$client","/DOutputDir=$out")
+ if($env:VPN20_SIGN_CERTIFICATE_THUMBPRINT){
+  & "$PSScriptRoot/sign.ps1" -Path "$server/vpn20.exe";& "$PSScriptRoot/sign.ps1" -Path "$client/vpn20-client.exe"
+  $sign='/Svpn20sign=powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $q'+"$PSScriptRoot/sign.ps1"+'$q -Path $f'
+  $serverArgs+=@('/DSignedBuild=1',$sign);$clientArgs+=@('/DSignedBuild=1',$sign)
+ }
+ & $InnoCompiler @serverArgs "$PSScriptRoot/vpn20.iss";if($LASTEXITCODE){throw 'Server installer failed'}
+ & $InnoCompiler @clientArgs "$root/packaging/windows-client/vpn20-client.iss";if($LASTEXITCODE){throw 'Client installer failed'}
+ Get-ChildItem $out -Filter "*$Version*setup.exe" | ForEach-Object {Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256}
+}finally{Pop-Location}

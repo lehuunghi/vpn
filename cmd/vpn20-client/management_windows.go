@@ -1,0 +1,402 @@
+//go:build windows
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/mgr"
+)
+
+const tunnelName = "VPN20Client"
+const tunnelService = "WireGuardTunnel$" + tunnelName
+
+var version = "1.5.0-preview.1"
+
+func restrictProgram(path string) error {
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)")
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}
+
+func wireguardPath() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	bundled := filepath.Join(filepath.Dir(exe), "WireGuard", "wireguard.exe")
+	if _, err = os.Stat(bundled); err == nil {
+		return bundled, nil
+	}
+	installed := filepath.Join(os.Getenv("ProgramFiles"), "WireGuard", "wireguard.exe")
+	if _, err = os.Stat(installed); err != nil {
+		return "", errors.New("Thiếu runtime WireGuard. Hãy chạy lại bộ cài VPN20 Client.")
+	}
+	return installed, nil
+}
+func configPath() string { return filepath.Join(dataDir(), tunnelName+".conf") }
+
+func stopService(s *mgr.Service) error {
+	state, err := s.Query()
+	if err != nil {
+		return err
+	}
+	if state.State == svc.Stopped {
+		return nil
+	}
+	if state.State != svc.StopPending {
+		if _, err = s.Control(svc.Stop); err != nil {
+			return err
+		}
+	}
+	deadline := time.Now().Add(35 * time.Second)
+	for time.Now().Before(deadline) {
+		state, err = s.Query()
+		if err != nil {
+			return err
+		}
+		if state.State == svc.Stopped {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("Dịch vụ chưa dừng. Hãy thử lại sau.")
+}
+
+func ownedService(s *mgr.Service, path string) bool {
+	cfg, err := s.Config()
+	if err != nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(cfg.BinaryPathName), strings.ToLower(path))
+}
+
+// install is safe before pairing. The automatic bridge waits for a profile,
+// instead of entering a service recovery loop on a newly installed computer.
+func install() error {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		return errors.New("Cần quyền Administrator để cài VPN20 Client.")
+	}
+	if _, err := wireguardPath(); err != nil {
+		return err
+	}
+	source, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(os.Getenv("ProgramFiles"), "VPN20Client")
+	if _, e := os.Stat(filepath.Join(filepath.Dir(source), "WireGuard", "wireguard.exe")); e == nil {
+		dir = filepath.Dir(source)
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	if err := restrictProgram(dir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dataDir(), 0700); err != nil {
+		return err
+	}
+	if err := restrict(dataDir()); err != nil {
+		return err
+	}
+	target := filepath.Join(dir, "vpn20-client.exe")
+	if !strings.EqualFold(source, target) {
+		if _, err = os.Stat(target); err == nil {
+			return errors.New("Hãy dùng bộ cài để nâng cấp bản VPN20 Client đang có.")
+		}
+		in, e := os.Open(source)
+		if e != nil {
+			return e
+		}
+		defer in.Close()
+		out, e := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0700)
+		if e != nil {
+			return e
+		}
+		_, e = io.Copy(out, in)
+		closeErr := out.Close()
+		if e != nil {
+			return e
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(serviceName)
+	if err == nil {
+		defer s.Close()
+		if !ownedService(s, target) {
+			return errors.New("Tên dịch vụ VPN20Client đã được chương trình khác sử dụng.")
+		}
+		if err = stopService(s); err != nil {
+			return err
+		}
+		cfg, e := s.Config()
+		if e != nil {
+			return e
+		}
+		cfg.BinaryPathName = `"` + target + `"`
+		cfg.StartType = mgr.StartAutomatic
+		cfg.DelayedAutoStart = true
+		if err = s.UpdateConfig(cfg); err != nil {
+			return err
+		}
+	} else {
+		if !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+			return err
+		}
+		s, err = m.CreateService(serviceName, target, mgr.Config{DisplayName: "VPN20 Client", Description: "VPN20 Tailcat UDP transport", StartType: mgr.StartAutomatic, DelayedAutoStart: true, Dependencies: []string{"Tcpip"}})
+		if err != nil {
+			return err
+		}
+		defer s.Close()
+	}
+	if err = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 15 * time.Second}}, 86400); err != nil {
+		return err
+	}
+	if err = s.Start(); err != nil {
+		return err
+	}
+	if _, err = readProfile(); err == nil {
+		return connect()
+	}
+	return nil
+}
+
+func migrateProfile() error {
+	if _, err := os.Stat(configPath()); err == nil {
+		return nil
+	}
+	old := filepath.Join(dataDir(), "VPN20.conf")
+	if _, err := os.Stat(old); err != nil {
+		return err
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	if s, e := m.OpenService("WireGuardTunnel$VPN20"); e == nil {
+		defer s.Close()
+		if !ownedService(s, old) {
+			return errors.New("Tunnel VPN20 hiện có không thuộc VPN20 Client; không tự thay thế.")
+		}
+		if err = stopService(s); err != nil {
+			return err
+		}
+		if err = s.Delete(); err != nil {
+			return err
+		}
+	} else if !errors.Is(e, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		return e
+	}
+	return os.Rename(old, configPath())
+}
+
+func connect() error {
+	if _, err := readProfile(); err != nil {
+		return errors.New("Chưa có cấu hình hợp lệ. Bấm Ghép thiết bị và chọn gói mời Windows.")
+	}
+	if err := migrateProfile(); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Join(dataDir(), "paused"))
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	bridge, err := m.OpenService(serviceName)
+	if err != nil {
+		return errors.New("Dịch vụ VPN20 Client chưa được cài.")
+	}
+	defer bridge.Close()
+	state, err := bridge.Query()
+	if err != nil {
+		return err
+	}
+	if state.State == svc.Stopped {
+		if err = bridge.Start(); err != nil {
+			return err
+		}
+	}
+	wg, err := m.OpenService(tunnelService)
+	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		exe, e := wireguardPath()
+		if e != nil {
+			return e
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if e = exec.CommandContext(ctx, exe, "/installtunnelservice", configPath()).Run(); e != nil {
+			return errors.New("Không cài được tunnel WireGuard. Hãy thử Kết nối lại bằng quyền Administrator.")
+		}
+		wg, err = m.OpenService(tunnelService)
+	}
+	if err != nil {
+		return err
+	}
+	defer wg.Close()
+	if !ownedService(wg, configPath()) {
+		return errors.New("Tên tunnel đã được chương trình khác sử dụng.")
+	}
+	cfg, err := wg.Config()
+	if err != nil {
+		return err
+	}
+	cfg.StartType = mgr.StartAutomatic
+	if err = wg.UpdateConfig(cfg); err != nil {
+		return err
+	}
+	state, err = wg.Query()
+	if err != nil {
+		return err
+	}
+	if state.State == svc.Stopped {
+		return wg.Start()
+	}
+	return nil
+}
+
+// stop/remove only services that point to this installation's files.
+func manageServices(remove bool) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return manageServicesAt(remove, filepath.Dir(exe))
+}
+
+func manageServicesAt(remove bool, installDir string) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	exe := filepath.Join(installDir, "vpn20-client.exe")
+	entries := []struct{ name, path string }{{tunnelService, configPath()}, {serviceName, exe}}
+	for _, entry := range entries {
+		s, e := m.OpenService(entry.name)
+		if errors.Is(e, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+			continue
+		}
+		if e != nil {
+			return e
+		}
+		if !ownedService(s, entry.path) {
+			s.Close()
+			return errors.New("Từ chối thay đổi dịch vụ không thuộc bộ cài VPN20 Client này.")
+		}
+		if e = stopService(s); e == nil && remove {
+			e = s.Delete()
+		}
+		s.Close()
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+func disconnect() error {
+	if err := os.WriteFile(filepath.Join(dataDir(), "paused"), []byte("paused\n"), 0600); err != nil {
+		return err
+	}
+	if err := manageServices(false); err != nil {
+		return err
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(tunnelService)
+	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	cfg, err := s.Config()
+	if err != nil {
+		return err
+	}
+	cfg.StartType = mgr.StartManual
+	return s.UpdateConfig(cfg)
+}
+
+func writeConnectionState(phase string) {
+	body, _ := json.Marshal(map[string]any{"path": phase, "updatedAt": time.Now().UTC()})
+	_ = os.WriteFile(filepath.Join(dataDir(), "connection.json"), body, 0600)
+}
+
+func printStatus() error {
+	result := map[string]any{"version": version, "paired": false, "bridgeRunning": false, "wireguardRunning": false, "connected": false, "path": "disconnected"}
+	if _, err := readProfile(); err == nil {
+		result["paired"] = true
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	for name, field := range map[string]string{serviceName: "bridgeRunning", tunnelService: "wireguardRunning"} {
+		if s, e := m.OpenService(name); e == nil {
+			if state, e := s.Query(); e == nil {
+				result[field] = state.State == svc.Running
+			}
+			s.Close()
+		}
+	}
+	var state struct {
+		Path      string    `json:"path"`
+		UpdatedAt time.Time `json:"updatedAt"`
+	}
+	if b, e := os.ReadFile(filepath.Join(dataDir(), "connection.json")); e == nil && json.Unmarshal(b, &state) == nil && time.Since(state.UpdatedAt) < 45*time.Second && result["bridgeRunning"] == true {
+		result["path"] = state.Path
+	}
+	if result["wireguardRunning"] == true && (result["path"] == "direct" || result["path"] == "relay") {
+		exe, e := wireguardPath()
+		if e == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			output, e := exec.CommandContext(ctx, filepath.Join(filepath.Dir(exe), "wg.exe"), "show", tunnelName, "latest-handshakes").Output()
+			cancel()
+			if e == nil {
+				for _, line := range strings.Split(string(output), "\n") {
+					parts := strings.Fields(line)
+					if len(parts) == 2 {
+						at, e := strconv.ParseInt(parts[1], 10, 64)
+						if e == nil && at > 0 && time.Since(time.Unix(at, 0)) < 180*time.Second {
+							result["connected"] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	return json.NewEncoder(os.Stdout).Encode(result)
+}

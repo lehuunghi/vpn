@@ -1,0 +1,32 @@
+VPN20 CLIENT CHO WINDOWS
+
+1. Cài VPN20 Client, cho phép quyền Administrator.
+2. Mở VPN20 Client từ Desktop hoặc Start Menu.
+3. Trên máy chủ VPN20: Thiết bị > Thêm thiết bị qua Tailcat > Windows.
+4. Tạo gói mời, tải file vpn20-invite.json và chuyển đến máy Windows.
+5. Bấm Ghép thiết bị, chọn gói mời còn hạn. Ứng dụng tự kết nối.
+
+Những lần sau chỉ cần bấm Kết nối. Khi đã bật, các dịch vụ tự kết nối lại
+sau khi khởi động Windows hoặc mất mạng. Bấm Ngắt kết nối để tắt VPN.
+Đóng cửa sổ ứng dụng không ngắt dịch vụ VPN đang chạy.
+
+Runtime và driver WireGuard chính thức đã được kèm trong bộ cài.
+Không cần cài WireGuard, Tailscale, Termux hoặc tải thêm thành phần khi cài.
+Kết nối VPN cần Internet đi ra; không cần tài khoản Tailscale hoặc VPS relay.
+
+Mã mời dùng một lần, hết hạn sau 10 phút. Nếu hết hạn hoặc đã dùng,
+nhờ quản trị viên tạo gói mới. Không gửi công khai mã mời hoặc file cấu hình.
+
+Chỉ mạng VPN và LAN được cấp quyền đi trong VPN. Internet thường vẫn dùng
+mạng hiện tại. Trạng thái Đã kết nối cần bắt tay WireGuard thành công;
+đường Trực tiếp hoặc Qua relay được đo từ kết nối Tailcat.
+
+Nâng cấp: chạy bộ cài mới. Dữ liệu trong ProgramData\VPN20Client được giữ.
+Gỡ cài đặt sẽ dừng/gỡ hai dịch vụ riêng của VPN20 Client và giữ cấu hình.
+WireGuard hoặc tunnel khác trên máy không bị gỡ.
+
+Đây là bản thử nghiệm, bộ cài VPN20 chưa có chữ ký nhà phát hành.
+WireGuard và driver đi kèm giữ chữ ký chính thức của WireGuard LLC.
+
+Mã nguồn và hướng dẫn: https://github.com/lehuunghi/vpn/tree/feat/tailcat-android
+Báo lỗi: https://github.com/lehuunghi/vpn/issues

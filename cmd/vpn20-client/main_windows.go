@@ -8,9 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,7 +18,6 @@ import (
 	"github.com/lehuunghi/vpn/mobile"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
-	"golang.org/x/sys/windows/svc/mgr"
 )
 
 const serviceName = "VPN20Client"
@@ -30,7 +27,9 @@ type profile struct {
 	Identity string `json:"identity"`
 }
 
-func dataDir() string { return filepath.Join(os.Getenv("ProgramData"), "VPN20Client") }
+var clientDataDirectory = func() string { return filepath.Join(os.Getenv("ProgramData"), "VPN20Client") }
+
+func dataDir() string { return clientDataDirectory() }
 
 func restrict(path string) error {
 	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
@@ -103,11 +102,10 @@ func pair(invitePath string) error {
 		return err
 	}
 	config := strings.Replace(result.Config, "[Interface]\n", "[Interface]\nPrivateKey = "+private.String()+"\n", 1)
-	configPath := filepath.Join(dataDir(), "VPN20.conf")
-	if err = os.WriteFile(configPath, []byte(config), 0600); err != nil {
+	if err = os.WriteFile(configPath(), []byte(config), 0600); err != nil {
 		return err
 	}
-	if err = restrict(configPath); err != nil {
+	if err = restrict(configPath()); err != nil {
 		return err
 	}
 	saved, _ := json.Marshal(profile{result.Address, identity})
@@ -118,7 +116,7 @@ func pair(invitePath string) error {
 	if err = os.WriteFile(filepath.Join(dataDir(), "device.dpapi"), encrypted, 0600); err != nil {
 		return err
 	}
-	fmt.Println("Paired. Profile saved under ProgramData\\VPN20Client; run install as Administrator.")
+	fmt.Println("Đã ghép thiết bị. Bấm Kết nối để bật VPN.")
 	return nil
 }
 
@@ -137,68 +135,6 @@ func readProfile() (profile, error) {
 		return p, errors.New("invalid saved profile")
 	}
 	return p, err
-}
-
-func install() error {
-	if _, err := readProfile(); err != nil {
-		return errors.New("pair this device before installation")
-	}
-	wireguard := filepath.Join(os.Getenv("ProgramFiles"), "WireGuard", "wireguard.exe")
-	if _, err := os.Stat(wireguard); err != nil {
-		return errors.New("install official WireGuard for Windows first")
-	}
-	installDir := filepath.Join(os.Getenv("ProgramFiles"), "VPN20Client")
-	if err := os.MkdirAll(installDir, 0700); err != nil {
-		return err
-	}
-	if err := restrict(installDir); err != nil {
-		return err
-	}
-	source, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	target := filepath.Join(installDir, "vpn20-client.exe")
-	if !strings.EqualFold(source, target) {
-		in, err := os.Open(source)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0700)
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(out, in)
-		closeErr := out.Close()
-		if err != nil {
-			return err
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-	}
-	m, err := mgr.Connect()
-	if err != nil {
-		return err
-	}
-	defer m.Disconnect()
-	s, err := m.CreateService(serviceName, target, mgr.Config{DisplayName: "VPN20 Client Tailcat", Description: "Protected loopback UDP transport for WireGuard", StartType: mgr.StartAutomatic, DelayedAutoStart: true, Dependencies: []string{"Tcpip"}})
-	if err != nil {
-		return err
-	}
-	defer s.Close()
-	if err = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 15 * time.Second}}, 86400); err != nil {
-		return err
-	}
-	if err = s.Start(); err != nil {
-		return err
-	}
-	if err = exec.Command(wireguard, "/installtunnelservice", filepath.Join(dataDir(), "VPN20.conf")).Run(); err != nil {
-		return errors.New("Tailcat service installed; WireGuard tunnel service installation failed")
-	}
-	fmt.Println("VPN20 Client and WireGuard tunnel services installed with automatic startup.")
-	return nil
 }
 
 func bridgeLoop(ctx context.Context, p profile) {
@@ -220,10 +156,12 @@ func bridgeLoop(ctx context.Context, p profile) {
 				session.Close()
 				session = nil
 			}
+			writeConnectionState("connecting")
 			session, _ = mobile.Connect(p.Address, p.Identity)
 		}
 		if session != nil {
 			path := session.Path()
+			writeConnectionState(path)
 			if path == "direct" || path == "relay" {
 				failures = 0
 			} else {
@@ -247,14 +185,26 @@ type clientService struct{}
 
 func (clientService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
-	p, err := readProfile()
-	if err != nil {
-		return true, 1
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan struct{})
-	go func() { defer close(done); bridgeLoop(ctx, p) }()
+	go func() {
+		defer close(done)
+		for {
+			_, paused := os.Stat(filepath.Join(dataDir(), "paused"))
+			p, err := readProfile()
+			if err == nil && os.IsNotExist(paused) {
+				bridgeLoop(ctx, p)
+				return
+			}
+			writeConnectionState("disconnected")
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	for r := range requests {
 		switch r.Cmd {
@@ -286,8 +236,12 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 {
-		fmt.Println("vpn20-client pair <invite.json> | install")
+		fmt.Println("VPN20 Client: pair <invite.json> | install | connect | disconnect | status | stop-services | uninstall-services | version")
 		return
+	}
+	if os.Args[1] != "status" && os.Args[1] != "version" && !windows.GetCurrentProcessToken().IsElevated() {
+		fmt.Fprintln(os.Stderr, "Cần quyền Administrator. Hãy mở VPN20 Client từ Start Menu.")
+		os.Exit(1)
 	}
 	switch os.Args[1] {
 	case "pair":
@@ -298,6 +252,22 @@ func main() {
 		}
 	case "install":
 		err = install()
+	case "connect":
+		err = connect()
+	case "disconnect":
+		err = disconnect()
+	case "status":
+		err = printStatus()
+	case "stop-services":
+		if len(os.Args) == 4 && os.Args[2] == "--program-dir" && filepath.IsAbs(os.Args[3]) {
+			err = manageServicesAt(false, filepath.Clean(os.Args[3]))
+		} else {
+			err = manageServices(false)
+		}
+	case "uninstall-services":
+		err = manageServices(true)
+	case "version":
+		fmt.Println(version)
 	default:
 		err = errors.New("unknown command")
 	}

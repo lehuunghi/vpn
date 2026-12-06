@@ -83,27 +83,15 @@ Ký release bằng biến môi trường `VPN20_KEYSTORE` (đường dẫn tuy�
 release có chữ ký khác nhau: khi đổi chữ ký cần gỡ app/ghép lại hoặc dùng cùng
 khóa ký thử nghiệm ổn định. APK debug không phải bản phát hành production.
 
-## Windows Client
+## Bộ cài Windows Server và Client
 
-Cài WireGuard for Windows chính thức, tải `vpn20-client-windows-amd64.exe`.
-Tạo gói mời **Windows** từ dashboard, tải JSON, chạy PowerShell Administrator:
+Dùng [hai bộ cài Windows đầy đủ và hướng dẫn tiếng Việt](windows-installers.md).
+Client đã có giao diện ghép thiết bị, kết nối/ngắt kết nối và runtime WireGuard
+riêng; không cần cài thêm WireGuard hoặc tự chạy lệnh CLI. Cài mới Server mặc
+định bật Tailcat; nâng cấp giữ dữ liệu, khóa và peer hiện có.
 
-```powershell
-.\vpn20-client-windows-amd64.exe pair .\vpn20-invite.json
-.\vpn20-client-windows-amd64.exe install
-```
-
-Khóa sinh tại máy Windows. Danh tính Tailcat được mã hóa bằng DPAPI machine
-scope và lưu trong `%ProgramData%\VPN20Client`; ACL chỉ SYSTEM/Administrators.
-Profile WireGuard ở cùng thư mục có ACL tương tự. Dịch vụ `VPN20Client` tự chạy
-và mở UDP loopback `127.0.0.1:51830`; dịch vụ WireGuard tunnel dùng endpoint đó.
-Installer sao chép bridge vào `%ProgramFiles%\VPN20Client` và đặt recovery restart.
-Lệnh install hiện dành cho cài mới; nếu đã có dịch vụ, dừng và nâng cấp có kiểm
-soát. Không chạy song song hai bridge trên cùng máy. Xóa gói mời sau khi ghép.
-
-Để gỡ: dùng WireGuard gỡ tunnel VPN20, `Stop-Service VPN20Client`,
-`sc.exe delete VPN20Client`. Chỉ xóa profile/dữ liệu sau khi đã sao lưu và thu hồi
-peer từ dashboard. Chưa có bộ cài GUI riêng hoặc kiểm thử cài SCM trên máy thật.
+Các lệnh CLI vẫn dành cho quản trị/tự động hóa: `pair <invite.json>`, `install`,
+`connect`, `disconnect`, `status`. Client dùng tên tunnel riêng `VPN20Client`.
 
 ## Giao thức và giới hạn
 
