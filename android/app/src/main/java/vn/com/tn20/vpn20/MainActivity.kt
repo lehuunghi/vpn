@@ -153,10 +153,16 @@ class MainActivity : Activity() {
                 check.isEnabled = false; lanResult.text = "Đang kiểm tra qua mạng VPN…"
                 diagnostics.execute {
                     val result = try { LANCheck.run(this@MainActivity, ip, value, web) } catch (_: Exception) { "Không thực hiện được kiểm tra; thử lại khi VPN đã bật." }
+                    ConnectionState.lastLANCheck = result
                     handler.post { if (!isFinishing && !isDestroyed) { lanResult.text = result; check.isEnabled = true } }
                 }
             }; addView(check)
             lanResult = label("Chọn IP và một dịch vụ thực sự đang chạy. TCP mở chưa chắc dịch vụ đã trả dữ liệu.", 14f, muted); addView(lanResult)
+            addView(button("Sao chép chẩn đoán kết nối") {
+                val text = try { ConnectionDiagnostics.report(this@MainActivity) } catch (_: Exception) { "Chưa đọc được chẩn đoán; thử lại khi VPN hoạt động." }
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("VPN20", text))
+                android.widget.Toast.makeText(this@MainActivity, "Đã sao chép trạng thái và số đếm gói; không gồm khóa hoặc mã mời.", android.widget.Toast.LENGTH_LONG).show()
+            })
         }
     }
     internal fun setLANRoutes(value: String) {

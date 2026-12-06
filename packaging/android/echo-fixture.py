@@ -2,12 +2,15 @@
 import socketserver
 import http.server
 import threading
+import os
+
+expected_source = "192.168.200.1" if os.environ.get("VPN20_ANDROID_SERVER_BACKEND") == "relay" else "10.254.248.2"
 
 class Echo(socketserver.BaseRequestHandler):
     def handle(self):
         # Reject emulator-to-host shortcuts: every successful echo must arrive
         # from the enrolled WireGuard address, including while UI is closed.
-        if self.client_address[0] != "10.254.248.2":
+        if self.client_address[0] != expected_source:
             print("Rejected non-VPN fixture connection", flush=True)
             return
         while data := self.request.recv(65535):
@@ -19,7 +22,7 @@ class Server(socketserver.ThreadingTCPServer):
 
 class HTTP(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.client_address[0] != "10.254.248.2":
+        if self.client_address[0] != expected_source:
             self.close_connection = True
             return
         body = b"VPN20 LAN HTTP response"

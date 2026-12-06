@@ -52,6 +52,8 @@ class VPN20Service : VpnService() {
     private var pathFailures = 0
     private var lastHandshakeRequest = 0L
     private var unhealthySince = 0L
+    private val health = TunnelHealth()
+    private var underlyingSignature = ""
     @Volatile private var underlyingNetwork: Network? = null
     private val wakeGuard = Any()
     private val wakeLock by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VPN20:transport").apply { setReferenceCounted(false) } }
@@ -59,8 +61,15 @@ class VPN20Service : VpnService() {
     private val networks by lazy { getSystemService(ConnectivityManager::class.java) }
     private val knownNetworks = ConcurrentHashMap.newKeySet<Network>()
     private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { knownNetworks.add(network) }
-        override fun onLost(network: Network) { knownNetworks.remove(network) }
+        override fun onAvailable(network: Network) { knownNetworks.add(network); scheduleNetworkUpdate() }
+        override fun onLost(network: Network) { knownNetworks.remove(network); scheduleNetworkUpdate() }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { scheduleNetworkUpdate() }
+        override fun onLinkPropertiesChanged(network: Network, properties: android.net.LinkProperties) { scheduleNetworkUpdate() }
+    }
+    private fun scheduleNetworkUpdate() {
+        if (!destroyed && !worker.isShutdown) try {
+            worker.execute { if (!destroyed && wanted) { updateUnderlyingNetwork(); if (networkChanged) maintain() } }
+        } catch (_: java.util.concurrent.RejectedExecutionException) { }
     }
     private fun renewWakeLease() = synchronized(wakeGuard) {
         if (!wanted || destroyed) return@synchronized
@@ -88,8 +97,19 @@ class VPN20Service : VpnService() {
             }
             network to score
         }.maxByOrNull { it.second }?.first
-        if (chosen != underlyingNetwork) {
+        val properties = chosen?.let { networks.getLinkProperties(it) }
+        val signature = listOf(chosen?.networkHandle, properties?.linkAddresses?.sortedBy { it.toString() }, properties?.dnsServers?.sortedBy { it.hostAddress }).joinToString("|")
+        val caps = chosen?.let { networks.getNetworkCapabilities(it) }
+        val kind = when {
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+            else -> "none"
+        }
+        ConnectionState.physicalNetwork = "$kind ipv4=${properties?.linkAddresses?.any { it.address is java.net.Inet4Address } == true} ipv6=${properties?.linkAddresses?.any { it.address is java.net.Inet6Address } == true}"
+        if (chosen != underlyingNetwork || signature != underlyingSignature) {
             underlyingNetwork = chosen
+            underlyingSignature = signature
             setUnderlyingNetworks(chosen?.let { arrayOf(it) })
             networkChanged = true
         }
@@ -119,6 +139,7 @@ class VPN20Service : VpnService() {
             capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true &&
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         })
+        updateUnderlyingNetwork()
         networks.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), callback)
         worker.scheduleWithFixedDelay({ if (wanted) maintain() }, 3, 5, TimeUnit.SECONDS)
@@ -215,8 +236,16 @@ class VPN20Service : VpnService() {
             ConnectionState.alwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
             val saved = profile ?: return
             updateUnderlyingNetwork()
+            if (underlyingNetwork == null) {
+                ConnectionState.path = "offline"
+                status = "Chưa có mạng Internet. VPN20 sẽ kết nối lại khi có mạng."
+                return
+            }
             var requestHandshake = false
             if (networkChanged || session?.isClosed != false) {
+                ConnectionState.lastRestart = if (networkChanged) "physical_network_changed" else "udp_session_closed"
+                ConnectionState.sessionRestarts++
+                health.sessionReplaced(wireGuardTunnel?.latestHandshakeMillis() ?: 0L)
                 networkChanged = false
                 session?.close(); session = null
                 status = "Đang thiết lập lại kết nối…"
@@ -249,18 +278,25 @@ class VPN20Service : VpnService() {
                     wireGuardTunnel = Mobile.startTunnel(fd.toLong(), config.toWgUserspaceString())
                     activeConfig = config
                     tunnelUp = true
+                    health.tunnelReplaced()
                     requestHandshake = true
                 }
             }
             val path = session?.path() ?: "disconnected"
+            ConnectionState.path = path
             ConnectionState.transportStats = session?.stats() ?: "no session"
+            ConnectionState.tunnelStats = wireGuardTunnel?.stats() ?: "{}"
+            ConnectionState.snapshotAt = SystemClock.elapsedRealtime()
+            val lastReceived = session?.lastReceivedMillis() ?: 0L
+            val wallNow = System.currentTimeMillis()
             if (path == "reconnecting" || path == "disconnected") {
                 pathFailures++
-                if (pathFailures >= 3) { session?.close(); session = null; pathFailures = 0 }
+                if (health.recycleAfterProbeFailures(pathFailures, lastReceived, wallNow)) { session?.close(); session = null; pathFailures = 0 }
             } else pathFailures = 0
             val at = wireGuardTunnel?.latestHandshakeMillis() ?: 0L
-            val handshake = at > 0 && System.currentTimeMillis() - at < 180000
+            val handshake = health.handshakeReady(at, wallNow)
             val routeReady = androidRoutesReady()
+            ConnectionState.routesReady = routeReady
             val now = SystemClock.elapsedRealtime()
             if ((requestHandshake || !handshake) && now - lastHandshakeRequest >= 10000) {
                 wireGuardTunnel?.requestHandshake(); lastHandshakeRequest = now
@@ -282,7 +318,8 @@ class VPN20Service : VpnService() {
                 else when (path) {
                     "direct" -> "Đã kết nối · Trực tiếp"
                     "relay" -> "Đã kết nối · Qua relay"
-                    else -> "Mất đường truyền · Đang kết nối lại…"
+                    else -> if (health.recentData(lastReceived, wallNow)) "Đã kết nối · Đang kiểm tra đường truyền"
+                        else "Mất đường truyền · Đang kết nối lại…"
                 }
         } catch (_: Exception) {
             session?.close(); session = null
@@ -308,6 +345,7 @@ class VPN20Service : VpnService() {
             wireGuardTunnel?.close(); wireGuardTunnel = null
             activeConfig = null
             tunnelUp = false
+            ConnectionState.routesReady = false
             if (!keepInterface) {
                 vpnInterface?.close(); vpnInterface = null
                 interfacePredecessors = emptySet()

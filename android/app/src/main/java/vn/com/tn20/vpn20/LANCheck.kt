@@ -34,10 +34,10 @@ object LANCheck {
         return try {
             // Bind to the VPN, so a physical-LAN shortcut cannot pass this check.
             network.socketFactory.createSocket().use { socket ->
-                socket.connect(InetSocketAddress(address, port), 3500)
+                socket.connect(InetSocketAddress(address, port), 10000)
                 tcpOpened = true
                 if (!http) return "Đã thiết lập TCP tới $target:$port qua VPN. Chưa xác nhận dịch vụ trả dữ liệu; thử bằng ứng dụng SMB/RDP tương ứng."
-                val deadline = SystemClock.elapsedRealtime() + 4000
+                val deadline = SystemClock.elapsedRealtime() + 10000
                 socket.getOutputStream().write("GET / HTTP/1.0\r\nHost: $target\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                 val line = StringBuilder()
                 while (line.length < 256) {
@@ -51,9 +51,16 @@ object LANCheck {
                 if (Regex("^HTTP/[0-9]+\\.[0-9]+ [1-5][0-9]{2}(?: .*)?$").matches(line)) "Đã nhận phản hồi HTTP từ $target:$port qua VPN. Dịch vụ web có trả dữ liệu."
                 else "TCP đã mở nhưng không nhận được phản hồi HTTP hợp lệ. Kiểm tra đúng cổng web; tắt kiểm tra HTTP nếu dùng SMB/RDP hoặc HTTPS."
             }
-        } catch (_: Exception) {
-            if (tcpOpened) "TCP đã mở nhưng dịch vụ chưa trả dữ liệu. Bắt tay chưa chứng minh LAN dùng được; kiểm tra chuyển tiếp trên Server và cổng dịch vụ."
-            else "Không mở được TCP tới $target:$port qua VPN. Kiểm tra tuyến, dịch vụ và firewall; cổng này phải có dịch vụ đang lắng nghe."
+        } catch (failure: Exception) {
+            val code = when (failure) {
+                is SocketTimeoutException -> "timeout"
+                is java.net.NoRouteToHostException -> "no_route"
+                is java.net.ConnectException -> "connect_failed"
+                is SecurityException -> "permission_denied"
+                else -> "socket_error"
+            }
+            if (tcpOpened) "TCP đã mở nhưng dịch vụ chưa trả dữ liệu ($code). Bắt tay chưa chứng minh LAN dùng được; kiểm tra chuyển tiếp trên Server và cổng dịch vụ."
+            else "Không mở được TCP tới $target:$port qua VPN ($code). Kiểm tra tuyến, dịch vụ và firewall; cổng này phải có dịch vụ đang lắng nghe."
         }
     }
 }

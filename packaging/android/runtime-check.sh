@@ -86,7 +86,8 @@ d=pathlib.Path(sys.argv[1]);(d/'invite.json').write_text(json.dumps(json.loads((
 PY
 adb push "$work/invite.json" /data/local/tmp/vpn20-invite.json > /dev/null
 cd android
-bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' connectedDebugAndroidTest
+adb install -r lan-probe/build/outputs/apk/debug/lan-probe-debug.apk >/dev/null
+bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 "-Pandroid.testInstrumentationRunnerArguments.serverBackend=${VPN20_ANDROID_SERVER_BACKEND:-kernel}" '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' :app:connectedDebugAndroidTest
 for attempt in {1..20}; do
   curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/peers > "$work/peers.json"
   if python3 - "$work/peers.json" <<'PY'

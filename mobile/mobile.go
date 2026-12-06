@@ -80,6 +80,7 @@ func Enroll(inviteJSON, wireGuardPublicKey, identity string) (string, error) {
 type Session struct {
 	sent           atomic.Int64
 	received       atomic.Int64
+	lastReceived   atomic.Int64
 	rejectedSource atomic.Int64
 	c              *tailcat.Client
 	local          *net.UDPConn
@@ -144,6 +145,7 @@ func Connect(address, identity string) (*Session, error) {
 				return
 			}
 			s.received.Add(1)
+			s.lastReceived.Store(time.Now().UnixMilli())
 			s.mu.Lock()
 			dst := s.source
 			s.mu.Unlock()
@@ -161,6 +163,10 @@ func Connect(address, identity string) (*Session, error) {
 func (s *Session) Stats() string {
 	return fmt.Sprintf("sent=%d received=%d rejected_source=%d closed=%t", s.sent.Load(), s.received.Load(), s.rejectedSource.Load(), s.IsClosed())
 }
+
+// LastReceivedMillis is UDP data-plane evidence, independent of disco pings.
+// The Tailcat peer is authenticated; this timestamp contains no peer identity.
+func (s *Session) LastReceivedMillis() int64 { return s.lastReceived.Load() }
 
 func (s *Session) Close() {
 	s.once.Do(func() { close(s.closed); s.local.Close(); s.remote.Close(); s.c.Close() })

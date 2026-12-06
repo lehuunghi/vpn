@@ -4,6 +4,7 @@ package mobile
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"golang.org/x/sys/unix"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Tailcat and upstream wireguard-go are linked into one Go runtime. Loading
@@ -21,6 +23,19 @@ type Tunnel struct {
 	mu     sync.Mutex
 	device *device.Device
 	peers  []device.NoisePublicKey
+	meter  *wg.MeteredTUN
+}
+
+var currentMeter atomic.Pointer[wg.MeteredTUN]
+
+// TunnelPackets reports only IP packet counts, including to tests in another
+// app/UID. A handshake or off-VPN shortcut cannot increment these counters.
+func TunnelPackets() string {
+	if m := currentMeter.Load(); m != nil {
+		b, _ := json.Marshal(m.Counters())
+		return string(b)
+	}
+	return "{}"
 }
 
 // StartTunnel takes ownership of a TUN descriptor detached by VpnService.
@@ -34,7 +49,8 @@ func StartTunnel(fd int, uapi string) (*Tunnel, error) {
 		unix.Close(fd)
 		return nil, errors.New("cannot open Android VPN interface")
 	}
-	d := device.NewDevice(tunDevice, wg.NewLoopbackBind(), device.NewLogger(device.LogLevelSilent, ""))
+	meter := &wg.MeteredTUN{Device: tunDevice}
+	d := device.NewDevice(meter, wg.NewLoopbackBind(), device.NewLogger(device.LogLevelSilent, ""))
 	if err = d.IpcSet(uapi); err == nil {
 		err = d.Up()
 	}
@@ -42,7 +58,8 @@ func StartTunnel(fd int, uapi string) (*Tunnel, error) {
 		d.Close()
 		return nil, errors.New("cannot start protected WireGuard tunnel")
 	}
-	t := &Tunnel{device: d}
+	t := &Tunnel{device: d, meter: meter}
+	currentMeter.Store(meter)
 	for _, line := range strings.Split(uapi, "\n") {
 		if !strings.HasPrefix(line, "public_key=") {
 			continue
@@ -104,6 +121,22 @@ func (t *Tunnel) LatestHandshakeMillis() int64 {
 		}
 	}
 	return latest * 1000
+}
+
+// Stats contains numeric counters only. It never exposes the raw WG IPC.
+func (t *Tunnel) Stats() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m := t.meter.Counters()
+	if t.device != nil {
+		if ipc, err := t.device.IpcGet(); err == nil {
+			for name, value := range wg.WireGuardCounters(ipc) {
+				m[name] = value
+			}
+		}
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
 }
 
 func WireGuardVersion() string {

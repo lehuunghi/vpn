@@ -51,6 +51,7 @@ class StartupTest {
     private fun assertLAN(stage: String) {
       val attempts = if (stage == "initial") 3 else 1
       for (attempt in 1..attempts) try {
+        val before = org.json.JSONObject(Mobile.tunnelPackets())
         Socket().use { socket ->
             socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
             socket.soTimeout = 15000
@@ -63,6 +64,9 @@ class StartupTest {
                 assertTrue("LAN echo ended early", count > 0); at += count
             }
             assertArrayEquals(payload, received)
+            val after = org.json.JSONObject(Mobile.tunnelPackets())
+            assertTrue("LAN $stage bypassed VPN TUN outbound", after.getLong("tun_out_bytes")-before.optLong("tun_out_bytes") >= payload.size)
+            assertTrue("LAN $stage bypassed VPN TUN inbound", after.getLong("tun_in_bytes")-before.optLong("tun_in_bytes") >= payload.size)
         }
         return
       } catch (failure: Exception) {
@@ -72,6 +76,22 @@ class StartupTest {
         val activeVPN = networks.getNetworkCapabilities(networks.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         throw AssertionError("LAN $stage failed: ${ConnectionState.message}; ${ConnectionState.transportStats}; activeVPN=$activeVPN", failure)
       }
+    }
+    private fun assertOtherAppLAN(stage: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val before = org.json.JSONObject(Mobile.tunnelPackets())
+        shell("am force-stop vn.com.tn20.lanprobe")
+        shell("am start -W -n vn.com.tn20.lanprobe/.ProbeActivity")
+        val device = UiDevice.getInstance(instrumentation)
+        assertTrue("Other app LAN $stage failed", device.wait(Until.hasObject(By.text("VPN20_PROBE_OK")), 25000))
+        val after = org.json.JSONObject(Mobile.tunnelPackets())
+        assertTrue("Other app bypassed VPN outbound", after.getLong("tun_out_bytes") > before.optLong("tun_out_bytes"))
+        assertTrue("Other app bypassed VPN inbound", after.getLong("tun_in_bytes") > before.optLong("tun_in_bytes"))
+    }
+    private fun awaitPhysical(kind: String) {
+        val deadline = System.currentTimeMillis()+90000
+        while (System.currentTimeMillis()<deadline && (!ConnectionState.physicalNetwork.startsWith(kind) || !ConnectionState.message.startsWith("Đã kết nối"))) Thread.sleep(300)
+        assertTrue("Did not restore $kind: ${ConnectionState.message}; ${ConnectionState.physicalNetwork}", ConnectionState.physicalNetwork.startsWith(kind) && ConnectionState.message.startsWith("Đã kết nối"))
     }
     @Test fun qrCameraOpensAndReturns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -150,6 +170,26 @@ class StartupTest {
                 assertTrue("VPN-bound HTTP diagnostic did not receive service data: $http", http.startsWith("Đã nhận phản hồi HTTP"))
                 assertTrue("Tailcat UDP sockets bypassed VpnService.protect", Mobile.protectedUDPSockets() > 0)
                 assertTrue("Tailcat TCP sockets bypassed VpnService.protect", Mobile.protectedTCPSockets() > 0)
+                assertOtherAppLAN("initial")
+                foreground(scenario)
+                val diagnostic = ConnectionDiagnostics.report(context)
+                assertTrue(diagnostic.contains("tun_out_packets"))
+                assertFalse(diagnostic.contains(after.getString("identity")))
+                assertFalse(diagnostic.contains(after.getString("address")))
+                assertFalse(diagnostic.contains("private_key="))
+                if (InstrumentationRegistry.getArguments().getString("serverBackend") == "relay") {
+                    assertTrue("Windows router fixture must force DERP", ConnectionState.message.contains("Qua relay"))
+                    shell("svc data enable")
+                    shell("svc wifi disable")
+                    awaitPhysical("cellular")
+                    assertLAN("cellular-handoff")
+                    assertOtherAppLAN("cellular-handoff")
+                    shell("svc wifi enable")
+                    awaitPhysical("wifi")
+                    assertLAN("wifi-return")
+                    assertOtherAppLAN("wifi-return")
+                    foreground(scenario)
+                }
                 assertTrue(BackgroundPrefs(context).wanted)
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
@@ -182,6 +222,8 @@ class StartupTest {
                 shell("dumpsys deviceidle unforce")
                 UiDevice.getInstance(instrumentation).wakeUp()
                 foreground(scenario)
+                assertOtherAppLAN("after-doze")
+                foreground(scenario)
                 val networkBefore = context.getSystemService(ConnectivityManager::class.java).activeNetwork
                 scenario.onActivity { it.authorize() }
                 val restarted = System.currentTimeMillis() + 90000
@@ -201,6 +243,7 @@ class StartupTest {
                 assertTrue("Latest Connect lost reconnect preference", BackgroundPrefs(context).wanted)
                 assertLAN("reconnected")
             } finally {
+                shell("svc wifi enable")
                 shell("dumpsys deviceidle unforce")
                 UiDevice.getInstance(instrumentation).wakeUp()
                 shell("cmd power set-mode 0")
