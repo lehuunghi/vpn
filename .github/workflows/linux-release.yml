@@ -2,7 +2,7 @@ name: Linux packages
 on:
   push:
     tags: ['v[0-9]*']
-    branches: [windows-relay-parity, ddns-auto-ssl]
+    branches: [main, feat/tailcat-android]
     paths: ['cmd/**', 'internal/**', 'packaging/linux/**', 'web/**', 'go.*', 'VERSION', '.github/workflows/linux-release.yml']
   workflow_dispatch:
 permissions:

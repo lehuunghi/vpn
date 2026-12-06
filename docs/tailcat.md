@@ -1,128 +1,79 @@
-# VPN20 Client qua Tailcat (bản thử nghiệm)
+# Android và kiến trúc Tailcat của VPN20 1.5.1
 
-Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500`
-(commit `1fde7741650034bd33085d2856b74188d9edf178`). Bản này sửa đường trực tiếp
-cũ còn lưu khi client khởi động lại với cùng khóa; không cần đổi danh tính thiết bị.
-Đã đọc API trong phiên bản này: `Server.OnUDP`, `Client.DialUDPPort`,
-`Client.DialTCPPort`, `Server.PeerKey`, `AllowClient`, `DisconnectClient`,
-`Client.DiscoPing`. Không dùng `tailcat forward` để vận chuyển WireGuard.
+VPN20 chỉ kết nối qua Tailcat, không cần tài khoản hay ứng dụng Tailscale.
+Tailcat được ghim `v0.8.1-0.20261202035541-1fde77416500` tại commit
+`1fde7741650034bd33085d2856b74188d9edf178`; dùng API UDP `Server.OnUDP` và
+`Client.DialUDPPort`, không dùng chuyển tiếp TCP để chở WireGuard.
 
-## Máy chủ và nâng cấp
+## Cài Android
 
-Sao lưu toàn bộ thư mục dữ liệu trước khi nâng cấp. Giữ nguyên database, subnet,
-khóa WireGuard và cấu hình mạng. Bản này thêm bảng mã mời và danh tính thiết bị;
-không xóa hoặc đổi khóa/IP/peer cũ. Thiết bị ghép mới có peer/IP riêng. Sau khi
-kiểm tra thiết bị mới truy cập LAN được, quản trị viên mới xóa peer cũ nếu muốn.
+1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.5.1/VPN20-Client-1.5.1-android-arm64.apk).
+2. Nếu đang dùng APK debug cũ, gỡ bản cũ trước vì chữ ký release khác. Cài APK mới.
+3. Trên Server, Thiết bị → Thêm thiết bị qua Tailcat → Android → Tạo mã mời.
+4. Mở VPN20 Client, quét QR, cho phép camera rồi cấp quyền VPN của Android.
+5. App ghép và kết nối. Những lần sau chỉ cần bấm Kết nối.
 
-Đặt `VPN20_TRANSPORT=tailcat` trong môi trường dịch vụ Windows/Linux hoặc dùng:
+Yêu cầu Android 8 trở lên, ARM64. Khóa riêng được tạo trên điện thoại và cấu
+hình mã hóa bằng Android Keystore; tắt backup. Split tunnel vào VPN/LAN riêng,
+giữ Internet hiện tại. Full tunnel/Always-on chưa nằm trong phạm vi bản này.
 
-```sh
-docker compose -f docker-compose.tailcat.yml up -d --build
+## Luồng kết nối
+
+```text
+WireGuard nội bộ → UDP loopback → Tailcat → Server → WireGuard nội bộ → LAN
 ```
 
-Compose dùng lại volume `vpn20-data` mặc định; đặt `VPN20_DATA_VOLUME` nếu đang
-dùng tên khác. Không publish UDP 51820; dashboard chỉ bind loopback của host.
-Để truy cập dashboard từ LAN, đặt `VPN20_ADMIN_BIND` thành IP LAN của host.
-Không forward cổng router. Máy chủ cần kết nối Internet đi ra, HTTPS tới DERP
-và DNS; UDP đi ra giúp thiết lập đường trực tiếp. Dashboard không được proxy
-qua Tailcat. Thiết bị từ xa ghép qua danh tính Tailcat riêng cho đăng ký.
+Hai đầu chủ động kết nối ra DERP; ưu tiên đường trực tiếp khi có thể và dùng
+DERP khi không thiết lập được đường trực tiếp. “Trực tiếp” là đường Tailcat,
+không phải kết nối WireGuard công khai. Không mở cổng WireGuard/dashboard trên router.
 
-Trong **Cài đặt**, cấu hình tuyến LAN cần truy cập, ví dụ
-`10.8.0.0/24, 192.168.1.0/24`. Mã mời chỉ cấp tuyến VPN và các prefix nằm hoàn
-toàn trong RFC1918/ULA; các tuyến Internet của profile cũ bị loại. DNS công cộng
-không bị đổi trong profile Tailcat. LAN và subnet VPN không nên trùng với mạng
-hiện tại của client. NAT/forwarding máy chủ vẫn do backend hiện có xử lý.
+Máy chủ lưu riêng danh tính Tailcat cho ghép thiết bị và đường VPN. Mã mời
+256 bit chỉ lưu hash, dùng một lần trong 10 phút; khóa riêng không gửi lên
+Server. Danh tính Tailcat được gắn với peer. Tắt/xóa peer thu hồi cả hai quyền.
+Database, khóa và IP cũ được giữ qua nâng cấp.
 
-FRP cũ không khởi chạy ở cả chế độ direct và Tailcat, endpoint trực tiếp không bị đổi
-thành endpoint VPS, API đăng ký relay cũ trả HTTP 410, không còn luồng đăng ký VPS. Cấu hình FRP được giữ trong
-database để có thể quay lại phiên bản cũ. Giao diện hiển thị hướng dẫn ghép lại
-nếu tìm thấy relay cũ. Luồng WireGuard trực tiếp/LAN hiện có được giữ; mặc định
-cấu hình môi trường chưa đổi vẫn là `direct` để tránh âm thầm đổi kết nối khi
-nâng cấp. Chế độ Tailcat phải được bật rõ ràng trong lần nâng cấp này.
+## Sửa lỗi Android mới
 
-Khóa Tailcat cho VPN và đăng ký được lưu riêng trong database. Khóa, PSK và
-DERP region được khôi phục qua lần khởi động để địa chỉ ổn định. Bảo vệ bản sao
-lưu như khóa VPN. Thư viện Tailcat bị tắt log để địa chỉ chứa PSK không lọt log.
+Bản cũ có thư viện Go chỉ căn chỉnh ELF 4 KB và nạp hai runtime Go riêng.
+Bản 1.5.1 liên kết Tailcat và mã upstream `golang.zx2c4.com/wireguard` vào cùng
+một `libgojni.so`, dùng một `VpnService` quản lý TUN. Vẫn dùng thư viện
+Config/crypto Java chính thức của WireGuard; không nạp `libwg-go.so` thứ hai.
 
-## Android ARM64
+Các socket Internet của Tailcat/DERP gọi `VpnService.protect()`. WireGuard nội
+bộ của Android và backend chuyển tiếp Server chỉ bind loopback. Backend kernel
+Server chặn UDP WireGuard từ ngoài loopback trước khi khởi động listener.
 
-1. Cài APK `VPN20 Client` trên Android 8 trở lên.
-2. Quản trị viên vào **Thiết bị → Thêm thiết bị qua Tailcat**, nhập tên, chọn
-   **Android**, tạo QR. Mã dùng một lần trong 10 phút.
-3. Trong app bấm **Quét QR để ghép thiết bị**, cho phép camera và cấp quyền VPN.
-4. App tự tạo khóa WireGuard/Tailcat, ghép và kết nối; các lần sau bấm **Kết nối**.
+MTU VPN là 1280. Tailcat có payload tối đa 1232 byte; framing VPN20 v1 có
+header 12 byte, chia/ghép datagram với payload 1220 và timeout 5 giây.
+Thông báo Đã kết nối cần bắt tay WireGuard và đường Tailcat đang hoạt động.
 
-Chỉ có một VpnService, kế thừa service của thư viện WireGuard chính thức
-`com.wireguard.android:tunnel:1.0.20260102`. WireGuard sở hữu TUN. Cầu Go dùng
-`netns.SetAndroidProtectFunc` để gọi `VpnService.protect()` cho socket Tailcat;
-HTTPS tải DERP map cũng có hook bảo vệ. Cấu hình được mã hóa AES-GCM bằng khóa
-Android Keystore, tắt backup. Không cần WireGuard/Termux/Tailscale bên ngoài.
+## Build APK
 
-Thông báo **Đã kết nối** cần cả đường Tailcat và bắt tay WireGuard gần đây.
-Đường **Trực tiếp/Qua relay** dựa trên `DiscoPing`, không suy đoán từ việc mở
-socket. Mất mạng sẽ thử lại; thay đổi mạng thật kích hoạt tạo lại cầu Go.
-Full tunnel và Always-on không được hỗ trợ trong bản này.
+Cần Go theo go.mod, JDK 21, SDK 35, build-tools 35.0.0, NDK 27.2.12479018.
+Trên Windows, NDK phải nằm ở đường dẫn không có khoảng trắng.
 
-Build cần Go theo `go.mod`, JDK 21, Android SDK platform 35, build-tools 35.0.0,
-NDK 27.2.12479018. Dùng SDK/NDK trong đường dẫn không có khoảng trắng trên
-Windows (giới hạn công cụ gomobile upstream).
-
-```sh
-export JAVA_HOME=/path/to/jdk21
-export ANDROID_HOME=/path/to/android-sdk
-bash packaging/android/build.sh
+```powershell
+$env:JAVA_HOME = 'C:\duong-dan\jdk-21'
+$env:ANDROID_HOME = 'C:\Android\Sdk'
+$env:ANDROID_NDK_HOME = 'C:\Android\Sdk\ndk\27.2.12479018'
+$env:VPN20_KEYSTORE = 'C:\khoa-rieng\vpn20-release.p12'
+$env:VPN20_STORE_PASSWORD = '<mat-khau>'
+$env:VPN20_KEY_ALIAS = '<alias>'
+$env:VPN20_KEY_PASSWORD = '<mat-khau>'
+.\packaging\android\build.ps1
 ```
 
-Windows dùng `packaging/android/build.ps1` với Go trong PATH. Gradle wrapper
-8.11.1 được ghim checksum. gomobile/gobind được ghim bằng tool directive trong
-`go.mod`; không cần chạy `gomobile init` (lệnh upstream này tự tải gobind latest).
-APK ở `android/app/build/outputs/apk/debug/app-debug.apk` nếu chưa có khóa release.
-Workflow `Android APK` tạo artifact ARM64 debug, không tự phát hành.
+Linux/macOS dùng cùng biến môi trường với `bash packaging/android/build.sh`.
+Không cung cấp khóa ký thì script tạo APK debug để thử, không gọi đó là release.
+Khóa ký không được commit; giữ bản sao lưu an toàn để ký các lần nâng cấp sau.
 
-Ký release bằng biến môi trường `VPN20_KEYSTORE` (đường dẫn tuyệt đối),
-`VPN20_STORE_PASSWORD`, `VPN20_KEY_ALIAS`, `VPN20_KEY_PASSWORD`; script tự chọn
-`assembleRelease`. Không đưa keystore, mật khẩu hoặc profile vào Git. Debug và
-release có chữ ký khác nhau: khi đổi chữ ký cần gỡ app/ghép lại hoặc dùng cùng
-khóa ký thử nghiệm ổn định. APK debug không phải bản phát hành production.
+Build bắt buộc link `-linkmode=external -extldflags=-Wl,-z,max-page-size=16384`.
+`packaging/android/checkapk` kiểm tra ELF của từng thư viện và chặn APK có
+runtime Go thứ hai. Kiểm tra ZIP alignment bằng `zipalign -c -P 16 4` và chữ
+ký bằng `apksigner verify --print-certs`.
 
-## Bộ cài Windows Server và Client
+Chứng thư Android release 1.5.1, SHA-256:
+`26dd96cb60127a32b71eefda7795bc53178cc670d830557f9a646979afff9744`.
 
-Dùng [hai bộ cài Windows đầy đủ và hướng dẫn tiếng Việt](windows-installers.md).
-Client đã có giao diện ghép thiết bị, kết nối/ngắt kết nối và runtime WireGuard
-riêng; không cần cài thêm WireGuard hoặc tự chạy lệnh CLI. Cài mới Server mặc
-định bật Tailcat; nâng cấp giữ dữ liệu, khóa và peer hiện có.
-
-Các lệnh CLI vẫn dành cho quản trị/tự động hóa: `pair <invite.json>`, `install`,
-`connect`, `disconnect`, `status`. Client dùng tên tunnel riêng `VPN20Client`.
-
-## Giao thức và giới hạn
-
-Đăng ký dùng JSON trên TCP 51822 **bên trong Tailcat**, không mở host listener
-51822 và không gắn endpoint đăng ký vào dashboard HTTP. Mã mời 256 bit chỉ được
-lưu SHA-256, tiêu thụ bằng SQL UPDATE nguyên tử trước tạo peer. Sai/nền tảng
-khác/hết hạn/đã dùng bị từ chối; lỗi sau khi tiêu thụ cần mã mới. Khóa Tailcat
-của client lấy từ kết nối được xác thực, không tin trường khóa do client khai.
-
-Đường VPN chỉ nhận UDP 51820 **bên trong Tailcat** và chuyển đến UDP WireGuard
-loopback của máy chủ, không chuyển TCP hoặc đích tùy ý. Danh tính Tailcat gắn
-với peer WireGuard trong database. Tắt/xóa peer/peer hết hạn chặn cả đăng nhập
-Tailcat và từng datagram của flow đã mở; flow bị đóng và disconnect trong tối
-đa khoảng một giây. Bật lại peer cho phép kết nối lại với cùng danh tính.
-
-Phiên bản Tailcat đã ghim có `MaxUDPPayload=1232`. Frame VPN20 v1 có header 12 byte, payload
-1220, chia/ghép gói WireGuard trước khi gửi; timeout ghép 5 giây, tối đa 16 gói
-đang ghép/flow và 65535 byte/gói. Giữ nguyên ranh giới datagram, không dùng TCP
-để chở WireGuard. MTU client 1280, hỗ trợ gói IPv6 tối thiểu. Mất một fragment
-làm rơi cả datagram, lớp WireGuard/TCP phía trong xử lý truyền lại.
-
-## Kiểm thử
-
-```sh
-go test -count=1 ./...
-VPN20_TEST_FORCE_DERP=1 go test -count=1 -v ./internal/server -run TestTailcatEnrollmentAndVPN
-cd web && npm ci && npm run build && npm run test:locale
-```
-
-Test tích hợp chạy DERP/STUN cục bộ, đăng ký Tailcat thật, WireGuard mã hóa thật,
-và dịch vụ TCP trên LAN mô phỏng; không cần router mở cổng hoặc driver TUN.
-Xem `docs/tailcat-test-results.md` cho bằng chứng đã chạy và phần còn thiếu.
+Xem [báo cáo](tailcat-test-results.md) để biết bản nào đã chạy trên giả lập,
+thiết bị thật và phần kiểm thử mạng di động còn thiếu.

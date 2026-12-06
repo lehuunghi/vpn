@@ -74,7 +74,7 @@ func assetName(tag, goos, arch string) string {
 		if a == "" {
 			return ""
 		}
-		return "VPN20-" + v + "-windows-" + a + "-setup.exe"
+		return "VPN20-Server-" + v + "-windows-" + a + "-setup.exe"
 	}
 	if goos == "linux" {
 		return "VPN20-" + v + "-linux-" + arch + ".tar.gz"
@@ -100,10 +100,14 @@ func chooseRelease(releases []Release, current, goos, arch string, prerelease bo
 		}
 		for _, a := range r.Assets {
 			u, err := url.Parse(a.URL)
-			if a.Name != name || a.Size <= 0 || a.Size > maxDownload || err != nil || !allowedDownload(u) || !strings.HasPrefix(a.URL, "https://github.com/"+Repository+"/releases/download/"+r.Tag+"/") {
+			legacy := goos == "windows" && a.Name == strings.Replace(name, "VPN20-Server-", "VPN20-", 1)
+			if (a.Name != name && !legacy) || a.Size <= 0 || a.Size > maxDownload || err != nil || !allowedDownload(u) || !strings.HasPrefix(a.URL, "https://github.com/"+Repository+"/releases/download/"+r.Tag+"/") {
 				continue
 			}
 			if _, err = assetDigest(a); err != nil {
+				continue
+			}
+			if best != nil && best.Version == strings.TrimPrefix(r.Tag, "v") && best.Asset.Name == name && a.Name != name {
 				continue
 			}
 			best = &Candidate{Version: strings.TrimPrefix(r.Tag, "v"), URL: "https://github.com/" + Repository + "/releases/tag/" + url.PathEscape(r.Tag), Prerelease: r.Prerelease, Asset: a}

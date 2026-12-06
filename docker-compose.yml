@@ -15,7 +15,6 @@ services:
     environment:
       VPN20_TRANSPORT: tailcat
       VPN20_DB: ${VPN20_DB:-/data/vpn20.db}
-      VPN20_ENDPOINT: localhost
       VPN20_SUBNET: 10.8.0.0/24
       VPN20_HTTP_LISTEN: ":51821"
     ports:

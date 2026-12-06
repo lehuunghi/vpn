@@ -1,32 +1,24 @@
-VPN20 CLIENT CHO WINDOWS
+VPN20 Client 1.5.1 — Windows x64
 
-1. Cài VPN20 Client, cho phép quyền Administrator.
-2. Mở VPN20 Client từ Desktop hoặc Start Menu.
-3. Trên máy chủ VPN20: Thiết bị > Thêm thiết bị qua Tailcat > Windows.
-4. Tạo gói mời, tải file vpn20-invite.json và chuyển đến máy Windows.
-5. Bấm Ghép thiết bị, chọn gói mời còn hạn. Ứng dụng tự kết nối.
+VPN20 chỉ kết nối qua Tailcat. Không cần tài khoản Tailscale, VPS, tên miền,
+mở cổng router hoặc tự cài WireGuard. Runtime VPN nội bộ đã được đóng gói.
 
-Những lần sau chỉ cần bấm Kết nối. Khi đã bật, các dịch vụ tự kết nối lại
-sau khi khởi động Windows hoặc mất mạng. Bấm Ngắt kết nối để tắt VPN.
-Đóng cửa sổ ứng dụng không ngắt dịch vụ VPN đang chạy.
+1. Cài VPN20 Server trên máy có LAN cần truy cập.
+2. Trên Server: Thiết bị → Thêm thiết bị qua Tailcat → Windows → Tạo mã mời.
+3. Tải gói mời JSON. Mở VPN20 Client từ shortcut mới, đồng ý UAC.
+4. Bấm Ghép thiết bị, chọn gói mời còn hạn. App tự tạo khóa và kết nối.
 
-Runtime và driver WireGuard chính thức đã được kèm trong bộ cài.
-Không cần cài WireGuard, Tailscale, Termux hoặc tải thêm thành phần khi cài.
-Kết nối VPN cần Internet đi ra; không cần tài khoản Tailscale hoặc VPS relay.
+Mã mời dùng một lần trong 10 phút. Không chia sẻ công khai QR/gói mời.
+Những lần sau bấm Kết nối hoặc Ngắt kết nối. Dịch vụ tự chạy sau khi Windows
+khởi động; đóng cửa sổ giao diện không tắt VPN. Internet vẫn dùng mạng hiện tại.
 
-Mã mời dùng một lần, hết hạn sau 10 phút. Nếu hết hạn hoặc đã dùng,
-nhờ quản trị viên tạo gói mới. Không gửi công khai mã mời hoặc file cấu hình.
+Shortcut mở vpn20-client-ui.exe, không có cửa sổ CMD đi kèm. Nếu dùng shortcut
+CLI/script cũ, xóa shortcut cũ và dùng shortcut do bộ cài mới tạo.
 
-Chỉ mạng VPN và LAN được cấp quyền đi trong VPN. Internet thường vẫn dùng
-mạng hiện tại. Trạng thái Đã kết nối cần bắt tay WireGuard thành công;
-đường Trực tiếp hoặc Qua relay được đo từ kết nối Tailcat.
+Nâng cấp/gỡ app giữ dữ liệu trong %ProgramData%\VPN20Client. Dữ liệu mã hóa
+DPAPI gắn với máy Windows; không sao chép profile sang máy khác. Để xóa hẳn,
+thu hồi thiết bị trên Server trước khi xóa dữ liệu cục bộ.
 
-Nâng cấp: chạy bộ cài mới. Dữ liệu trong ProgramData\VPN20Client được giữ.
-Gỡ cài đặt sẽ dừng/gỡ hai dịch vụ riêng của VPN20 Client và giữ cấu hình.
-WireGuard hoặc tunnel khác trên máy không bị gỡ.
-
-Đây là bản thử nghiệm, bộ cài VPN20 chưa có chữ ký nhà phát hành.
-WireGuard và driver đi kèm giữ chữ ký chính thức của WireGuard LLC.
-
-Mã nguồn và hướng dẫn: https://github.com/lehuunghi/vpn/tree/feat/tailcat-android
-Báo lỗi: https://github.com/lehuunghi/vpn/issues
+Hai setup Windows chưa ký chứng thư Authenticode VPN20. Runtime/driver giữ
+chữ ký chính thức. Chỉ tải từ GitHub và kiểm tra SHA-256.
+https://github.com/lehuunghi/vpn/releases/tag/v1.5.1

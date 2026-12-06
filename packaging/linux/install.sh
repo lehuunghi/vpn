@@ -73,4 +73,4 @@ install -m 0644 "$work/LICENSE" "$work/NOTICE" /usr/share/doc/vpn20/
 install -m 0644 "$unit" /etc/systemd/system/vpn20.service
 systemctl daemon-reload
 systemctl enable --now vpn20.service
-echo 'Installed. Open http://<server-LAN-IP>:51821; allow TCP 51821 from your LAN in the host firewall. Configure the public endpoint and UDP firewall/router.'
+echo 'Installed. Open http://<server-LAN-IP>:51821 on your LAN and create Android/Windows Tailcat invitations. Do not open WireGuard UDP or forward router ports.'
