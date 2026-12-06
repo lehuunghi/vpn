@@ -1,5 +1,29 @@
 # Kết quả kiểm tra VPN20 Tailcat — 06/12/2026
 
+## Bộ cài Windows Server và Client 1.5.0-preview.1
+
+[CI Windows hoàn tất thành công](https://github.com/lehuunghi/vpn/actions/runs/47633424656),
+mã nguồn được kiểm tra: `37143daf143c54cce67a00c3de587556729a018f`.
+Hai file setup phát hành được lấy trực tiếp từ artifact của lần chạy này.
+
+- Build giao diện, `go vet`, toàn bộ test Go và build hai setup: thành công.
+- Driver WireGuardNT thật: handshake/UDP hai chiều, ICMP và TCP 3389 qua
+  tuyến VPN, WFP chặn peer truy cập lẫn nhau, DNS qua WinNAT: thành công.
+- Server: cài mới, truy cập dashboard bằng IP LAN, firewall quản trị giới hạn
+  LocalSubnet, nâng cấp từ listener loopback với cổng tùy chọn, restart và giữ
+  dữ liệu, nâng cấp routed, báo lỗi khi cổng bị chiếm và phục hồi: thành công.
+- Client: dịch vụ LocalSystem tự chạy khi chưa ghép, ACL dữ liệu riêng,
+  giao diện đã cài, nâng cấp giữ danh tính và trạng thái ngắt kết nối,
+  repair và gỡ im lặng giữ dữ liệu: thành công.
+- Client đã cài dùng runtime WireGuard chính thức và cầu Tailcat trong SCM
+  truyền luồng TCP mã hóa khoảng 15 KB tới LAN mô phỏng qua WireGuard thật.
+
+Các bài trên chạy trên máy Windows dùng riêng của GitHub Actions. Chưa phải
+kiểm thử Android trên điện thoại thật, chuyển Wi-Fi/di động hoặc hai máy thật
+qua NAT/CGNAT của nhà mạng. Setup VPN20 chưa ký chứng thư nhà phát hành;
+runtime/driver WireGuard giữ chữ ký chính thức. SHA-256 nằm trong
+`SHA256SUMS-Windows.txt` của bản phát hành.
+
 Bổ sung khi đóng gói Windows: đã ghim Tailcat tại commit
 `1fde7741650034bd33085d2856b74188d9edf178` để sửa việc giữ đường UDP trực tiếp
 cũ sau khi client khởi động lại cùng danh tính. Bài WireGuard/LAN trực tiếp đã

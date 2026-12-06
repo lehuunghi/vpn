@@ -93,7 +93,10 @@ repo này và so SHA-256 với file công bố; trong môi trường bắt buộ
 hãy dùng bản được ký bằng chứng thư được tổ chức chấp nhận.
 
 Các kiểm tra build, driver, cài mới, nâng cấp và gỡ cài đặt chạy qua workflow
-**Windows Server and Client installers** trên máy Windows riêng. Kiểm thử
+**[Windows Server and Client installers](https://github.com/lehuunghi/vpn/actions/runs/47633424656)**
+đã thành công trên máy Windows riêng. Hai setup phát hành được lấy trực tiếp
+từ artifact đã kiểm tra, gồm truyền dữ liệu mã hóa từ Client đã cài tới LAN
+mô phỏng qua WireGuard và Tailcat. Kiểm thử
 WireGuard/Tailcat trực tiếp và DERP xem [báo cáo](tailcat-test-results.md).
 Không suy diễn các kiểm tra đó thành đã thử trên mọi máy Windows hoặc mọi
 nhà mạng NAT/CGNAT.
