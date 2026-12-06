@@ -97,5 +97,5 @@ jobs:
         if: always()
         with:
           name: tailcat-settings-browser
-          path: ${{ runner.temp }}/tailcat-settings.png
+          path: ${{ runner.temp }}/tailcat-settings*.png
           if-no-files-found: ignore

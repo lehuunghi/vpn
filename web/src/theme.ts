@@ -1,4 +1,4 @@
-// Theme preference: dark by default, light on request, or follow the OS.
+// Theme preference follows the OS by default, with a per-browser override.
 // The choice is a per-browser convenience kept in localStorage; the resolved
 // theme lands on <html data-theme> so the stylesheet needs only one selector.
 
@@ -15,7 +15,7 @@ export function getThemeChoice(): ThemeChoice {
   } catch {
     /* storage unavailable */
   }
-  return "dark";
+  return "system";
 }
 
 export function resolveTheme(choice: ThemeChoice): "dark" | "light" {
@@ -28,7 +28,7 @@ export function applyTheme(choice: ThemeChoice) {
   document.documentElement.dataset.theme = resolved;
   // Keeps the browser chrome (address bar on phones) in step with the page.
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", resolved === "light" ? "#f4f9f9" : "#0d2430");
+  if (meta) meta.setAttribute("content", resolved === "light" ? "#ffffff" : "#212121");
 }
 
 export function setThemeChoice(choice: ThemeChoice) {

@@ -86,7 +86,6 @@ export function Peers() {
 
   return (
     <>
-      {isAdmin && <TailcatInvite />}
       <div className="page-head">
         <div>
           <h1>Thiết bị</h1>
@@ -111,6 +110,8 @@ export function Peers() {
           />
         </div>
       </div>
+
+      {isAdmin && <TailcatInvite />}
 
       <div className="card">
         {rows.length === 0 ? (

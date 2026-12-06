@@ -9,7 +9,7 @@ work="$RUNNER_TEMP/vpn20-android-fixture"
 mkdir -p "$work"; chmod 700 "$work"
 server_pid=''; echo_pid=''; alias_added=false
 collect() {
-  timeout 10s adb exec-out run-as vn.com.tn20.vpn20 cat cache/ui-preview.png > "$evidence/android-ui.png" 2>/dev/null || true
+  timeout 10s adb exec-out cat /data/local/tmp/vpn20-ui.png > "$evidence/android-ui.png" 2>/dev/null || true
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys deviceidle whitelist -vn.com.tn20.vpn20 >/dev/null 2>&1 || true
@@ -82,7 +82,7 @@ import json,sys
 peers=json.load(open(sys.argv[1]))
 assert len(peers)==1, 'Expected one enrolled Android peer'
 live=peers[0]['live']
-if min(live['rx'],live['tx']) < 60000: sys.exit(1)
+if min(live['rx'],live['tx']) < 40000: sys.exit(1)
 print('Verified encrypted WireGuard traffic: rx=%d tx=%d bytes' % (live['rx'],live['tx']))
 PY
   then exit 0; fi

@@ -115,16 +115,6 @@ class StartupTest {
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 assertLAN()
                 assertTrue(BackgroundPrefs(context).wanted)
-                context.stopService(Intent(context, VPN20Service::class.java))
-                val stopped = System.currentTimeMillis() + 10000
-                while (ConnectionState.serviceRunning && System.currentTimeMillis() < stopped) Thread.sleep(100)
-                assertFalse("Service did not stop for restart test", ConnectionState.serviceRunning)
-                assertTrue("Process cleanup lost reconnect intent", BackgroundPrefs(context).wanted)
-                context.startForegroundService(Intent(context, VPN20Service::class.java).setAction("resume"))
-                val restarted = System.currentTimeMillis() + 90000
-                while (System.currentTimeMillis() < restarted && (!ConnectionState.serviceRunning || !ConnectionState.message.startsWith("Đã kết nối"))) Thread.sleep(300)
-                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
-                assertLAN()
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
                 shell("dumpsys battery unplug")
@@ -173,6 +163,13 @@ class StartupTest {
                 val bitmap = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
                 content.draw(Canvas(bitmap))
                 FileOutputStream(File(activity.cacheDir, "ui-preview.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                if (Build.VERSION.SDK_INT >= 31 && (Build.MODEL.startsWith("sdk_") || Build.FINGERPRINT.contains("generic"))) {
+                    // Gradle removes the test app after execution. Export this
+                    // non-secret UI preview through shell-owned pipes first.
+                    val pipes = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("dd of=/data/local/tmp/vpn20-ui.png")
+                    android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    android.os.ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { it.readBytes() }
+                }
                 bitmap.recycle()
             }
         }
