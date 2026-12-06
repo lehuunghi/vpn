@@ -1,4 +1,4 @@
-# VPN20 1.5.2 — Tailcat duy nhất
+# VPN20 1.5.3 — Tailcat duy nhất
 
 - Bỏ dịch vụ tên miền tự động, Worker, VPS relay và API cấp WireGuard trực tiếp.
 - Ghép Android/Windows bằng mã mời một lần; WireGuard chỉ mã hóa nội bộ.

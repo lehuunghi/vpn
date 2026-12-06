@@ -9,12 +9,12 @@ WireGuard chỉ chạy bên trong VPN20 để mã hóa gói tin. Thiết bị đ
 mã mời một lần; không có luồng kết nối WireGuard trực tiếp hoặc tải `.conf`.
 Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi cần.
 
-## Tải và cài bản 1.5.2
+## Tải và cài Server/Windows 1.5.3 và Android 1.5.2
 
 - [Android ARM64 — APK release](https://github.com/lehuunghi/vpn/releases/download/v1.5.2/VPN20-Client-1.5.2-android-arm64.apk)
-- [Windows Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.2/VPN20-Server-1.5.2-windows-x64-setup.exe)
-- [Windows Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.2/VPN20-Client-1.5.2-windows-x64-setup.exe)
-- [Tất cả gói Linux, mã nguồn, checksum và kết quả kiểm thử](https://github.com/lehuunghi/vpn/releases/tag/v1.5.2)
+- [Windows Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Server-1.5.3-windows-x64-setup.exe)
+- [Windows Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.3/VPN20-Client-1.5.3-windows-x64-setup.exe)
+- [Tất cả gói Linux, mã nguồn, checksum và kết quả kiểm thử](https://github.com/lehuunghi/vpn/releases/tag/v1.5.3)
 
 1. Cài Server trên máy có mạng LAN cần truy cập. Mở `http://127.0.0.1:51821`
    trên máy chủ hoặc dùng IP LAN; tạo tài khoản quản trị.
@@ -25,7 +25,7 @@ Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi c�
    **Ghép thiết bị** rồi mở gói mời JSON. Mã dùng một lần trong 10 phút.
 5. Các lần sau bấm **Kết nối**. Internet thông thường tiếp tục dùng mạng hiện tại.
 
-Android cần Android 8 trở lên và ARM64. APK 1.5.2 dùng khóa ký release mới:
+Android cần Android 8 trở lên và ARM64. APK 1.5.2 dùng cùng khóa ký release 1.5.1:
 nếu đang dùng APK debug cũ, gỡ app cũ, cài APK mới và ghép lại. Windows dùng
 Intel/AMD 64 bit; runtime WireGuard đã được đóng gói, không cần cài riêng.
 Bộ cài Windows chưa có chứng thư Authenticode của VPN20; driver giữ chữ ký

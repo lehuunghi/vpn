@@ -79,7 +79,7 @@ export function SettingsPage() {
             <h2>Mạng</h2>
           </div>
           <div className="card-body">
-            <Check label="Cô lập thiết bị" hint="Chặn lưu lượng giữa các thiết bị. Mỗi thiết bị có thể truy cập máy chủ và Internet, nhưng không truy cập thiết bị khác." checked={s.peerIsolation} onChange={(v) => set("peerIsolation", v)} disabled={readOnly} />
+            <Check label="Cô lập thiết bị" hint="Chặn lưu lượng giữa các thiết bị. Mỗi thiết bị vẫn truy cập máy chủ và các mạng LAN đã cấp, nhưng không truy cập peer VPN khác." checked={s.peerIsolation} onChange={(v) => set("peerIsolation", v)} disabled={readOnly} />
             <Check label="Điều chỉnh TCP MSS" hint={platform === "windows" && backend !== "relay" ? "Chọn chế độ relay để sử dụng chức năng này trên Windows." : "Điều chỉnh MSS của kết nối được chuyển tiếp cho phù hợp với MTU của VPN. Nên bật để tránh tình trạng đã kết nối nhưng trang web bị treo."} checked={s.clampMSS} onChange={(v) => set("clampMSS", v)} disabled={readOnly || (platform === "windows" && backend !== "relay")} />
             <Field label="Thời gian ghi nhận kết nối (giây)" hint="Thiết bị được xem là đang kết nối trong khoảng thời gian này kể từ lần bắt tay cuối. WireGuard từ chối phiên sau 180 giây.">
               <input className="input" type="number" min={30} max={3600} value={s.connectedWindow} onChange={(e) => set("connectedWindow", Number(e.target.value))} disabled={readOnly} required style={{ maxWidth: 160 }} />
