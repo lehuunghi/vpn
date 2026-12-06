@@ -4,11 +4,22 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p artifacts
 evidence="$PWD/artifacts"
+root="$PWD"
 work="$RUNNER_TEMP/vpn20-android-fixture"
 mkdir -p "$work"; chmod 700 "$work"
 server_pid=''; echo_pid=''; alias_added=false
 collect() {
   timeout 10s adb logcat -d -b crash > "$evidence/android-crash.txt" 2>&1 || true
+  if [[ -f "$work/server.log" ]]; then
+    python3 - "$work/server.log" "$evidence/server-startup.txt" <<'PY'
+import pathlib,re,sys
+s=pathlib.Path(sys.argv[1]).read_text(errors='replace')[-10000:]
+s=re.sub(r'tailcat://\S+','[redacted address]',s,flags=re.I)
+s=re.sub(r'(?:nodekey|privkey|mkey):[a-z0-9]+','[redacted key]',s,flags=re.I)
+s=re.sub(r'[A-Za-z0-9+/]{43}=','[redacted key]',s)
+pathlib.Path(sys.argv[2]).write_text(s)
+PY
+  fi
   if [[ -f "$work/server.pid" ]]; then server_pid=$(cat "$work/server.pid"); fi
   if [[ "$server_pid" =~ ^[0-9]+$ && "$server_pid" -gt 1 ]]; then sudo kill -TERM "$server_pid" 2>/dev/null || true; fi
   if [[ -n "$echo_pid" ]]; then kill "$echo_pid" 2>/dev/null || true; fi
@@ -21,6 +32,10 @@ if [[ "${VPN20_EXPECT_PAGE_SIZE:-}" != "$pages" ]]; then
   echo 'Unexpected emulator page size' >&2
   exit 1
 fi
+cd "$root/android"
+bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest connectedDebugAndroidTest
+cp -R app/build/reports/androidTests "$evidence/android-startup-reports"
+cd "$root"
 if ip -4 address show dev lo | grep -q '192.168.200.1/'; then echo 'Fixture address already exists' >&2; exit 1; fi
 sudo ip address add 192.168.200.1/32 dev lo
 alias_added=true
@@ -34,7 +49,12 @@ for attempt in {1..120}; do
   if curl -fsS http://127.0.0.1:51821/api/health > /dev/null 2>&1; then ready=true; break; fi
   sleep 0.5
 done
-[[ "$ready" == true ]] || { echo 'Android fixture server did not start' >&2; exit 1; }
+if [[ "$ready" != true ]]; then
+  collect
+  cat "$evidence/server-startup.txt" >&2
+  echo 'Android fixture server did not start' >&2
+  exit 1
+fi
 curl -fsS -c "$work/cookies" -H 'Content-Type: application/json' -d '{"username":"androidtest","password":"android-ci-test-only-password"}' http://127.0.0.1:51821/api/setup > /dev/null
 curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/settings > "$work/settings.json"
 python3 - "$work" <<'PY'
@@ -49,4 +69,4 @@ d=pathlib.Path(sys.argv[1]);(d/'invite.json').write_text(json.dumps(json.loads((
 PY
 adb push "$work/invite.json" /data/local/tmp/vpn20-invite.json > /dev/null
 cd android
-bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 connectedDebugAndroidTest
+bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' connectedDebugAndroidTest

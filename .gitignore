@@ -3,6 +3,7 @@
 /vpn20.exe
 /dist/
 /android/.gradle/
+/android/.kotlin/
 /android/.native-bin/
 /android/**/build/
 /android/app/libs/*.aar

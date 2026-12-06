@@ -71,3 +71,5 @@ jobs:
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
             artifacts/android-crash.txt
+            artifacts/server-startup.txt
+            artifacts/android-startup-reports/

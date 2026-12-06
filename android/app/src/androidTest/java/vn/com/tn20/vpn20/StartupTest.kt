@@ -7,6 +7,7 @@ import android.widget.TextView
 import android.net.VpnService
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -36,7 +37,7 @@ class StartupTest {
         }
     }
 
-    @Test fun tailcatEnrollmentAndEncryptedLAN() {
+    @LargeTest @Test fun tailcatEnrollmentAndEncryptedLAN() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val descriptor = instrumentation.uiAutomation.executeShellCommand("cat /data/local/tmp/vpn20-invite.json")
