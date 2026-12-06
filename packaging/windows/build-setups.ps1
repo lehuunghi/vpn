@@ -59,6 +59,8 @@ try {
  if($LASTEXITCODE){throw 'Server build failed'}
  & go build -trimpath -ldflags "-s -w -X main.version=$Version" -o "$client/vpn20-client.exe" ./cmd/vpn20-client
  if($LASTEXITCODE){throw 'Client build failed'}
+ & go build -trimpath -ldflags '-s -w -H=windowsgui' -o "$client/vpn20-client-ui.exe" ./cmd/vpn20-client-ui
+ if($LASTEXITCODE){throw 'Client GUI launcher build failed'}
  foreach($dest in @($server,$client)){
   Copy-Item -Force LICENSE,NOTICE $dest;Copy-Item -Force web/public/favicon.ico "$dest/vpn20.ico"
   New-Item -ItemType Directory -Force "$dest/licenses" | Out-Null

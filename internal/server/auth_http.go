@@ -182,9 +182,6 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings := s.eng.Settings()
-	if host := strings.TrimSpace(req.EndpointHost); host != "" {
-		settings.EndpointHost = host
-	}
 	if err := settings.Validate(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

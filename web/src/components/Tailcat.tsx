@@ -8,9 +8,9 @@ export function TailcatStatus() {
   useEffect(() => { get<{enabled: boolean; migrationRequired: boolean; message: string}>("/api/tailcat").then(setState).catch(e => setError(errorMessage(e))); }, []);
   return <section className="card" style={{padding: 20}}><h2>Kết nối Tailcat</h2>
     {error && <p role="alert">{error}</p>}
-    {state && <><p>{state.enabled ? "Đang dùng Tailcat · Không cần VPS relay hoặc mở cổng router." : "Chưa bật Tailcat. Đặt VPN20_TRANSPORT=tailcat rồi khởi động lại máy chủ."}</p>
+    {state && <><p>{state.enabled ? "Chỉ dùng Tailcat · Không cần tài khoản Tailscale hoặc mở cổng router." : "Tailcat chưa sẵn sàng. Kiểm tra Internet của máy chủ."}</p>
     {state.migrationRequired && <p role="alert">{state.message}</p>}
-    <p>Bản thử nghiệm: split tunnel vào VPN và các mạng LAN riêng đã cấu hình. Thiết bị hiện có vẫn được giữ trong danh sách.</p></>}
+    <p>Split tunnel vào VPN và các mạng LAN riêng đã cấu hình. Thiết bị cũ được giữ trong danh sách; ghép lại bằng VPN20 Client để kết nối qua Tailcat.</p></>}
   </section>;
 }
 

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { api, type Peer, type Settings } from "../api";
 import { ago, bytes, rate } from "../format";
 import { errorMessage, useAuth, useLive, useNow, useToast } from "../state";
 import { Sparkline } from "../components/charts";
 import { Segmented } from "../components/ui";
-import { PeerForm } from "../components/PeerForm";
 import { PeerDetail } from "../components/PeerDetail";
 import { TailcatInvite } from "../components/Tailcat";
 
@@ -23,8 +22,6 @@ export function Peers() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<(Peer & { config: string }) | null>(null);
   const isAdmin = me?.role === "admin";
 
   // Recent throughput per peer for the sparklines: one sample per snapshot.
@@ -112,11 +109,6 @@ export function Peers() {
               { value: "disabled", label: `Vô hiệu hóa ${counts.disabled}` },
             ]}
           />
-          {isAdmin && (
-            <button className="btn primary" onClick={() => setCreating(true)}>
-              <Plus /> Thêm WireGuard trực tiếp
-            </button>
-          )}
         </div>
       </div>
 
@@ -166,20 +158,6 @@ export function Peers() {
         )}
       </div>
 
-      {creating && settings && (
-        <PeerForm
-          settings={settings}
-          onClose={() => setCreating(false)}
-          onSaved={(p) => {
-            setCreating(false);
-            toast(`Đã tạo thiết bị ${p.name}`);
-            void load().then(() => {
-              setCreated(p as Peer & { config: string });
-              navigate(`/peers/${p.id}`);
-            });
-          }}
-        />
-      )}
       {selected && settings && (
         <PeerDetail
           key={selected.id + selected.updatedAt}
@@ -187,10 +165,7 @@ export function Peers() {
           live={snapshot?.peers[selected.id] ?? selected.live}
           settings={settings}
           isAdmin={!!isAdmin}
-          initialTab={created?.id === selected.id ? "config" : "overview"}
-          initialConfig={created?.id === selected.id ? created.config : undefined}
           onClose={() => {
-            setCreated(null);
             navigate("/peers");
           }}
           onChanged={() => void load()}

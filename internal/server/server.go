@@ -20,7 +20,6 @@ import (
 
 	"github.com/lehuunghi/vpn/internal/auth"
 	"github.com/lehuunghi/vpn/internal/config"
-	"github.com/lehuunghi/vpn/internal/ddns"
 	"github.com/lehuunghi/vpn/internal/engine"
 	"github.com/lehuunghi/vpn/internal/netcfg"
 	"github.com/lehuunghi/vpn/internal/server/static"
@@ -38,7 +37,6 @@ type Server struct {
 	usrLimit *auth.Limiter
 	http     *http.Server
 	updater  *update.Manager
-	ddns     *ddns.Manager
 	tailcat  *tailcatRuntime
 }
 
@@ -62,16 +60,12 @@ func New(cfg *config.Config, eng *engine.Engine, log *slog.Logger) *Server {
 	}
 	s.updater = update.New(update.Options{Version: engine.Version, Mode: mode, DataDir: cfg.DataDir, DBPath: cfg.DBPath, HTTPURL: update.LocalURL(cfg.HTTP, cfg.TLSEnabled()), TLSCert: cert, DockerSocket: cfg.UpdateDockerSocket, DockerContainer: cfg.UpdateDockerContainer, CertificateThumbprint: cfg.UpdateCertificateSHA1, Prerelease: cfg.UpdatePrerelease})
 	s.routes()
-	s.ddns = ddns.New(ddns.Options{APIURL: cfg.DDNSAPI, AdminAddress: cfg.HTTP,
-		DataDir: cfg.DataDir, ACMECA: cfg.DDNSACMECA, Store: eng.Store(),
-		Activate: eng.SetEndpointHost, Log: log,
-		OpenFirewall: netcfg.AllowPublicHTTPS})
 	return s
 }
 
 // Handler returns the full middleware chain, for tests and for ListenAndServe.
 func (s *Server) Handler() http.Handler {
-	return s.automaticHTTPS(s.recoverer(s.securityHeaders(s.mux)))
+	return s.recoverer(s.securityHeaders(s.mux))
 }
 
 // ListenAndServe runs until ctx is cancelled.
@@ -94,20 +88,14 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		MaxHeaderBytes: 64 << 10,
 		ErrorLog:       slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
 	}
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}, GetCertificate: s.ddns.GetCertificate}
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}}
 	if s.cfg.TLSEnabled() {
 		cert, err := s.loadCertificate()
 		if err != nil {
 			return err
 		}
 		tlsCfg = &tls.Config{
-			Certificates: []tls.Certificate{cert},
-			GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-				if automatic, err := s.ddns.GetCertificate(hello); err == nil {
-					return automatic, nil
-				}
-				return &cert, nil
-			},
+			Certificates:     []tls.Certificate{cert},
 			MinVersion:       tls.VersionTLS12,
 			CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
 		}
@@ -117,26 +105,20 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", s.cfg.HTTP, err)
 	}
-	s.ddns.SetAdminAddress(ln.Addr().String())
 	// Remove the previous release's standalone HTTPS firewall rule. The new
 	// rule is added for this admin port only after a certificate is available.
 	if err := netcfg.RemovePublicHTTPS(ctx); err != nil {
 		s.log.Warn("remove obsolete HTTPS firewall rule", "error", err)
 	}
-	s.ddns.Start(ctx)
-	defer s.ddns.Close()
 	errCh := make(chan error, 1)
 	go func() {
 		if s.cfg.TLSEnabled() {
 			errCh <- s.http.ServeTLS(ln, "", "")
 		} else {
-			s.http.ConnContext = func(ctx context.Context, conn net.Conn) context.Context {
-				return context.WithValue(ctx, protocolKey{}, conn)
-			}
-			errCh <- s.http.Serve(&adminListener{Listener: ln, ctx: ctx, tls: tlsCfg})
+			errCh <- s.http.Serve(ln)
 		}
 	}()
-	s.log.Info("admin UI listening", "addr", ln.Addr().String(), "tls", s.cfg.TLSEnabled(), "automatic_https", true)
+	s.log.Info("admin UI listening", "addr", ln.Addr().String(), "tls", s.cfg.TLSEnabled())
 	select {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -176,8 +158,8 @@ func (s *Server) routes() {
 	m.Handle("GET /api/events", s.authed(s.handleEvents))
 	m.Handle("GET /api/peers", s.authed(s.handlePeers))
 	m.Handle("GET /api/peers/{id}", s.authed(s.handlePeer))
-	m.Handle("GET /api/peers/{id}/config", s.authed(s.handlePeerConfig))
-	m.Handle("GET /api/peers/{id}/qr.png", s.authed(s.handlePeerQR))
+	m.Handle("GET /api/peers/{id}/config", s.authed(s.handleRetiredDirect))
+	m.Handle("GET /api/peers/{id}/qr.png", s.authed(s.handleRetiredDirect))
 	m.Handle("GET /api/peers/{id}/usage", s.authed(s.handlePeerUsage))
 	m.Handle("GET /api/usage", s.authed(s.handleUsage))
 	m.Handle("GET /api/usage/peers", s.authed(s.handleUsageByPeer))
@@ -189,11 +171,9 @@ func (s *Server) routes() {
 	m.Handle("GET /api/update", s.admin(s.handleUpdateStatus))
 	m.Handle("POST /api/update/check", s.admin(s.handleUpdateCheck))
 	m.Handle("POST /api/update", s.admin(s.handleUpdateStart))
-	m.Handle("GET /api/subdomain", s.admin(s.handleSubdomain))
-	m.Handle("POST /api/subdomain", s.admin(s.handleSubdomainUpdate))
 	m.Handle("GET /api/relay", s.admin(s.handleRelay))
 	m.Handle("PUT /api/relay", s.admin(s.handleRelayUpdate))
-	m.Handle("POST /api/peers", s.admin(s.handleCreatePeer))
+	m.Handle("POST /api/peers", s.admin(s.handleRetiredDirect))
 	m.Handle("POST /api/tailcat/invites", s.admin(s.handleTailcatInvite))
 	m.Handle("GET /api/tailcat", s.admin(s.handleTailcatStatus))
 	m.Handle("PUT /api/peers/{id}", s.admin(s.handleUpdatePeer))
@@ -201,7 +181,7 @@ func (s *Server) routes() {
 	m.Handle("POST /api/peers/{id}/enable", s.admin(s.handleEnablePeer))
 	m.Handle("POST /api/peers/{id}/disable", s.admin(s.handleDisablePeer))
 	m.Handle("POST /api/peers/{id}/reset", s.admin(s.handleResetPeer))
-	m.Handle("POST /api/peers/{id}/rotate", s.admin(s.handleRotatePeer))
+	m.Handle("POST /api/peers/{id}/rotate", s.admin(s.handleRetiredDirect))
 	m.Handle("PUT /api/settings", s.admin(s.handlePutSettings))
 	m.Handle("POST /api/users", s.admin(s.handleCreateUser))
 	m.Handle("PUT /api/users/{id}", s.admin(s.handleUpdateUser))

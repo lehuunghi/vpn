@@ -16,12 +16,12 @@ type Key [32]byte
 
 // PeerState is one peer as the data plane currently sees it.
 type PeerState struct {
-	PublicKey         Key
-	Endpoint          *net.UDPAddr
-	LastHandshake     time.Time // zero when the peer has never completed a handshake
-	ReceiveBytes      int64
-	TransmitBytes     int64
-	AllowedIPs        []netip.Prefix
+	PublicKey           Key
+	Endpoint            *net.UDPAddr
+	LastHandshake       time.Time // zero when the peer has never completed a handshake
+	ReceiveBytes        int64
+	TransmitBytes       int64
+	AllowedIPs          []netip.Prefix
 	PersistentKeepalive time.Duration
 }
 
@@ -35,8 +35,10 @@ type PeerConfig struct {
 
 // DeviceConfig is the interface-level configuration.
 type DeviceConfig struct {
-	PrivateKey Key
-	ListenPort int
+	// LoopbackOnly permits only the local Tailcat bridge to reach WireGuard.
+	LoopbackOnly bool
+	PrivateKey   Key
+	ListenPort   int
 	// FirewallMark is applied to every packet the interface sends; zero means
 	// none. Left at zero by vpn20, but exposed for completeness.
 	FirewallMark int
@@ -79,6 +81,6 @@ type Forwarder interface {
 
 type ForwardingConfig struct {
 	PeerIsolation bool
-	ClampMSS bool
-	Egress string
+	ClampMSS      bool
+	Egress        string
 }

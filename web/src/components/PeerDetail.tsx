@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Download, KeyRound, Pencil, Power, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Pencil, Power, RefreshCw, Trash2 } from "lucide-react";
 import { api, type Live, type Peer, type Range, type Settings, type TrafficPoint } from "../api";
 import { ago, bytes, dateTime, duration, rate, shortKey } from "../format";
 import { errorMessage, useNow, useToast } from "../state";
@@ -9,21 +9,15 @@ import { PeerForm } from "./PeerForm";
 
 const rangeMs: Record<Range, number> = { "1h": 3600e3, "24h": 86400e3, "7d": 7 * 86400e3, "30d": 30 * 86400e3 };
 
-export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, initialTab = "overview", initialConfig }: { peer: Peer; live: Live; settings: Settings; isAdmin: boolean; onClose: () => void; onChanged: (p?: Peer) => void; initialTab?: "overview" | "config"; initialConfig?: string }) {
+export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged }: { peer: Peer; live: Live; settings: Settings; isAdmin: boolean; onClose: () => void; onChanged: (p?: Peer) => void }) {
   const toast = useToast();
   const now = useNow(1000);
-  const [tab, setTab] = useState<"overview" | "config">(initialTab);
-  const [config, setConfig] = useState<string>(initialConfig ?? "");
   const [range, setRange] = useState<Range>("24h");
   const [series, setSeries] = useState<TrafficPoint[]>([]);
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState<null | "delete" | "rotate" | "disable">(null);
+  const [confirm, setConfirm] = useState<null | "delete" | "disable">(null);
   const [busy, setBusy] = useState(false);
-  const [qrKey, setQrKey] = useState(0);
 
-  useEffect(() => {
-    if (tab === "config" && !config) api.peerConfig(peer.id).then(setConfig).catch((e) => toast(errorMessage(e), "bad"));
-  }, [tab, config, peer.id, toast]);
   useEffect(() => {
     api.peerUsage(peer.id, range).then(setSeries).catch(() => {});
   }, [peer.id, range, peer.updatedAt]);
@@ -69,11 +63,6 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
               <button className="btn sm" onClick={() => act(() => api.resetPeer(peer.id), "Đã đặt lại phiên kết nối")} disabled={busy || !peer.enabled} title="Ngắt phiên hiện tại; thiết bị đang truyền dữ liệu sẽ thiết lập lại kết nối sau khoảng 15 giây">
                 <RefreshCw /> Đặt lại phiên
               </button>
-              {peer.serverKeys && (
-                <button className="btn sm" onClick={() => setConfirm("rotate")} disabled={busy} title="Tạo cặp khóa mới; cấu hình cũ sẽ ngừng hoạt động">
-                  <KeyRound /> Thay cặp khóa
-                </button>
-              )}
               <button className="btn sm danger" onClick={() => setConfirm("delete")} disabled={busy}>
                 <Trash2 /> Xóa
               </button>
@@ -81,16 +70,7 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
           ) : undefined
         }
       >
-        <div className="tabs">
-          <button className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}>
-            Tổng quan
-          </button>
-          <button className={tab === "config" ? "active" : ""} onClick={() => setTab("config")}>
-            Cấu hình
-          </button>
-        </div>
-        {tab === "overview" && (
-          <>
+        <>
             <div className="grid grid-2">
               <dl className="kv">
                 <dt>Trạng thái</dt>
@@ -105,7 +85,7 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
                   {peer.ipv6 ? `, ${peer.ipv6}` : ""}
                 </dd>
                 <dt>Điểm kết nối</dt>
-                <dd className="mono">{live.endpoint || "—"}</dd>
+                <dd>Tailcat · kết nối tự động</dd>
                 <dt>Bắt tay gần nhất</dt>
                 <dd>
                   {ago(live.lastHandshake, now)} <span className="faint">{dateTime(live.lastHandshake)}</span>
@@ -153,28 +133,6 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
             </div>
             <TrafficChart points={series} from={now - rangeMs[range]} to={now} bucketSeconds={range === "30d" ? 3600 : 300} />
           </>
-        )}
-        {tab === "config" && (
-          <div className="qr">
-            {peer.serverKeys ? (
-              <img key={qrKey} src={`/api/peers/${peer.id}/qr.png?size=384&v=${peer.updatedAt}`} alt="Mã QR cấu hình thiết bị" width={320} height={320} onError={() => setQrKey((k) => k + 1)} />
-            ) : (
-              <div className="notice">Thiết bị này tự giữ khóa riêng nên không có mã QR. Hãy điền dòng PrivateKey trên thiết bị.</div>
-            )}
-            <pre className="config">{config || "…"}</pre>
-            <div className="btn-row">
-              <button className="btn" onClick={() => copyText(config).then((ok) => toast(ok ? "Đã sao chép cấu hình" : "Không thể sao chép", ok ? "ok" : "bad"))} disabled={!config}>
-                <Copy /> Sao chép
-              </button>
-              <a className="btn" href={`/api/peers/${peer.id}/config?download=1`}>
-                <Download /> Tải tệp .conf
-              </a>
-              <a className="btn" href="/api/windows/peer-access.ps1"><Download /> Công cụ ping / Remote Desktop Windows</a>
-              <span className="small faint">Bất kỳ ai có tệp này đều có thể kết nối với danh tính của thiết bị. Việc xem cấu hình được ghi trong nhật ký.</span>
-            </div>
-            <p className="small muted">Để các máy liên lạc qua IP VPN: tắt Cô lập thiết bị, cho phép mạng VPN trong AllowedIPs. Trên máy Windows nhận kết nối, chạy công cụ bằng PowerShell quản trị; thêm -EnableRemoteDesktop để bật RDP. Windows Home nhận ping nhưng không có máy chủ RDP tích hợp.</p>
-          </div>
-        )}
       </Modal>
       {editing && (
         <PeerForm
@@ -183,7 +141,6 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
           onClose={() => setEditing(false)}
           onSaved={(p) => {
             setEditing(false);
-            setConfig("");
             toast("Đã lưu thiết bị");
             onChanged(p);
           }}
@@ -191,25 +148,6 @@ export function PeerDetail({ peer, live, settings, isAdmin, onClose, onChanged, 
       )}
       {confirm === "delete" && <Confirm title="Xóa thiết bị" danger confirmLabel="Xóa" busy={busy} onClose={() => setConfirm(null)} onConfirm={() => act(() => api.deletePeer(peer.id).then(() => onClose()), "Đã xóa thiết bị")} text={<>Xóa <b>{peer.name}</b>? Khóa, địa chỉ và lịch sử lưu lượng sẽ bị xóa vĩnh viễn.</>} />}
       {confirm === "disable" && <Confirm title="Ngắt kết nối thiết bị" confirmLabel="Ngắt kết nối" busy={busy} onClose={() => setConfirm(null)} onConfirm={() => act(() => api.disablePeer(peer.id), "Đã ngắt kết nối thiết bị")} text={<>Gỡ <b>{peer.name}</b> khỏi giao diện mạng? Phiên kết nối sẽ bị ngắt ngay và thiết bị chỉ có thể kết nối lại khi được bật.</>} />}
-      {confirm === "rotate" && (
-        <Confirm
-          title="Thay cặp khóa"
-          confirmLabel="Thay khóa"
-          busy={busy}
-          onClose={() => setConfirm(null)}
-          onConfirm={() =>
-            act(
-              () =>
-                api.rotatePeer(peer.id).then((p) => {
-                  setConfig(p.config);
-                  setTab("config");
-                }),
-              "Đã thay khóa; hãy cấp cấu hình mới cho thiết bị",
-            )
-          }
-          text={<>Tạo cặp khóa mới cho <b>{peer.name}</b>? Cấu hình hiện tại sẽ ngừng hoạt động ngay khi bạn xác nhận.</>}
-        />
-      )}
     </>
   );
 }

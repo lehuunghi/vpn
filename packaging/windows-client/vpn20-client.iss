@@ -39,12 +39,12 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Source: "{#SourceDir}\vpn20-client.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\VPN20 Client"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\VPN20-Client.ps1"""; IconFilename: "{app}\vpn20.ico"
-Name: "{autodesktop}\VPN20 Client"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\VPN20-Client.ps1"""; IconFilename: "{app}\vpn20.ico"
+Name: "{group}\VPN20 Client"; Filename: "{app}\vpn20-client-ui.exe"; IconFilename: "{app}\vpn20.ico"
+Name: "{autodesktop}\VPN20 Client"; Filename: "{app}\vpn20-client-ui.exe"; IconFilename: "{app}\vpn20.ico"
 Name: "{group}\Gỡ VPN20 Client"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ""{app}\VPN20-Client.ps1"""; Description: "Mở VPN20 Client"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\vpn20-client-ui.exe"; Description: "Mở VPN20 Client"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]
 function Command(Verb: String): Boolean;

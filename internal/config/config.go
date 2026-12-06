@@ -42,8 +42,6 @@ type Config struct {
 	TLSSelfSigned   bool
 	// SecureCookies forces the Secure flag on when TLS terminates elsewhere.
 	SecureCookies bool
-	// DDNS infrastructure is configured by the installer, never by UI credentials.
-	DDNSAPI, DDNSACMECA string
 	// TrustedProxies are CIDRs whose X-Forwarded-For / X-Real-IP is believed.
 	TrustedProxies []netip.Prefix
 	// MetricsToken protects /metrics; empty disables the endpoint.
@@ -116,12 +114,11 @@ func envDuration(key string, def time.Duration) (time.Duration, error) {
 func FromEnv() (*Config, error) {
 	var errs []error
 	c := &Config{}
-	switch strings.ToLower(env("VPN20_TRANSPORT", "direct")) {
-	case "tailcat":
-		c.Tailcat = true
-	case "direct":
+	c.Tailcat = true
+	switch strings.ToLower(env("VPN20_TRANSPORT", "tailcat")) {
+	case "", "tailcat", "direct": // Upgrade legacy configuration without restoring direct access.
 	default:
-		errs = append(errs, errors.New("VPN20_TRANSPORT: must be direct or tailcat"))
+		errs = append(errs, errors.New("VPN20_TRANSPORT: Tailcat is the only supported transport"))
 	}
 	c.UpdateMode = strings.ToLower(env("VPN20_UPDATE_MODE", "auto"))
 	switch c.UpdateMode {
@@ -224,9 +221,7 @@ func FromEnv() (*Config, error) {
 	if c.LogJSON, err = envBool("VPN20_LOG_JSON", false); err != nil {
 		errs = append(errs, err)
 	}
-	c.InitialEndpoint = env("VPN20_ENDPOINT", "")
-	c.DDNSAPI = env("VPN20_DDNS_API", "https://ddns.20.com.vn")
-	c.DDNSACMECA = env("VPN20_DDNS_ACME_CA", "")
+	c.InitialEndpoint = "127.0.0.1"
 	c.InitialDNS = env("VPN20_DNS", "1.1.1.1, 1.0.0.1")
 	if c.ManageFirewall, err = envBool("VPN20_MANAGE_FIREWALL", true); err != nil {
 		errs = append(errs, err)

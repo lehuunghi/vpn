@@ -113,7 +113,7 @@ class VPN20Service : VpnService() {
                     val descriptor = builder.establish() ?: error("Cần cấp quyền VPN.")
                     val fd = descriptor.detachFd()
                     descriptor.close()
-                    wireGuardTunnel = Mobile.startTunnel(fd, config.toWgUserspaceString())
+                    wireGuardTunnel = Mobile.startTunnel(fd.toLong(), config.toWgUserspaceString())
                     tunnelUp = true
                 }
             }

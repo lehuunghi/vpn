@@ -8,11 +8,11 @@ function Add-VPN20AdminFirewall {
 
 # Relay uses ordinary host sockets and needs no host NAT or forwarding.
 function Set-VPN20RelayNetwork {
-    param([int]$Port, [string]$Tunnel, [string]$StatePath, [int]$AdminPort = 0)
+    param([int]$Port, [string]$Tunnel, [string]$StatePath, [int]$AdminPort = 0, [switch]$Tailcat)
     # Restore forwarding settings and remove VPN20's NAT left by a previous
     # native installation. Never touch NATs or firewall groups owned by others.
     Remove-VPN20Network -StatePath $StatePath
-    $null = New-NetFirewallRule -Name 'VPN20-WireGuard' -DisplayName 'VPN20 WireGuard UDP' -Group 'VPN20' -Direction Inbound -Action Allow -Protocol UDP -LocalPort $Port -Profile Any
+    if (!$Tailcat) { $null = New-NetFirewallRule -Name 'VPN20-WireGuard' -DisplayName 'VPN20 WireGuard UDP' -Group 'VPN20' -Direction Inbound -Action Allow -Protocol UDP -LocalPort $Port -Profile Any }
     $null = New-NetFirewallRule -Name 'VPN20-Tunnel' -DisplayName 'VPN20 relay host traffic' -Group 'VPN20' -Direction Inbound -Action Allow -InterfaceAlias $Tunnel -Profile Any
     Add-VPN20AdminFirewall -AdminPort $AdminPort
 }
@@ -20,7 +20,7 @@ function Set-VPN20RelayNetwork {
 # Native routing and firewall rules are independent of optional Internet NAT.
 function Set-VPN20Network {
     param([string]$Tunnel, [string]$Uplink, [string]$Subnet, [int]$Port, [string]$StatePath,
-        [ValidateSet('auto','routed','nat')][string]$Mode = 'auto', [switch]$IPv6, [int]$AdminPort = 0)
+        [ValidateSet('auto','routed','nat')][string]$Mode = 'auto', [switch]$IPv6, [int]$AdminPort = 0, [switch]$Tailcat)
     $states = @()
     if (Test-Path -LiteralPath $StatePath) {
         $snapshot = Get-Content -Raw -LiteralPath $StatePath | ConvertFrom-Json
@@ -42,7 +42,7 @@ function Set-VPN20Network {
     Move-Item -LiteralPath ($StatePath + '.tmp') -Destination $StatePath -Force
     if ($rows.Count) { $rows | Set-NetIPInterface -Forwarding Enabled -PolicyStore ActiveStore }
     Get-NetFirewallRule -Group 'VPN20' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    $null = New-NetFirewallRule -Name 'VPN20-WireGuard' -DisplayName 'VPN20 WireGuard UDP' -Group 'VPN20' -Direction Inbound -Action Allow -Protocol UDP -LocalPort $Port -Profile Any
+    if (!$Tailcat) { $null = New-NetFirewallRule -Name 'VPN20-WireGuard' -DisplayName 'VPN20 WireGuard UDP' -Group 'VPN20' -Direction Inbound -Action Allow -Protocol UDP -LocalPort $Port -Profile Any }
     $null = New-NetFirewallRule -Name 'VPN20-Tunnel' -DisplayName 'VPN20 tunnel traffic' -Group 'VPN20' -Direction Inbound -Action Allow -InterfaceAlias $Tunnel -Profile Any
     Add-VPN20AdminFirewall -AdminPort $AdminPort
     $result = [pscustomobject]@{Mode='routed'; Warning='VPN ngang hang dang hoat dong. Truy cap Internet qua may chu chua duoc bat.'}

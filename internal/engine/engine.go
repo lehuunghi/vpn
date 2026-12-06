@@ -131,7 +131,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		}
 	}
 	settings := e.Settings()
-	dev := wg.DeviceConfig{PrivateKey: e.serverKey, ListenPort: e.cfg.ListenPort}
+	dev := wg.DeviceConfig{PrivateKey: e.serverKey, ListenPort: e.cfg.ListenPort, LoopbackOnly: e.cfg.Tailcat}
 	if err := e.be.Up(ctx, dev, e.ServerAddresses(), settings.MTU); err != nil {
 		return err
 	}
@@ -285,6 +285,7 @@ func (e *Engine) applyFirewall(ctx context.Context) error {
 		}
 	}
 	rules := netcfg.Rules{
+		Tailcat:       e.cfg.Tailcat,
 		Relay:         e.be.Kind() == "relay",
 		WindowsMode:   e.cfg.WindowsNetworkMode,
 		Iface:         e.cfg.Iface,

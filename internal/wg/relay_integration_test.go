@@ -63,7 +63,7 @@ func TestRelayEncryptedTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, _ := wg.GeneratePrivateKey()
-	if err = be.Up(ctx, wg.DeviceConfig{PrivateKey: key}, []netip.Prefix{netip.MustParsePrefix("10.254.249.1/24"), netip.MustParsePrefix("fd20:249::1/64")}, 1420); err != nil {
+	if err = be.Up(ctx, wg.DeviceConfig{PrivateKey: key, LoopbackOnly: true}, []netip.Prefix{netip.MustParsePrefix("10.254.249.1/24"), netip.MustParsePrefix("fd20:249::1/64")}, 1420); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

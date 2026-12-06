@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/lehuunghi/vpn/internal/netcfg"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -26,11 +27,12 @@ import (
 // name and vpn20 talks to it over its UAPI socket. Both are configured through
 // wgctrl, which picks the transport on its own.
 type linuxBackend struct {
-	name      string
-	userspace bool
-	client    *wgctrl.Client
-	proc      *exec.Cmd
-	log       *slog.Logger
+	name         string
+	userspace    bool
+	client       *wgctrl.Client
+	proc         *exec.Cmd
+	log          *slog.Logger
+	internalOnly bool
 }
 
 // KernelAvailable reports whether the running kernel can create a WireGuard
@@ -80,6 +82,12 @@ func (b *linuxBackend) Up(ctx context.Context, cfg DeviceConfig, addrs []netip.P
 	// clean rather than inheriting peers and addresses nobody remembers.
 	if err := b.deleteLink(); err != nil {
 		return err
+	}
+	if cfg.LoopbackOnly {
+		if err := netcfg.RestrictWireGuard(ctx, b.name, cfg.ListenPort); err != nil {
+			return fmt.Errorf("restrict internal WireGuard listener: %w", err)
+		}
+		b.internalOnly = true
 	}
 	if b.userspace {
 		if err := b.startUserspace(ctx); err != nil {
@@ -152,8 +160,9 @@ func (b *linuxBackend) startUserspace(ctx context.Context) error {
 
 func (b *linuxBackend) Down(ctx context.Context) error {
 	var errs []error
-	if err := b.deleteLink(); err != nil {
-		errs = append(errs, err)
+	linkError := b.deleteLink()
+	if linkError != nil {
+		errs = append(errs, linkError)
 	}
 	if b.proc != nil && b.proc.Process != nil {
 		_ = b.proc.Process.Kill()
@@ -162,6 +171,11 @@ func (b *linuxBackend) Down(ctx context.Context) error {
 	}
 	if err := b.client.Close(); err != nil {
 		errs = append(errs, err)
+	}
+	if b.internalOnly && linkError == nil {
+		if err := netcfg.RemoveWireGuardRestriction(ctx, b.name); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }

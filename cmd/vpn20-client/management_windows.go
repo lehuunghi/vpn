@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -22,7 +23,13 @@ import (
 const tunnelName = "VPN20Client"
 const tunnelService = "WireGuardTunnel$" + tunnelName
 
-var version = "1.5.0-preview.1"
+var version = "1.5.1"
+
+func hiddenCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, name, args...)
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	return command
+}
 
 func restrictProgram(path string) error {
 	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)")
@@ -254,7 +261,7 @@ func connect() error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		if e = exec.CommandContext(ctx, exe, "/installtunnelservice", configPath()).Run(); e != nil {
+		if e = hiddenCommand(ctx, exe, "/installtunnelservice", configPath()).Run(); e != nil {
 			return errors.New("Không cài được tunnel WireGuard. Hãy thử Kết nối lại bằng quyền Administrator.")
 		}
 		wg, err = m.OpenService(tunnelService)
@@ -386,7 +393,7 @@ func printStatus() error {
 		exe, e := wireguardPath()
 		if e == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			output, e := exec.CommandContext(ctx, filepath.Join(filepath.Dir(exe), "wg.exe"), "show", tunnelName, "latest-handshakes").Output()
+			output, e := hiddenCommand(ctx, filepath.Join(filepath.Dir(exe), "wg.exe"), "show", tunnelName, "latest-handshakes").Output()
 			cancel()
 			if e == nil {
 				for _, line := range strings.Split(string(output), "\n") {

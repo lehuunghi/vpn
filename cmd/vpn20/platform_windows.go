@@ -121,9 +121,7 @@ func enableLAN() error {
 		settings = map[string]string{}
 	}
 	settings["VPN20_HTTP_LISTEN"] = address
-	if settings["VPN20_TRANSPORT"] == "" {
-		settings["VPN20_TRANSPORT"] = "tailcat"
-	}
+	settings["VPN20_TRANSPORT"] = "tailcat"
 	delete(settings, "VPN20_DDNS_HTTPS") // Retired standalone HTTPS listener.
 	data, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {

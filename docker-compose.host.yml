@@ -1,14 +1,4 @@
-# vpn20 on the host network: the fastest way to run it.
-#
-# With `network_mode: host` the WireGuard socket sits directly on the host's
-# interfaces. There is no port mapping, no conntrack entry per client packet
-# and no second NAT hop, which is worth a few percent of throughput and a
-# little latency on a busy server. The trade-offs: wg0 is created in the
-# host's namespace (you will see it in `ip link` and it is removed on
-# shutdown), the NAT rules land in the host's nftables as a table named
-# `vpn20`, and the admin UI listens on the host directly -- so it is bound to
-# localhost below. Put a reverse proxy in front of it or set
-# VPN20_TLS_SELF_SIGNED to reach it from elsewhere.
+# VPN20 Tailcat only on the host network; dashboard stays on loopback.
 services:
   vpn20:
     image: ghcr.io/lehuunghi/vpn20:latest
@@ -19,7 +9,7 @@ services:
     cap_add:
       - NET_ADMIN
     environment:
-      VPN20_ENDPOINT: vpn.example.com
+      VPN20_TRANSPORT: tailcat
       # For upgrades, point this at the database already present in /data.
       VPN20_DB: ${VPN20_DB:-/data/vpn20.db}
       VPN20_PORT: "51820"

@@ -68,25 +68,33 @@ try {
     if (!$lanHealth.ok) { throw 'Admin listener is not reachable through the actual LAN IP' }
     $page = Invoke-WebRequest "$base/" -UseBasicParsing
     if ($page.Content -notmatch '<html') { throw 'Embedded administration UI is missing' }
-    # Create a real administrator and device through the installed API.
+    # Create a real administrator; register the device over Tailcat, never a direct profile.
     $headers = @{Origin=$base}
     $body = @{username='releaseadmin';password='VPN20-release-test-only!82';endpointHost='vpn.example.com'} | ConvertTo-Json
     $null = Invoke-RestMethod "$base/api/setup" -Method Post -ContentType 'application/json' -Headers $headers -Body $body -SessionVariable session
-    $peer = Invoke-RestMethod "$base/api/peers" -Method Post -ContentType 'application/json' -Headers $headers -WebSession $session -Body '{"name":"Windows release smoke"}'
-    if (!$peer.id) { throw 'Peer creation failed' }
-    $conf = Invoke-WebRequest "$base/api/peers/$($peer.id)/config" -Headers $headers -WebSession $session -UseBasicParsing
+    $invitation = Invoke-RestMethod "$base/api/tailcat/invites" -Method Post -ContentType 'application/json' -Headers $headers -WebSession $session -Body '{"name":"Windows release smoke","platform":"windows"}'
+    if (!$invitation.qr.StartsWith('data:image/png;base64,')) { throw 'Invite QR missing' }
+    $inviteFile=Join-Path $env:TEMP ('vpn20-smoke-invite-'+[Guid]::NewGuid().ToString('N')+'.json')
+    try {
+        [IO.File]::WriteAllText($inviteFile, ($invitation.invite|ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
+        $peer = (& go run ./packaging/test-enroll $inviteFile) | ConvertFrom-Json
+        if ($LASTEXITCODE -or !$peer.id) { throw 'Tailcat enrollment failed' }
+    } finally { Remove-Item -LiteralPath $inviteFile -ErrorAction SilentlyContinue }
+    foreach($retired in @('/api/peers',"/api/peers/$($peer.id)/config","/api/peers/$($peer.id)/qr.png")) {
+        $method=if($retired -eq '/api/peers'){'POST'}else{'GET'}
+        $response=Invoke-WebRequest "$base$retired" -Method $method -Headers $headers -WebSession $session -SkipHttpErrorCheck
+        if($response.StatusCode -ne 410){throw 'Direct WireGuard API still enabled'}
+    }
+    if(Get-NetFirewallRule -Name 'VPN20-WireGuard' -ErrorAction SilentlyContinue){throw 'Public WireGuard firewall rule was opened'}
+    $wgPort=[int](Get-Content "$data\config.json" -Raw|ConvertFrom-Json).VPN20_PORT
+    $listeners=@(Get-NetUDPEndpoint -LocalPort $wgPort | Where-Object OwningProcess -EQ $service.ProcessId)
+    if(!$listeners.Count -or @($listeners|Where-Object LocalAddress -NE '127.0.0.1').Count){throw 'Internal WireGuard UDP listener escaped loopback'}
     $status = Invoke-RestMethod "$base/api/status" -Headers $headers -WebSession $session
     if ($status.backend -ne 'relay' -or $status.networkMode -ne 'relay' -or !$status.settings.clampMSS) { throw 'Fresh Windows installation did not enable the relay with MSS support' }
     $updateStatus = Invoke-RestMethod "$base/api/update" -Headers $headers -WebSession $session
     if (!$updateStatus.supported -or $updateStatus.method -ne 'windows') { throw ('Installed service did not enable the administrator updater: ' + $updateStatus.reason) }
     & "$app\vpn20.exe" healthcheck
     if ($LASTEXITCODE) { throw 'Installed command-line healthcheck failed' }
-    $configText = $conf.Content
-    if ($configText -is [byte[]]) { $configText = [System.Text.Encoding]::UTF8.GetString($configText) }
-    if ($configText -notmatch '\[Interface\]') { throw 'Peer configuration export failed' }
-    if ($configText -notmatch 'AllowedIPs = 10\.8\.0\.0/24' -or $configText -match '0\.0\.0\.0/0|(?m)^DNS =') { throw 'Fresh Windows devices must use peer routes and preserve local Internet/DNS' }
-    $qr = Invoke-WebRequest "$base/api/peers/$($peer.id)/qr.png" -Headers $headers -WebSession $session -UseBasicParsing
-    if ($qr.StatusCode -ne 200) { throw 'QR export failed' }
     $null = Invoke-RestMethod "$base/api/peers/$($peer.id)/disable" -Method Post -ContentType 'application/json' -Headers $headers -WebSession $session -Body '{}'
     $null = Invoke-RestMethod "$base/api/peers/$($peer.id)/enable" -Method Post -ContentType 'application/json' -Headers $headers -WebSession $session -Body '{}'
     & "$app\vpn20.exe" stop-service
@@ -102,6 +110,7 @@ try {
     $settings = Get-Content "$data\config.json" -Raw | ConvertFrom-Json
     $settings | Add-Member -NotePropertyName VPN20_HTTP_LISTEN -NotePropertyValue "127.0.0.1:$adminPort" -Force
     $settings | Add-Member -NotePropertyName VPN20_DDNS_HTTPS -NotePropertyValue ':9443' -Force
+    $settings | Add-Member -NotePropertyName VPN20_TRANSPORT -NotePropertyValue 'direct' -Force
     $settings | ConvertTo-Json | Set-Content "$data\config.json" -Encoding utf8NoBOM
     Start-Service VPN20
     for ($i=0; $i -lt 40; $i++) {
@@ -113,6 +122,7 @@ try {
     if ($p.ExitCode -ne 0) { throw 'Installer did not automatically enable LAN' }
     if ((Get-Content "$data\config.json" -Raw | ConvertFrom-Json).VPN20_HTTP_LISTEN -ne "0.0.0.0:$adminPort") { throw 'Automatic LAN setup lost the configured port' }
     if ((Get-Content "$data\config.json" -Raw | ConvertFrom-Json).PSObject.Properties.Name -contains 'VPN20_DDNS_HTTPS') { throw 'Upgrade kept the retired HTTPS port setting' }
+    if ((Get-Content "$data\config.json" -Raw | ConvertFrom-Json).VPN20_TRANSPORT -ne 'tailcat') { throw 'Upgrade restored legacy direct transport' }
     if (Get-NetFirewallRule -Name 'VPN20-Public-HTTPS' -ErrorAction SilentlyContinue) { throw 'Upgrade kept the retired standalone HTTPS firewall rule' }
     $adminRule = Get-NetFirewallRule -Name 'VPN20-Admin-LAN'
     if ((@($adminRule | Get-NetFirewallAddressFilter).RemoteAddress -join ',') -ne 'LocalSubnet') { throw 'Automatic LAN setup opened an unrestricted admin firewall' }

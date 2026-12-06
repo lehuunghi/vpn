@@ -29,7 +29,13 @@ for attempt in {1..40}; do /usr/local/bin/vpn20 healthcheck && break || sleep 0.
 work="/var/lib/vpn20/updates"
 mkdir -p "$work"
 curl --fail --silent --show-error -c "$work/cookies" -H 'Content-Type: application/json' -d '{"username":"releaseadmin","password":"integration-test-password-only","endpointHost":"vpn.example.com"}' http://127.0.0.1:51821/api/setup > /dev/null
-curl --fail --silent --show-error -b "$work/cookies" -H 'Content-Type: application/json' -d '{"name":"retained device"}' http://127.0.0.1:51821/api/peers > /dev/null
+curl --fail --silent --show-error -b "$work/cookies" -H 'Content-Type: application/json' -d '{"name":"retained device","platform":"windows"}' http://127.0.0.1:51821/api/tailcat/invites > "$work/invitation.json"
+python3 - "$work" <<'PY'
+import json,pathlib,sys
+d=pathlib.Path(sys.argv[1]);(d/'invite.json').write_text(json.dumps(json.loads((d/'invitation.json').read_text())['invite']))
+PY
+go run ./packaging/test-enroll "$work/invite.json" > /dev/null
+rm -f "$work/invitation.json" "$work/invite.json"
 for outcome in success rollback; do
   if [[ "$outcome" == success ]]; then
     id=111111111111111111111111

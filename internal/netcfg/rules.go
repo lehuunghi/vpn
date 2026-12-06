@@ -4,6 +4,7 @@ import "net/netip"
 
 // Rules describes the firewall vpn20 wants.
 type Rules struct {
+	Tailcat bool
 	// Relay owns packet forwarding; host configuration only opens WireGuard UDP.
 	Relay bool
 	// WindowsMode is auto, routed (peer/LAN access), or nat (require WinNAT).

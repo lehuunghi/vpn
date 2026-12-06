@@ -226,7 +226,7 @@ type tailcatInvite struct {
 func (s *Server) handleTailcatInvite(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if s.tailcat == nil || s.tailcat.enroll == nil {
-		writeError(w, 503, "Bật VPN20_TRANSPORT=tailcat và khởi động lại máy chủ.")
+		writeError(w, 503, "Tailcat chưa sẵn sàng; kiểm tra Internet và DERP đi ra của máy chủ.")
 		return
 	}
 	var in struct {

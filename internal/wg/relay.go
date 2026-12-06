@@ -57,7 +57,11 @@ func (b *relayBackend) Up(ctx context.Context, cfg DeviceConfig, addrs []netip.P
 		Verbosef: func(format string, args ...any) { b.log.Debug(fmt.Sprintf(format, args...)) },
 		Errorf:   func(format string, args ...any) { b.log.Error(fmt.Sprintf(format, args...)) },
 	}
-	d := device.NewDevice(router, newRelayBind(), logger)
+	bind := newRelayBind()
+	if cfg.LoopbackOnly {
+		bind = &loopbackBind{}
+	}
+	d := device.NewDevice(router, bind, logger)
 	text := fmt.Sprintf("private_key=%x\nlisten_port=%d\nreplace_peers=true\n", cfg.PrivateKey[:], cfg.ListenPort)
 	deadline := time.Now().Add(10 * time.Second)
 	for {

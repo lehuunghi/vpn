@@ -11,7 +11,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "vpn20-tailcat-ui-"));
   let browser;
   const server = spawn(process.env.VPN20_UI_BINARY, [], {stdio: "ignore", env: {...process.env,
-    VPN20_TRANSPORT: "direct", VPN20_DATA_DIR: work, VPN20_BACKEND: "mock", VPN20_HTTP_LISTEN: "127.0.0.1:52621",
+    VPN20_TRANSPORT: "tailcat", VPN20_DATA_DIR: work, VPN20_BACKEND: "mock", VPN20_HTTP_LISTEN: "127.0.0.1:52621",
     VPN20_MANAGE_SYSCTL: "false", VPN20_MANAGE_FIREWALL: "false", VPN20_UPDATE_MODE: "disabled",
   }});
   try {
@@ -30,13 +30,17 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.goto(url + "/settings");
     await page.getByRole("heading", {name: "Kết nối Tailcat", exact: true}).waitFor();
     assert.equal(await page.getByLabel("Mật khẩu relay", {exact: true}).count(), 0);
+    assert.equal(await page.getByText("Subdomain", {exact: true}).count(), 0);
+    assert.equal(await page.getByRole("heading", {name: "Điểm kết nối trực tiếp", exact: true}).count(), 0);
     await page.goto(url + "/peers");
     await page.getByLabel("Tên thiết bị", {exact: true}).fill("Android test");
     await page.getByLabel("Nền tảng", {exact: true}).selectOption("android");
     const response = page.waitForResponse(r => r.url() === url + "/api/tailcat/invites" && r.request().method() === "POST");
     await page.getByRole("button", {name: "Tạo mã mời", exact: true}).click();
-    assert.equal((await response).status(), 503);
-    await page.getByRole("alert").filter({hasText: "VPN20_TRANSPORT=tailcat"}).waitFor();
+    assert.equal((await response).status(), 201);
+    assert.equal(await page.getByRole("button", {name: "Thêm WireGuard trực tiếp", exact: true}).count(), 0);
+    // Do not put a live one-time invitation QR into a public CI screenshot.
+    await page.reload();
     await page.setViewportSize({width: 390, height: 844});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile page overflows");
     if (process.env.VPN20_UI_SCREENSHOT) await page.screenshot({path: process.env.VPN20_UI_SCREENSHOT});

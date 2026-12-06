@@ -88,7 +88,7 @@ func (c *client) expect(method, path string, body any, status int) []byte {
 }
 
 func TestSetupLoginAndPeers(t *testing.T) {
-	c, _ := newClient(t)
+	c, eng := newClient(t)
 
 	// Before setup: nothing works, setup is announced.
 	out := c.expect("GET", "/api/setup", nil, 200)
@@ -117,31 +117,22 @@ func TestSetupLoginAndPeers(t *testing.T) {
 		t.Fatalf("cross-site request got %d", res.StatusCode)
 	}
 
-	out = c.expect("POST", "/api/peers", map[string]any{"name": "Laptop", "clientRoutes": "", "dns": "", "keepalive": nil, "mtu": nil, "expiresAt": nil, "notes": ""}, 201)
-	var created struct {
-		ID     string `json:"id"`
-		IPv4   string `json:"ipv4"`
-		Config string `json:"config"`
-	}
-	_ = json.Unmarshal(out, &created)
-	if created.IPv4 != "10.8.0.2" || !strings.Contains(created.Config, "Endpoint = vpn.test:51820") {
-		t.Fatalf("%+v", created)
-	}
-	if strings.Contains(string(out), `"privateKey"`) {
-		t.Fatal("private key leaked in peer body")
+	c.expect("POST", "/api/peers", map[string]any{"name": "Laptop"}, 410)
+	// Existing database peers remain manageable after direct enrollment is retired.
+	created, err := eng.CreatePeer(context.Background(), engine.PeerInput{Name: "Laptop"})
+	if err != nil {
+		t.Fatal(err)
 	}
 	out = c.expect("GET", "/api/peers", nil, 200)
 	if !strings.Contains(string(out), `"name":"Laptop"`) {
 		t.Fatal(string(out))
 	}
-	res, out = c.do("GET", "/api/peers/"+created.ID+"/config?download=1", nil)
-	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Disposition"), `Laptop.conf`) || !strings.Contains(string(out), "[Interface]") {
-		t.Fatalf("config download: %d %s", res.StatusCode, res.Header)
+	if strings.Contains(string(out), `"privateKey"`) {
+		t.Fatal("private key leaked in peer body")
 	}
-	res, out = c.do("GET", "/api/peers/"+created.ID+"/qr.png", nil)
-	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !bytes.HasPrefix(out, []byte("\x89PNG")) {
-		t.Fatalf("qr: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
-	}
+	c.expect("GET", "/api/peers/"+created.ID+"/config?download=1", nil, 410)
+	c.expect("GET", "/api/peers/"+created.ID+"/qr.png", nil, 410)
+	c.expect("GET", "/api/subdomain", nil, 404)
 	c.expect("POST", "/api/peers/"+created.ID+"/disable", nil, 200)
 	out = c.expect("GET", "/api/peers/"+created.ID, nil, 200)
 	if !strings.Contains(string(out), `"enabled":false`) {
@@ -149,7 +140,7 @@ func TestSetupLoginAndPeers(t *testing.T) {
 	}
 	c.expect("POST", "/api/peers/"+created.ID+"/enable", nil, 200)
 	c.expect("POST", "/api/peers/"+created.ID+"/reset", nil, 200)
-	c.expect("POST", "/api/peers/"+created.ID+"/rotate", nil, 200)
+	c.expect("POST", "/api/peers/"+created.ID+"/rotate", nil, 410)
 	c.expect("PUT", "/api/peers/"+created.ID, map[string]any{"name": "Laptop 2", "clientRoutes": "10.8.0.0/24", "dns": "9.9.9.9", "keepalive": 15, "mtu": 1380, "expiresAt": nil, "notes": "n"}, 200)
 	c.expect("GET", "/api/peers/"+created.ID+"/usage?range=24h", nil, 200)
 	c.expect("GET", "/api/usage?range=7d", nil, 200)

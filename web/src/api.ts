@@ -216,32 +216,14 @@ export interface UpdateStatus {
   job: { id?: string; phase: string; version?: string; message?: string; updatedAt?: string };
 }
 
-export interface SubdomainStatus {
-  name: string;
-  hostname?: string;
-  url?: string;
-  busy: boolean;
-  phase: string;
-  message?: string;
-  sslReady: boolean;
-  testCertificate?: boolean;
-  expiresAt?: string;
-  lastUpdate?: string;
-  ipv4?: string;
-  ipv6?: string;
-  reachability: "not_checked";
-}
-
 // --- endpoints --------------------------------------------------------------
 
 export const api = {
-  subdomain: () => get<SubdomainStatus>("/api/subdomain"),
-  updateSubdomain: (name: string) => post<SubdomainStatus>("/api/subdomain", { name }),
   updateStatus: () => get<UpdateStatus>("/api/update"),
   checkUpdate: () => post<UpdateStatus>("/api/update/check"),
   startUpdate: () => post<UpdateStatus["job"]>("/api/update"),
   setupStatus: () => get<{ needsSetup: boolean }>("/api/setup"),
-  setup: (body: { username: string; password: string; endpointHost: string }) => post<Me>("/api/setup", body),
+  setup: (body: { username: string; password: string }) => post<Me>("/api/setup", body),
   login: (username: string, password: string) => post<{ totpRequired: boolean }>("/api/auth/login", { username, password }),
   loginTotp: (code: string) => post<{ totpRequired: boolean }>("/api/auth/totp", { code }),
   logout: () => post<{ ok: boolean }>("/api/auth/logout"),
@@ -256,14 +238,11 @@ export const api = {
   status: () => get<Status>("/api/status"),
   peers: () => get<Peer[]>("/api/peers"),
   peer: (id: string) => get<Peer>(`/api/peers/${id}`),
-  createPeer: (body: PeerInput) => post<Peer & { config: string }>("/api/peers", body),
   updatePeer: (id: string, body: PeerInput) => put<Peer>(`/api/peers/${id}`, body),
   deletePeer: (id: string) => del<{ ok: boolean }>(`/api/peers/${id}`),
   enablePeer: (id: string) => post<Peer>(`/api/peers/${id}/enable`),
   disablePeer: (id: string) => post<Peer>(`/api/peers/${id}/disable`),
   resetPeer: (id: string) => post<{ ok: boolean }>(`/api/peers/${id}/reset`),
-  rotatePeer: (id: string) => post<Peer & { config: string }>(`/api/peers/${id}/rotate`),
-  peerConfig: (id: string) => getText(`/api/peers/${id}/config`),
   peerUsage: (id: string, range: Range) => get<TrafficPoint[]>(`/api/peers/${id}/usage?range=${range}`),
   usage: (range: Range) => get<TrafficPoint[]>(`/api/usage?range=${range}`),
   usageByPeer: (range: Range) => get<PeerUsage[]>(`/api/usage/peers?range=${range}`),

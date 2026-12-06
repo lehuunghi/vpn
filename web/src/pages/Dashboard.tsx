@@ -50,7 +50,7 @@ export function Dashboard() {
       <div className="page-head">
         <div>
           <h1>Bảng điều khiển</h1>
-          <p>{status ? `${status.interface} qua UDP ${status.listenPort} · ${backendLabel(status.backend)}` : " "}</p>
+          <p>{status ? `Tailcat · ${backendLabel(status.backend)}` : " "}</p>
         </div>
       </div>
       {error && <div className="error">{error}</div>}
@@ -109,7 +109,7 @@ export function Dashboard() {
                 </dd>
                 <dt>Điểm kết nối</dt>
                 <dd className="mono">
-                  {status.clientEndpoint || (status.settings.endpointHost + ":" + status.settings.endpointPort)}
+                  Tailcat · không mở cổng router
                 </dd>
                 <dt>VPN</dt>
                 <dd className="mono">{status.addresses.join(", ")}</dd>

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/lehuunghi/vpn/internal/netcfg"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -23,10 +24,11 @@ import (
 // WireGuardNT keeps encryption in the Windows kernel. Only adapter control and
 // counters cross into this process; the UI and database use the same engine.
 type windowsBackend struct {
-	mu       sync.Mutex
-	name     string
-	adapter  *driver.Adapter
-	families []winipcfg.AddressFamily
+	mu           sync.Mutex
+	name         string
+	adapter      *driver.Adapter
+	families     []winipcfg.AddressFamily
+	internalOnly bool
 }
 
 func KernelAvailable() bool { return true }
@@ -60,6 +62,18 @@ func (b *windowsBackend) Up(ctx context.Context, cfg DeviceConfig, addrs []netip
 	if b.adapter != nil {
 		return errors.New("WireGuardNT adapter is already up")
 	}
+	if cfg.LoopbackOnly {
+		if err := netcfg.RestrictWireGuard(ctx, b.name, cfg.ListenPort); err != nil {
+			return fmt.Errorf("restrict internal WireGuard listener: %w", err)
+		}
+		b.internalOnly = true
+	}
+	defer func() {
+		if b.adapter == nil && b.internalOnly {
+			_ = netcfg.RemoveWireGuardRestriction(context.Background(), b.name)
+			b.internalOnly = false
+		}
+	}()
 	a, err := driver.CreateAdapter(b.name, "WireGuard", nil)
 	if err != nil {
 		return fmt.Errorf("create WireGuardNT adapter: %w (run as Administrator or use the installed service)", err)
@@ -139,6 +153,9 @@ func (b *windowsBackend) Down(ctx context.Context) error {
 	err := b.adapter.SetAdapterState(driver.AdapterStateDown)
 	err = errors.Join(err, b.adapter.Close())
 	b.adapter = nil
+	if b.internalOnly && err == nil {
+		err = errors.Join(err, netcfg.RemoveWireGuardRestriction(ctx, b.name))
+	}
 	return err
 }
 

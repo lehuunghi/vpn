@@ -6,8 +6,8 @@
 package netcfg
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -27,7 +27,11 @@ func Ruleset(r Rules) string {
 
 	fmt.Fprintf(&b, "  chain input {\n")
 	fmt.Fprintf(&b, "    type filter hook input priority filter; policy accept;\n")
-	fmt.Fprintf(&b, "    udp dport %d accept comment \"wireguard\"\n", r.ListenPort)
+	if r.Tailcat {
+		fmt.Fprintf(&b, "    iifname != \"lo\" udp dport %d drop comment \"Tailcat internal only\"\n", r.ListenPort)
+	} else {
+		fmt.Fprintf(&b, "    udp dport %d accept comment \"wireguard\"\n", r.ListenPort)
+	}
 	fmt.Fprintf(&b, "  }\n")
 
 	fmt.Fprintf(&b, "  chain forward {\n")

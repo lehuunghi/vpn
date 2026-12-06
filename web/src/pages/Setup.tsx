@@ -10,7 +10,6 @@ export function Setup() {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [endpointHost, setEndpointHost] = useState(window.location.hostname === "localhost" ? "" : window.location.hostname);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +22,7 @@ export function Setup() {
     }
     setBusy(true);
     try {
-      await api.setup({ username, password, endpointHost });
+      await api.setup({ username, password });
       await refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -55,9 +54,6 @@ export function Setup() {
           </Field>
           <Field label="Xác nhận mật khẩu">
             <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
-          </Field>
-          <Field label="Địa chỉ kết nối công khai" hint="Tên miền hoặc IP mà thiết bị sẽ kết nối đến. Có thể thay đổi sau trong Cài đặt.">
-            <input className="input" value={endpointHost} onChange={(e) => setEndpointHost(e.target.value)} placeholder="vpn.example.com" required />
           </Field>
           <button className="btn primary" type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
             {busy ? "…" : "Tạo tài khoản quản trị"}
