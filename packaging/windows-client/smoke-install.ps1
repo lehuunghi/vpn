@@ -17,10 +17,16 @@ try{
  foreach($ace in $acl.Access){if($ace.AccessControlType -eq 'Allow' -and $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -in @('S-1-1-0','S-1-5-11','S-1-5-32-545')){throw 'Private data ACL is too broad'}}
  & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "$app/VPN20-Client.ps1" -SelfTest
  if($LASTEXITCODE){throw 'Installed GUI check failed'}
+ $env:VPN20_CLIENT_INSTALLED_TEST='1'
+ try{& go test -count=1 -v -timeout 3m ./cmd/vpn20-client -run '^TestInstalledClientEncryptedTraffic$';if($LASTEXITCODE){throw 'Installed encrypted Client traffic test failed'}}finally{Remove-Item Env:VPN20_CLIENT_INSTALLED_TEST -ErrorAction SilentlyContinue}
+ $profileHash=(Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash
  # Upgrade preserves profile data without attempting to register it as a peer.
  $marker=Join-Path $data 'upgrade-marker.txt';Set-Content -LiteralPath $marker -Value 'retain-data'
  $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $marker)){throw 'Upgrade failed or deleted data'}
+ if((Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash -ne $profileHash){throw 'Upgrade changed client identity'}
+ $status=& "$app/vpn20-client.exe" status | ConvertFrom-Json
+ if($status.wireguardRunning -or $status.connected){throw 'Upgrade did not preserve the disconnected state'}
  & "$app/vpn20-client.exe" disconnect;if($LASTEXITCODE){throw 'Disconnect failed'}
  & "$app/vpn20-client.exe" install;if($LASTEXITCODE){throw 'Repair installation failed'}
 }finally{

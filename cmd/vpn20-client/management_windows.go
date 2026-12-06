@@ -252,7 +252,7 @@ func connect() error {
 		if e != nil {
 			return e
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
 		if e = exec.CommandContext(ctx, exe, "/installtunnelservice", configPath()).Run(); e != nil {
 			return errors.New("Không cài được tunnel WireGuard. Hãy thử Kết nối lại bằng quyền Administrator.")
