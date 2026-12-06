@@ -182,6 +182,11 @@ class StartupTest {
                 shell("dumpsys deviceidle unforce")
                 UiDevice.getInstance(instrumentation).wakeUp()
                 foreground(scenario)
+                scenario.onActivity { it.authorize() }
+                val restarted = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < restarted && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
+                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                assertLAN("explicit-reconnect")
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->
                     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>()

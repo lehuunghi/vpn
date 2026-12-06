@@ -158,6 +158,7 @@ class VPN20Service : VpnService() {
         renewWakeLease()
         val invite = intent?.getStringExtra("invite")
         val localRoutes = intent?.getStringExtra("lanRoutes")
+        val reconnect = intent?.action == "connect" && invite == null && localRoutes == null
         worker.execute {
             try {
                 if (invite != null) {
@@ -176,6 +177,7 @@ class VPN20Service : VpnService() {
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
+                if (reconnect) shutdownTunnel()
                 if (localRoutes != null) {
                     val updated = JSONObject(profile.toString()).put("localLanRoutes", LANRoutes.normalize(localRoutes))
                     ProfileConfig.effective(updated)
@@ -258,8 +260,10 @@ class VPN20Service : VpnService() {
                 if (now - unhealthySince >= 60000) {
                     // Recover a stalled WireGuard device, not merely the UI or
                     // Tailcat session. Keep keys/routes and the foreground VPN.
-                    synchronized(tunnelLock) { wireGuardTunnel?.close(); wireGuardTunnel = null; tunnelUp = false }
-                    unhealthySince = 0L
+                    // A new WireGuard device gets a new loopback source port.
+                    // Recreate its bridge too: a live Session deliberately pins
+                    // its first source and would reject the replacement port.
+                    shutdownTunnel()
                 }
             }
             status = if (!handshake) "Đang chờ WireGuard bắt tay. Kiểm tra máy chủ và quyền thiết bị."
