@@ -42,17 +42,19 @@ func checkSeparateLAN(t *testing.T, client relayClient) {
 	}
 	defer host.Close()
 	luid := winipcfg.LUID(host.(*tun.NativeTun).LUID())
+	// Provision IPv4 before reading its interface row, as the production
+	// Wintun host adapter does. A fresh adapter may have no IPv4 row yet.
+	if err = luid.SetIPAddresses([]netip.Prefix{netip.PrefixFrom(hostIP, 24)}); err != nil {
+		t.Fatalf("set LAN fixture address: %v", err)
+	}
 	row, err := luid.IPInterface(windows.AF_INET)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("read LAN fixture IPv4 interface: %v", err)
 	}
 	row.DadTransmits = 0
 	row.NLMTU = 1280
 	row.RouterDiscoveryBehavior = winipcfg.RouterDiscoveryDisabled
 	if err = row.Set(); err != nil {
-		t.Fatal(err)
-	}
-	if err = luid.SetIPAddresses([]netip.Prefix{netip.PrefixFrom(hostIP, 24)}); err != nil {
 		t.Fatal(err)
 	}
 	if err = luid.SetRoutes([]*winipcfg.RouteData{{Destination: prefix, NextHop: netip.IPv4Unspecified(), Metric: 0}}); err != nil {
