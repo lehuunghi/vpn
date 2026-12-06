@@ -39,6 +39,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y nftables wireguard-tools
       - name: Build packaged native libraries and instrumentation
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -46,6 +48,7 @@ jobs:
           export GOBIN="$PWD/android/.native-bin"
           mkdir -p "$GOBIN" android/app/libs
           go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/vpn20-android-server" ./cmd/vpn20
           gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -ldflags='-linkmode=external -extldflags=-Wl,-z,max-page-size=16384' -o android/app/libs/tailcat.aar ./mobile
           cd android
           bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 assembleDebug assembleDebugAndroidTest

@@ -137,7 +137,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	}
 	e.log.Info("interface up", "iface", e.cfg.Iface, "backend", e.be.Kind(), "port", e.cfg.ListenPort, "addresses", e.ServerAddresses(), "mtu", settings.MTU)
 	if err := e.applyFirewall(ctx); err != nil {
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == "windows" || e.cfg.Tailcat {
 			return fmt.Errorf("configure Windows NAT/firewall: %w", err)
 		}
 		// Not fatal: the operator may run their own NAT. It is reported in
@@ -210,6 +210,12 @@ func (e *Engine) loadSettings(ctx context.Context) error {
 			def.DNS = ""
 		}
 		s = &def
+		if err := saveSettings(ctx, e.st, s); err != nil {
+			return err
+		}
+	}
+	if e.cfg.Tailcat && s.MTU != 1280 {
+		s.MTU = 1280
 		if err := saveSettings(ctx, e.st, s); err != nil {
 			return err
 		}
@@ -337,6 +343,9 @@ func (e *Engine) SetEndpointHost(ctx context.Context, hostname string) error {
 }
 
 func (e *Engine) updateSettings(ctx context.Context, s Settings) error {
+	if e.cfg.Tailcat && s.MTU != 1280 {
+		return errors.New("Tailcat uses MTU 1280 for the internal VPN")
+	}
 	if err := s.Validate(); err != nil {
 		return err
 	}

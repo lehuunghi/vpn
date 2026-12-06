@@ -16,12 +16,67 @@ import mobile.Mobile
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.FileInputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /** Runs Android framework and packaged JNI code, rather than a JVM mock. */
 @RunWith(AndroidJUnit4::class)
 class StartupTest {
     private fun descendants(view: View): List<View> = listOf(view) +
         if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+
+    private fun acceptConsent() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (VpnService.prepare(instrumentation.targetContext) != null) {
+            val device = UiDevice.getInstance(instrumentation)
+            val consent = device.wait(Until.findObject(By.res("android", "button1")), 10000)
+            assertNotNull("Android VPN consent was not shown", consent)
+            consent.click()
+        }
+    }
+
+    @Test fun tailcatEnrollmentAndEncryptedLAN() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val descriptor = instrumentation.uiAutomation.executeShellCommand("cat /data/local/tmp/vpn20-invite.json")
+        val invite = descriptor.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
+        assertTrue("Android fixture invitation missing", invite.startsWith("{"))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            try {
+                scenario.onActivity { it.acceptInvite(invite) }
+                acceptConsent()
+                val deadline = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Đã kết nối")) {
+                    if (ConnectionState.message.startsWith("Không ghép/kết nối")) break
+                    Thread.sleep(300)
+                }
+                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
+                    socket.soTimeout = 15000
+                    val payload = "VPN20 Android encrypted LAN ".repeat(800).toByteArray()
+                    socket.getOutputStream().write(payload)
+                    val received = ByteArray(payload.size)
+                    var at = 0
+                    while (at < received.size) {
+                        val count = socket.getInputStream().read(received, at, received.size - at)
+                        assertTrue("LAN echo ended early", count > 0)
+                        at += count
+                    }
+                    assertArrayEquals(payload, received)
+                }
+            } finally {
+                scenario.onActivity { activity ->
+                    descendants(activity.window.decorView).filterIsInstance<Button>()
+                        .single { it.text.toString() == "Ngắt kết nối" }.performClick()
+                }
+                val deadline = System.currentTimeMillis() + 10000
+                while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Đã ngắt")) Thread.sleep(100)
+                context.getSharedPreferences("vpn20", 0).edit().clear().commit()
+            }
+        }
+    }
 
     @Test fun coldLaunchAndRecreate() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

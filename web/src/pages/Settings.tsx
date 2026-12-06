@@ -63,8 +63,8 @@ export function SettingsPage() {
               <Field label="AllowedIPs" hint="Các mạng thiết bị truy cập qua VPN, phân tách bằng dấu phẩy.">
                 <input className="input mono" value={s.clientRoutes} onChange={(e) => set("clientRoutes", e.target.value)} disabled={readOnly} required />
               </Field>
-              <Field label="MTU" hint="Dùng 1420 cho mạng IPv4 có MTU 1500; 1412 cho PPPoE; 1400 hoặc thấp hơn cho IPv6 qua IPv6 hoặc khi tải xuống bị treo.">
-                <input className="input" type="number" min={1280} max={9000} value={s.mtu} onChange={(e) => set("mtu", Number(e.target.value))} disabled={readOnly} required />
+              <Field label="MTU" hint="VPN20 dùng 1280 cho đường Tailcat để giới hạn phân mảnh và hỗ trợ IPv6.">
+                <input className="input" type="number" value={s.mtu} disabled />
               </Field>
               <Field label="Duy trì kết nối định kỳ (giây)" hint="25 giây giúp giữ ánh xạ NAT trên bộ định tuyến gia đình. Đặt 0 để tắt.">
                 <input className="input" type="number" min={0} max={65535} value={s.keepalive} onChange={(e) => set("keepalive", Number(e.target.value))} disabled={readOnly} required />

@@ -49,13 +49,14 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 20) { if (resultCode == RESULT_OK) startVPN() else ConnectionState.message = "Cần cấp quyền VPN để kết nối."; return }
         val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        result?.contents?.let {
+        result?.contents?.let { acceptInvite(it) }
+    }
+    internal fun acceptInvite(contents: String) {
             try {
-                val qr = org.json.JSONObject(it)
-                require(qr.getInt("version") == 1 && qr.getString("platform") == "android" && it.length < 8192)
-                invite = it; authorize()
+                val qr = org.json.JSONObject(contents)
+                require(qr.getInt("version") == 1 && qr.getString("platform") == "android" && contents.length < 8192)
+                invite = contents; authorize()
             } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời Android VPN20 hợp lệ." }
-        }
     }
     override fun onResume() { super.onResume(); handler.post(refresh) }
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
