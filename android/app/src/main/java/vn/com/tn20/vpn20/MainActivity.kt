@@ -1,40 +1,135 @@
 package vn.com.tn20.vpn20
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import com.google.zxing.integration.android.IntentIntegrator
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var paired: TextView
+    private lateinit var battery: TextView
     private var invite: String? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val navy = Color.rgb(21, 49, 67)
+    private val muted = Color.rgb(91, 113, 126)
+    private val teal = Color.rgb(56, 202, 190)
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun shape(color: Int, radius: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun label(value: String, size: Float, color: Int = navy, bold: Boolean = false) = TextView(this).apply {
+        text = value; textSize = size; setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun space(parent: LinearLayout, height: Int) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height))) }
+    private fun card(parent: LinearLayout, color: Int = Color.WHITE): LinearLayout = column().apply {
+        background = shape(color); setPadding(dp(22), dp(22), dp(22), dp(22)); elevation = dp(2).toFloat()
+        parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+    }
+    private fun button(value: String, primary: Boolean = false, action: () -> Unit) = Button(this).apply {
+        text = value; isAllCaps = false; textSize = 16f; setTextColor(if (primary) navy else Color.WHITE)
+        background = shape(if (primary) teal else navy, 14); minHeight = dp(52)
+        setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { action() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+    }
     private val refresh = object : Runnable {
-        override fun run() { status.text = ConnectionState.message; handler.postDelayed(this, 1000) }
+        override fun run() { status.text = ConnectionState.message; updateBattery(); handler.postDelayed(this, 1000) }
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 64, 40, 24) }
-        layout.addView(TextView(this).apply { text = "VPN20 Client"; textSize = 28f })
-        layout.addView(TextView(this).apply { text = "Truy cập mạng VPN và LAN. Internet tiếp tục dùng mạng hiện tại." })
-        status = TextView(this).apply { textSize = 18f; setPadding(0, 32, 0, 32) }
-        layout.addView(status)
-        layout.addView(Button(this).apply { text = "Quét QR để ghép thiết bị"; setOnClickListener {
-            IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setPrompt("Quét mã mời từ quản trị VPN20").setBeepEnabled(false).initiateScan()
-        } })
-        layout.addView(Button(this).apply { text = "Kết nối"; setOnClickListener { invite = null; authorize() } })
-        layout.addView(Button(this).apply { text = "Ngắt kết nối"; setOnClickListener {
-            startService(Intent(this@MainActivity, VPN20Service::class.java).setAction("disconnect"))
-        } })
-        setContentView(layout)
+        invite = state?.getString("pendingInvite")
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        window.statusBarColor = Color.rgb(243, 247, 250)
+        window.navigationBarColor = Color.rgb(243, 247, 250)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.rgb(243, 247, 250)) }
+        val layout = column().apply { setPadding(dp(22), dp(20), dp(22), dp(24)) }
+        scroll.addView(layout)
+        scroll.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom); insets
+        }
+        val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        brand.addView(ImageView(this).apply { setImageResource(R.drawable.ic_vpn20); contentDescription = "Biểu tượng VPN20" }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        brand.addView(column().apply { addView(label("VPN20 Client", 25f, bold = true)); addView(label("Mạng riêng của bạn", 14f, muted)) })
+        layout.addView(brand); space(layout, 24)
+        card(layout, navy).apply {
+            addView(label("KẾT NỐI VPN", 12f, teal, true)); space(this, 14)
+            status = label(ConnectionState.message, 22f, Color.WHITE, true); addView(status)
+            space(this, 10); addView(label("Truy cập mạng VPN và LAN. Internet tiếp tục dùng mạng hiện tại.", 14f, Color.rgb(192, 211, 220)))
+            addView(button("Kết nối", true) { invite = null; authorize() })
+            addView(button("Ngắt kết nối") {
+                BackgroundPrefs(this@MainActivity).wanted = false
+                if (VpnService.prepare(this@MainActivity) == null) startService(Intent(this@MainActivity, VPN20Service::class.java).setAction("disconnect"))
+                else ConnectionState.message = "Đã ngắt kết nối"
+            })
+        }
+        card(layout).apply {
+            addView(label("Thiết bị của bạn", 18f, bold = true)); space(this, 8)
+            paired = label("Chưa ghép thiết bị", 14f, muted); addView(paired)
+            addView(button("Quét QR để ghép thiết bị") {
+                IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("Quét mã mời từ quản trị VPN20").setBeepEnabled(false).initiateScan()
+            })
+            addView(button("Nhập gói mời") {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 30)
+            })
+        }
+        card(layout).apply {
+            addView(label("Kết nối nền", 18f, bold = true)); space(this, 8)
+            addView(label("VPN tiếp tục hoạt động khi bạn đóng giao diện. Bấm Ngắt kết nối khi bạn muốn tắt VPN.", 14f, muted)); space(this, 10)
+            battery = label("", 14f, muted); addView(battery)
+            addView(button("Cho phép chạy nền") { allowBackground() })
+            addView(Switch(this@MainActivity).apply {
+                text = "Kết nối lại khi khởi động máy"; textSize = 14f; setTextColor(navy); setPadding(0, dp(16), 0, 0)
+                isChecked = BackgroundPrefs(this@MainActivity).onBoot
+                setOnCheckedChangeListener { _, checked -> BackgroundPrefs(this@MainActivity).onBoot = checked }
+            })
+            space(this, 10); addView(label("Nếu Android hoặc hãng điện thoại hạn chế chạy nền, hãy đặt Pin của VPN20 thành Không hạn chế. Buộc dừng ứng dụng sẽ dừng VPN.", 12f, muted))
+        }
+        layout.addView(label("Kết nối riêng tư · Cấu hình lưu an toàn trên thiết bị", 12f, muted).apply { gravity = Gravity.CENTER })
+        setContentView(scroll)
+    }
+    private fun updateBattery() {
+        val manager = getSystemService(PowerManager::class.java)
+        battery.text = if (manager.isIgnoringBatteryOptimizations(packageName)) "Đã cho phép hoạt động không hạn chế bởi tối ưu pin."
+            else "Tối ưu pin đang bật. Cho phép chạy nền để giữ kết nối ổn định hơn."
+    }
+    private fun allowBackground() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 21)
+        } else openBatterySettings()
+    }
+    private fun openBatterySettings() {
+        val manager = getSystemService(PowerManager::class.java)
+        try {
+            if (!manager.isIgnoringBatteryOptimizations(packageName)) startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 21) openBatterySettings()
     }
     private fun authorize() {
         val prepare = VpnService.prepare(this)
@@ -43,21 +138,36 @@ class MainActivity : Activity() {
     private fun startVPN() {
         val request = Intent(this, VPN20Service::class.java).setAction("connect")
         invite?.let { request.putExtra("invite", it) }; invite = null
-        startForegroundService(request)
+        try { startForegroundService(request) } catch (_: Exception) { ConnectionState.message = "Không khởi động được VPN. Kiểm tra quyền VPN và chạy nền." }
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 20) { if (resultCode == RESULT_OK) startVPN() else ConnectionState.message = "Cần cấp quyền VPN để kết nối."; return }
+        if (requestCode == 30) {
+            if (resultCode == RESULT_OK) try {
+                val bytes = contentResolver.openInputStream(data?.data ?: error("missing file"))?.use { input ->
+                    val buffer = ByteArray(8193); var at = 0
+                    while (at < buffer.size) { val count = input.read(buffer, at, buffer.size - at); if (count < 0) break; at += count }
+                    require(at < buffer.size); buffer.copyOf(at)
+                } ?: error("missing file")
+                acceptInvite(bytes.toString(Charsets.UTF_8))
+            } catch (_: Exception) { ConnectionState.message = "Không đọc được gói mời. Chọn file JSON VPN20 còn hạn." }
+            return
+        }
         val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
         result?.contents?.let { acceptInvite(it) }
     }
     internal fun acceptInvite(contents: String) {
-            try {
-                val qr = org.json.JSONObject(contents)
-                require(qr.getInt("version") == 1 && qr.getString("platform") in listOf("client", "android") && contents.length < 8192)
-                invite = contents; authorize()
-            } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời VPN20 hợp lệ." }
+        try {
+            val qr = org.json.JSONObject(contents)
+            require(qr.getInt("version") == 1 && qr.getString("platform") in listOf("client", "android") && contents.length < 8192)
+            invite = contents; authorize()
+        } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời VPN20 hợp lệ." }
     }
-    override fun onResume() { super.onResume(); handler.post(refresh) }
+    override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; super.onSaveInstanceState(state) }
+    override fun onResume() {
+        super.onResume(); handler.post(refresh)
+        paired.text = try { if (Vault(this).load() == null) "Chưa ghép thiết bị. Quét QR hoặc nhập gói mời để bắt đầu." else "Đã ghép thiết bị. Bạn có thể kết nối ngay." } catch (_: Exception) { "Cần ghép lại thiết bị." }
+    }
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
 }

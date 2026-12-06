@@ -5,6 +5,12 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.net.VpnService
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.PowerManager
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -20,12 +26,33 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.FileInputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 
 /** Runs Android framework and packaged JNI code, rather than a JVM mock. */
 @RunWith(AndroidJUnit4::class)
 class StartupTest {
+    private fun shell(command: String): String {
+        val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return fd.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
+    }
+    private fun assertLAN() {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
+            socket.soTimeout = 15000
+            val payload = "VPN20 Android encrypted LAN ".repeat(800).toByteArray()
+            socket.getOutputStream().write(payload)
+            val received = ByteArray(payload.size)
+            var at = 0
+            while (at < received.size) {
+                val count = socket.getInputStream().read(received, at, received.size - at)
+                assertTrue("LAN echo ended early", count > 0); at += count
+            }
+            assertArrayEquals(payload, received)
+        }
+    }
     @Test fun qrCameraOpensAndReturns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
@@ -72,6 +99,7 @@ class StartupTest {
     @LargeTest @Test fun tailcatEnrollmentAndEncryptedLAN() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        assertTrue("Power tests require a disposable emulator", Build.MODEL.startsWith("sdk_") || Build.FINGERPRINT.contains("generic"))
         val descriptor = instrumentation.uiAutomation.executeShellCommand("cat /data/local/tmp/vpn20-invite.json")
         val invite = descriptor.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
         assertTrue("Android fixture invitation missing", invite.startsWith("{"))
@@ -85,21 +113,37 @@ class StartupTest {
                     Thread.sleep(300)
                 }
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
-                Socket().use { socket ->
-                    socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
-                    socket.soTimeout = 15000
-                    val payload = "VPN20 Android encrypted LAN ".repeat(800).toByteArray()
-                    socket.getOutputStream().write(payload)
-                    val received = ByteArray(payload.size)
-                    var at = 0
-                    while (at < received.size) {
-                        val count = socket.getInputStream().read(received, at, received.size - at)
-                        assertTrue("LAN echo ended early", count > 0)
-                        at += count
-                    }
-                    assertArrayEquals(payload, received)
-                }
+                assertLAN()
+                assertTrue(BackgroundPrefs(context).wanted)
+                context.stopService(Intent(context, VPN20Service::class.java))
+                val stopped = System.currentTimeMillis() + 10000
+                while (ConnectionState.serviceRunning && System.currentTimeMillis() < stopped) Thread.sleep(100)
+                assertFalse("Service did not stop for restart test", ConnectionState.serviceRunning)
+                assertTrue("Process cleanup lost reconnect intent", BackgroundPrefs(context).wanted)
+                context.startForegroundService(Intent(context, VPN20Service::class.java).setAction("resume"))
+                val restarted = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < restarted && (!ConnectionState.serviceRunning || !ConnectionState.message.startsWith("Đã kết nối"))) Thread.sleep(300)
+                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                assertLAN()
+                // Simulate the user's battery exemption on a disposable emulator.
+                shell("dumpsys deviceidle whitelist +${context.packageName}")
+                shell("dumpsys battery unplug")
+                shell("cmd power set-mode 1")
+                val power = context.getSystemService(PowerManager::class.java)
+                val saving = System.currentTimeMillis() + 10000
+                while (!power.isPowerSaveMode && System.currentTimeMillis() < saving) Thread.sleep(100)
+                assertTrue("Battery Saver was not enabled", power.isPowerSaveMode)
+                scenario.moveToState(Lifecycle.State.CREATED)
+                UiDevice.getInstance(instrumentation).pressHome()
+                Thread.sleep(1500)
+                assertTrue("Closing UI stopped VPN service", ConnectionState.serviceRunning)
+                assertLAN()
+                scenario.moveToState(Lifecycle.State.RESUMED)
             } finally {
+                shell("cmd power set-mode 0")
+                shell("dumpsys battery reset")
+                shell("dumpsys deviceidle whitelist -${context.packageName}")
+                scenario.moveToState(Lifecycle.State.RESUMED)
                 scenario.onActivity { activity ->
                     descendants(activity.window.decorView).filterIsInstance<Button>()
                         .single { it.text.toString() == "Ngắt kết nối" }.performClick()
@@ -107,6 +151,7 @@ class StartupTest {
                 val deadline = System.currentTimeMillis() + 10000
                 while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Đã ngắt")) Thread.sleep(100)
                 context.getSharedPreferences("vpn20", 0).edit().clear().commit()
+                assertFalse("Disconnect left automatic reconnect enabled", BackgroundPrefs(context).wanted)
             }
         }
     }
@@ -116,10 +161,20 @@ class StartupTest {
             scenario.onActivity { activity ->
                 val views = descendants(activity.window.decorView)
                 assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "VPN20 Client" })
-                assertEquals(3, views.filterIsInstance<Button>().size)
+                val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
+                assertTrue(buttons.containsAll(listOf("Kết nối", "Ngắt kết nối", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
+                assertTrue("Application icon missing", activity.applicationInfo.icon != 0)
             }
             scenario.recreate()
             scenario.onActivity { activity -> assertFalse(activity.isFinishing) }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+                val bitmap = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
+                content.draw(Canvas(bitmap))
+                FileOutputStream(File(activity.cacheDir, "ui-preview.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            }
         }
     }
 

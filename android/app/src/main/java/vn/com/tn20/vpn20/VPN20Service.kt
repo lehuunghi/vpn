@@ -3,6 +3,7 @@ package vn.com.tn20.vpn20
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -20,12 +21,18 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
 
 /** The only VpnService: WireGuard owns its TUN, Tailcat owns protected sockets. */
 class VPN20Service : VpnService() {
     private var status: String
         get() = ConnectionState.message
-        set(value) { ConnectionState.message = value }
+        set(value) {
+            if (destroyed) return
+            ConnectionState.message = value
+            getSystemService(NotificationManager::class.java).notify(20, notification(value))
+        }
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private var wireGuardTunnel: mobile.Tunnel? = null
     private val tunnelLock = Any()
@@ -34,35 +41,60 @@ class VPN20Service : VpnService() {
     @Volatile private var wanted = false
     @Volatile private var networkChanged = false
     @Volatile private var tunnelUp = false
+    @Volatile private var destroyed = false
+    private val requests = AtomicLong()
     private var pathFailures = 0
     private val networks by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val knownNetworks = ConcurrentHashMap.newKeySet<Network>()
     private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { networkChanged = true }
-        override fun onLost(network: Network) { networkChanged = true }
+        override fun onAvailable(network: Network) { if (knownNetworks.add(network)) networkChanged = true }
+        override fun onLost(network: Network) { if (knownNetworks.remove(network)) networkChanged = true }
     }
     override fun onCreate() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("vpn", "Kết nối VPN20", NotificationManager.IMPORTANCE_LOW))
-        startForeground(20, Notification.Builder(this, "vpn").setContentTitle("VPN20 Client")
-            .setContentText("Kết nối VPN và LAN").setSmallIcon(android.R.drawable.ic_lock_lock).build())
+        startForeground(20, notification("Đang khởi động kết nối VPN…"))
+        ConnectionState.serviceRunning = true
+        ConnectionState.message = "Đang khôi phục kết nối…"
         Mobile.setProtector(object : Protector { override fun protect(fd: Long): Boolean = this@VPN20Service.protect(fd.toInt()) })
+        // Initial callbacks describe networks already used by the first Tailcat
+        // connection. Do not tear it down while its first LAN packets arrive.
+        knownNetworks.addAll(networks.allNetworks.filter {
+            val capabilities = networks.getNetworkCapabilities(it)
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        })
         networks.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), callback)
         worker.scheduleWithFixedDelay({ if (wanted) maintain() }, 3, 5, TimeUnit.SECONDS)
     }
+    private fun notification(message: String): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val disconnect = PendingIntent.getService(this, 1, Intent(this, VPN20Service::class.java).setAction("disconnect"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, "vpn").setContentTitle("VPN20 Client")
+            .setContentText(message).setSmallIcon(R.drawable.ic_vpn_status)
+            .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Ngắt kết nối", disconnect).build()).build()
+    }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        val requestID = requests.incrementAndGet()
         if (intent?.action == "disconnect") {
+            BackgroundPrefs(this).wanted = false
             wanted = false
             worker.execute { shutdownTunnel(); status = "Đã ngắt kết nối"; stopSelf() }
+            return START_NOT_STICKY
+        }
+        if ((intent == null || intent.action == "resume") && (!BackgroundPrefs(this).wanted || VpnService.prepare(this) != null)) {
+            stopSelf()
             return START_NOT_STICKY
         }
         wanted = true
         val invite = intent?.getStringExtra("invite")
         if (invite != null && tunnelUp) {
             status = "Ngắt kết nối trước khi ghép với máy chủ khác."
-            return START_NOT_STICKY
+            return START_STICKY
         }
         worker.execute {
             try {
@@ -80,16 +112,21 @@ class VPN20Service : VpnService() {
                     Vault(this).save(response.toString())
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
+                if (destroyed || requestID != requests.get()) return@execute
+                BackgroundPrefs(this).wanted = true
                 wanted = true; maintain()
             } catch (_: Exception) {
+                if (destroyed || requestID != requests.get()) return@execute
+                BackgroundPrefs(this).wanted = false
                 wanted = false; shutdownTunnel()
                 status = "Không ghép/kết nối được. Kiểm tra Internet, quyền VPN hoặc tạo mã mời mới."
                 stopSelf()
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
     private fun maintain() {
+        if (destroyed) return
         try {
             val saved = profile ?: return
             if (networkChanged || session?.isClosed != false) {
@@ -142,11 +179,16 @@ class VPN20Service : VpnService() {
             tunnelUp = false
         }
     }
-    override fun onRevoke() { wanted = false; status = "Quyền VPN đã bị thu hồi."; shutdownTunnel(); stopSelf(); super.onRevoke() }
+    override fun onRevoke() { BackgroundPrefs(this).wanted = false; wanted = false; status = "Quyền VPN đã bị thu hồi."; shutdownTunnel(); stopSelf(); super.onRevoke() }
     override fun onDestroy() {
+        destroyed = true
+        requests.incrementAndGet()
+        ConnectionState.serviceRunning = false
+        if (BackgroundPrefs(this).wanted) ConnectionState.message = "Đang khôi phục kết nối…"
         wanted = false
         try { networks.unregisterNetworkCallback(callback) } catch (_: Exception) {}
         shutdownTunnel(); worker.shutdownNow()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }

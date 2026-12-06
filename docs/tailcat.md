@@ -17,6 +17,21 @@ Yêu cầu Android 8 trở lên, ARM64. Khóa riêng được tạo trên điệ
 hình mã hóa bằng Android Keystore; tắt backup. Split tunnel vào VPN/LAN riêng,
 giữ Internet hiện tại. Full tunnel/Always-on chưa nằm trong phạm vi bản này.
 
+## Duy trì kết nối nền
+
+Sau khi ghép/kết nối, VPN chạy bằng foreground service và có thông báo thường
+trực kèm nút Ngắt kết nối. Đóng cửa sổ hoặc vuốt app khỏi danh sách gần đây
+không chủ động tắt dịch vụ. App lưu ý định kết nối để khôi phục khi hệ thống
+khởi động lại dịch vụ; tùy chọn Kết nối lại khi khởi động máy dùng cấu hình đã
+lưu và chỉ chạy khi còn quyền VPN.
+
+Trong app chọn **Cho phép chạy nền**, cho phép thông báo và chấp thuận miễn
+tối ưu pin. Với máy có quản lý pin riêng, đặt VPN20 thành **Không hạn chế** và
+cho phép tự khởi động trong cài đặt của hãng. Android có thể trì hoãn hoặc
+chặn hoạt động nền; Buộc dừng, thu hồi quyền VPN hoặc tắt máy sẽ dừng kết nối.
+Không hứa duy trì kết nối khi hệ điều hành đã chặn ứng dụng. Đây chưa phải
+chế độ Always-on/lockdown của Android. Xem [quy định Doze của Android](https://developer.android.com/training/monitoring-device-state/doze-standby).
+
 ## Luồng kết nối
 
 ```text
