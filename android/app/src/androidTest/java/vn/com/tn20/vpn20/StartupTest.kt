@@ -1,0 +1,48 @@
+package vn.com.tn20.vpn20
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.crypto.KeyPair
+import mobile.Mobile
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Runs Android framework and packaged JNI code, rather than a JVM mock. */
+@RunWith(AndroidJUnit4::class)
+class StartupTest {
+    private fun descendants(view: View): List<View> = listOf(view) +
+        if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+
+    @Test fun coldLaunchAndRecreate() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val views = descendants(activity.window.decorView)
+                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "VPN20 Client" })
+                assertEquals(3, views.filterIsInstance<Button>().size)
+            }
+            scenario.recreate()
+            scenario.onActivity { activity -> assertFalse(activity.isFinishing) }
+        }
+    }
+
+    @Test fun packagedNativeLibrariesAndEncryptedStorage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(Mobile.newIdentity().isNotBlank())
+        assertTrue(GoBackend(context).version.isNotBlank())
+        assertEquals(44, KeyPair().publicKey.toBase64().length)
+        val vault = Vault(context)
+        val existing = vault.load()
+        // This is a fresh disposable emulator: never replace a real device profile.
+        assertNull(existing)
+        vault.save("{\"instrumentation\":true}")
+        assertEquals("{\"instrumentation\":true}", Vault(context).load())
+        context.getSharedPreferences("vpn20", 0).edit().clear().commit()
+    }
+}
