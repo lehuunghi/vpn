@@ -126,10 +126,13 @@ class StartupTest {
                 shell("dumpsys battery unplug")
                 shell("dumpsys battery set status 3")
                 shell("dumpsys battery set level 50")
-                val powerCommand = shell("cmd power set-mode 1")
+                var powerCommand = shell("cmd power set-mode 1")
                 val power = context.getSystemService(PowerManager::class.java)
                 val saving = System.currentTimeMillis() + 10000
-                while (!power.isPowerSaveMode && System.currentTimeMillis() < saving) Thread.sleep(100)
+                while (!power.isPowerSaveMode && System.currentTimeMillis() < saving) {
+                    // BatteryService broadcasts unplug/level changes asynchronously.
+                    Thread.sleep(500); powerCommand = shell("cmd power set-mode 1")
+                }
                 assertTrue("Battery Saver was not enabled: $powerCommand", power.isPowerSaveMode)
                 scenario.moveToState(Lifecycle.State.CREATED)
                 UiDevice.getInstance(instrumentation).pressHome()

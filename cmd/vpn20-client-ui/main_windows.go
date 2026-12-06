@@ -70,7 +70,11 @@ func main() {
 	}
 	testing := len(os.Args) == 2 && os.Args[1] == "--self-test"
 	if !testing && !windows.GetCurrentProcessToken().IsElevated() {
-		if err = windows.ShellExecute(0, text("runas"), text(exe), nil, nil, windows.SW_SHOWNORMAL); err != nil {
+		if len(os.Args) == 2 && os.Args[1] == "--elevated" {
+			showError("Windows chưa cấp quyền Administrator cho VPN20 Client. Hãy chọn Run as administrator hoặc kiểm tra chính sách của máy.")
+			return
+		}
+		if err = windows.ShellExecute(0, text("runas"), text(exe), text("--elevated"), nil, windows.SW_SHOWNORMAL); err != nil {
 			showError("Không mở được VPN20 Client bằng quyền Administrator. Hãy chọn Run as administrator từ Start Menu.\n\n" + err.Error())
 		}
 		return
