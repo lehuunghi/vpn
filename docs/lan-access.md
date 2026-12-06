@@ -25,7 +25,7 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
 3. Trong **Thiết bị**, tạo mã mời mới. Trên Android, ngắt VPN, quét mã mới
    và chờ kết nối. Cấu hình được lưu trên Client nên chỉ bấm Ngắt/Kết nối
-   lại không nhận tuyến mới. Không cần gỡ/cài lại APK 1.5.2.
+   lại không nhận tuyến mới. Không cần gỡ app; khi cập nhật APK release 1.5.3, cài đè để giữ cấu hình.
 4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
    `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
    khác phải nhập đúng, ví dụ `https://192.168.88.77:8443`.
@@ -118,3 +118,17 @@ chặn FORWARD; quy tắc ACCEPT của VPN20 không vô hiệu hóa các chain D
 Docker bridge có thể chỉ phát hiện được subnet container; nhập subnet LAN
 thật bằng tay và kiểm tra container/host có tới được đích. Không publish
 cổng WireGuard ra router để sửa việc này.
+
+## Đường LAN bị khựng hoặc rất chậm
+
+Cập nhật **cả Server và Client lên 1.5.3**. Bản này sửa lỗi bộ ghép gói đầy
+khi mất mảnh: trước đây 16 gói thiếu mảnh có thể làm rơi cả gói mới/ACK TCP
+trong tối đa 5 giây. Đồng thời bỏ SQLite khỏi đường xử lý từng gói và tăng
+buffer UDP loopback. Đã tái hiện bằng kiểm thử mất mảnh và truyền 5,6 MB.
+Đây không phải cam kết tốc độ trên mọi mạng di động hoặc DERP công cộng.
+
+Nếu tuyến LAN hiện đã đúng, nâng cấp giữ cấu hình và không cần ghép lại.
+Nếu vẫn chậm, ghi trạng thái Trực tiếp/Qua relay, dịch vụ/cổng, tốc độ từ LAN
+trên chính Server và qua VPN. Chỉ đo dịch vụ LAN: speedtest Internet trên
+điện thoại vẫn đo 4G/5G trong split tunnel. Tốc độ còn phụ thuộc upload Server,
+4G/5G, độ trễ/mất gói và tuyến DERP. Không hạ MTU tùy tiện dưới 1280.

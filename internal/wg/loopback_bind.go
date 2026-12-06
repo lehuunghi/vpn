@@ -28,6 +28,8 @@ func (b *loopbackBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	_ = socket.SetReadBuffer(1 << 20)
+	_ = socket.SetWriteBuffer(1 << 20)
 	b.socket = socket
 	receive := func(packets [][]byte, sizes []int, endpoints []conn.Endpoint) (int, error) {
 		n, address, err := socket.ReadFromUDPAddrPort(packets[0])

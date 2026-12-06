@@ -61,3 +61,11 @@ func (s *Store) TailcatAllowed(ctx context.Context, node string) bool {
 	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM tailcat_devices d JOIN peers p ON p.id=d.peer_id WHERE d.node_key=? AND p.enabled=1 AND (p.expires_at IS NULL OR p.expires_at>?)`, node, time.Now().Unix()).Scan(&n)
 	return err == nil && n == 1
 }
+
+// TailcatPeerID resolves the authenticated identity once when a UDP flow is
+// admitted. The engine then checks live peer state without SQL per packet.
+func (s *Store) TailcatPeerID(ctx context.Context, node string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT peer_id FROM tailcat_devices WHERE node_key=?`, node).Scan(&id)
+	return id, err
+}

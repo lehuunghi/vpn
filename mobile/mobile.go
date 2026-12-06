@@ -107,6 +107,8 @@ func Connect(address, identity string) (*Session, error) {
 		c.Close()
 		return nil, errors.New("cổng UDP 51830 đang được sử dụng")
 	}
+	_ = local.SetReadBuffer(1 << 20)
+	_ = local.SetWriteBuffer(1 << 20)
 	s := &Session{c: c, local: local, remote: remote, closed: make(chan struct{})}
 	f := tailtransport.NewFramer(remote)
 	go func() {

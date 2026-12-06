@@ -44,6 +44,15 @@ func invalid(format string, a ...any) error { return ErrValidation{Msg: fmt.Spri
 // ErrNotFound is returned for unknown peer ids.
 var ErrNotFound = store.ErrNotFound
 
+// PeerActive checks current authorization without a database query or a
+// cached positive decision. Disabling, deletion and expiry apply immediately.
+func (e *Engine) PeerActive(id string) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	p, ok := e.peers[id]
+	return ok && active(p, time.Now())
+}
+
 // Peer returns a copy of one peer.
 func (e *Engine) Peer(id string) (*store.Peer, error) {
 	e.mu.RLock()

@@ -220,16 +220,23 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 		t.Fatal("WireGuard through Tailcat could not reach synthetic LAN", err)
 	}
 	defer lanConn.Close()
-	lanConn.SetDeadline(time.Now().Add(10 * time.Second))
-	large := strings.Repeat("VPN20 encrypted LAN traffic ", 500)
-	if _, err = io.WriteString(lanConn, large); err != nil {
-		t.Fatal(err)
-	}
+	lanConn.SetDeadline(time.Now().Add(30 * time.Second))
+	large := strings.Repeat("VPN20 encrypted LAN traffic ", 200000)
+	started := time.Now()
+	written := make(chan error, 1)
+	go func() {
+		_, err := io.Copy(lanConn, strings.NewReader(large))
+		written <- err
+	}()
 	lanReply := make([]byte, len(large))
 	if _, err = io.ReadFull(lanConn, lanReply); err != nil || string(lanReply) != large {
 		t.Fatal("WireGuard LAN stream corrupted", err)
 	}
-	t.Log("real WireGuard handshake and 14KB LAN TCP stream through Tailcat passed")
+	if err := <-written; err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(started)
+	t.Logf("real encrypted LAN echo: %d bytes each way in %s, %.2f Mbit/s payload roundtrip (local test network)", len(large), elapsed, float64(2*len(large)*8)/elapsed.Seconds()/1e6)
 	expectedPath := "direct"
 	if os.Getenv("VPN20_TEST_FORCE_DERP") == "1" {
 		expectedPath = "relay"

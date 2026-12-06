@@ -71,4 +71,4 @@ docker exec -it vpn20 vpn20 reset-password admin
 Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm thử tự động
 với kiểm thử trên thiết bị thật.
 
-Hướng dẫn truy cập LAN, thêm tuyến và kiểm tra dịch vụ: [Truy cập LAN](lan-access.md). Android Client 1.5.2 tương thích với Server 1.5.3; không cần cài lại APK.
+Hướng dẫn truy cập LAN, thêm tuyến và kiểm tra dịch vụ: [Truy cập LAN](lan-access.md). Cập nhật cả Server và Android Client lên 1.5.3 để nhận bản sửa phân mảnh và hiệu năng. Cài đè APK release để giữ cấu hình.

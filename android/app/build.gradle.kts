@@ -7,8 +7,8 @@ android {
         applicationId = "vn.com.tn20.vpn20"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.5.2"
+        versionCode = 4
+        versionName = "1.5.3"
         ndk { abiFilters += (providers.gradleProperty("vpn20Abis").orNull ?: "arm64-v8a").split(',') }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

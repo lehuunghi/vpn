@@ -77,10 +77,25 @@ func (f *Framer) ReadPacket() ([]byte, error) {
 				delete(f.pending, k)
 			}
 		}
+		// ACKs, handshakes and other complete datagrams must never wait for
+		// unrelated packets whose fragments were lost on the network.
+		if count == 1 {
+			return append([]byte(nil), b[12:n]...), nil
+		}
 		a := f.pending[id]
 		if a == nil {
 			if len(f.pending) >= 16 {
-				continue
+				// Keep memory bounded while admitting new packets. Dropping all
+				// new traffic until the five-second expiry causes repeated TCP
+				// stalls after even a short burst of fragment loss.
+				var oldestID uint32
+				var oldest *assembly
+				for key, candidate := range f.pending {
+					if oldest == nil || candidate.at.Before(oldest.at) {
+						oldestID, oldest = key, candidate
+					}
+				}
+				delete(f.pending, oldestID)
 			}
 			a = &assembly{parts: make([][]byte, count), at: time.Now()}
 			f.pending[id] = a

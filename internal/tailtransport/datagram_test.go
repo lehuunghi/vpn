@@ -2,10 +2,60 @@ package tailtransport
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"net"
 	"testing"
 	"time"
 )
+
+type queuedDatagrams struct {
+	net.Conn
+	packets [][]byte
+}
+
+func (c *queuedDatagrams) Write(p []byte) (int, error) {
+	c.packets = append(c.packets, append([]byte(nil), p...))
+	return len(p), nil
+}
+
+func (c *queuedDatagrams) Read(p []byte) (int, error) {
+	if len(c.packets) == 0 {
+		return 0, io.EOF
+	}
+	b := c.packets[0]
+	c.packets = c.packets[1:]
+	return copy(p, b), nil
+}
+
+func TestPacketLossDoesNotBlockLaterDatagrams(t *testing.T) {
+	for _, size := range []int{24, 1500} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			wire := &queuedDatagrams{}
+			writer := NewFramer(wire)
+			for range 16 {
+				start := len(wire.packets)
+				if err := writer.WritePacket(make([]byte, 1500)); err != nil {
+					t.Fatal(err)
+				}
+				// Simulate loss of the second fragment of sixteen WG packets.
+				wire.packets = wire.packets[:start+1]
+			}
+			want := bytes.Repeat([]byte{42}, size)
+			if err := writer.WritePacket(want); err != nil {
+				t.Fatal(err)
+			}
+			reader := NewFramer(wire)
+			got, err := reader.ReadPacket()
+			if err != nil || !bytes.Equal(got, want) {
+				t.Fatalf("incomplete packets blocked new datagram: %v", err)
+			}
+			if len(reader.pending) > 16 {
+				t.Fatal("unbounded reassembly")
+			}
+		})
+	}
+}
 
 func udpPair(t *testing.T) (net.Conn, net.Conn) {
 	t.Helper()

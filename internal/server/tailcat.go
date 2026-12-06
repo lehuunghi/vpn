@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -108,7 +107,11 @@ func (s *Server) startTailcat(ctx context.Context) error {
 			if !ok {
 				return
 			}
-			allowed := func() bool { return s.eng.Store().TailcatAllowed(ctx, k.String()) }
+			peerID, err := s.eng.Store().TailcatPeerID(ctx, k.String())
+			if err != nil {
+				return
+			}
+			allowed := func() bool { return ctx.Err() == nil && s.eng.PeerActive(peerID) }
 			if !allowed() {
 				return
 			}
@@ -130,10 +133,15 @@ func (s *Server) startTailcat(ctx context.Context) error {
 				}
 				t.mu.Unlock()
 			}()
-			local, err := net.Dial("udp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.cfg.ListenPort)))
+			local, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: s.cfg.ListenPort})
 			if err != nil {
 				return
 			}
+			// Small Windows default UDP buffers drop bursts before WireGuard
+			// can drain them, especially when a relay delivers queued packets.
+			// Buffer sizing is advisory; OS limits must not prevent startup.
+			_ = local.SetReadBuffer(1 << 20)
+			_ = local.SetWriteBuffer(1 << 20)
 			tailtransport.Bridge(c, local, allowed)
 		}
 	}
