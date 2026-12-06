@@ -113,6 +113,7 @@ class VPN20Service : VpnService() {
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
+                ConnectionState.paired = true
                 BackgroundPrefs(this).wanted = true
                 wanted = true; maintain()
             } catch (_: Exception) {

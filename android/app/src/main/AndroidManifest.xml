@@ -11,6 +11,7 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
+        <activity android:name=".ScannerActivity" android:exported="false" android:screenOrientation="fullSensor" />
         <service android:name="com.wireguard.android.backend.GoBackend$VpnService" tools:node="remove" />
         <receiver android:name=".ResumeReceiver" android:exported="false">
             <intent-filter>

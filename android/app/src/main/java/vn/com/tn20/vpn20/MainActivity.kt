@@ -30,6 +30,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var paired: TextView
     private lateinit var battery: TextView
+    private lateinit var connectButton: Button
+    private lateinit var disconnectButton: Button
+    private var profileError = false
     private var invite: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val navy = Color.rgb(21, 49, 67)
@@ -54,7 +57,7 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
     }
     private val refresh = object : Runnable {
-        override fun run() { status.text = ConnectionState.message; updateBattery(); handler.postDelayed(this, 1000) }
+        override fun run() { status.text = ConnectionState.message; updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -77,20 +80,19 @@ class MainActivity : Activity() {
             addView(label("KẾT NỐI VPN", 12f, teal, true)); space(this, 14)
             status = label(ConnectionState.message, 22f, Color.WHITE, true); addView(status)
             space(this, 10); addView(label("Truy cập mạng VPN và LAN. Internet tiếp tục dùng mạng hiện tại.", 14f, Color.rgb(192, 211, 220)))
-            addView(button("Kết nối", true) { invite = null; authorize() })
-            addView(button("Ngắt kết nối") {
+            connectButton = button("Ghép thiết bị", true) { invite = null; if (ConnectionState.paired) authorize() else scan() }
+            addView(connectButton)
+            disconnectButton = button("Ngắt kết nối") {
                 BackgroundPrefs(this@MainActivity).wanted = false
                 if (VpnService.prepare(this@MainActivity) == null) startService(Intent(this@MainActivity, VPN20Service::class.java).setAction("disconnect"))
                 else ConnectionState.message = "Đã ngắt kết nối"
-            })
+            }
+            addView(disconnectButton)
         }
         card(layout).apply {
             addView(label("Thiết bị của bạn", 18f, bold = true)); space(this, 8)
             paired = label("Chưa ghép thiết bị", 14f, muted); addView(paired)
-            addView(button("Quét QR để ghép thiết bị") {
-                IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                    .setPrompt("Quét mã mời từ quản trị VPN20").setBeepEnabled(false).initiateScan()
-            })
+            addView(button("Quét QR để ghép thiết bị") { scan() })
             addView(button("Nhập gói mời") {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 30)
             })
@@ -109,6 +111,22 @@ class MainActivity : Activity() {
         }
         layout.addView(label("Kết nối riêng tư · Cấu hình lưu an toàn trên thiết bị", 12f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
+    }
+    private fun scan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 22)
+        else openScanner()
+    }
+    private fun updateConnectionControls() {
+        if (ConnectionState.paired) profileError = false
+        val caption = if (ConnectionState.paired) "Kết nối" else "Ghép thiết bị"
+        if (connectButton.text.toString() != caption) connectButton.text = caption
+        disconnectButton.visibility = if (ConnectionState.paired) View.VISIBLE else View.GONE
+        paired.text = if (profileError) "Cần ghép lại thiết bị." else if (ConnectionState.paired) "Đã ghép thiết bị. Bạn có thể kết nối ngay." else "Quét QR hoặc nhập gói mời để bắt đầu."
+    }
+    private fun openScanner() {
+        IntentIntegrator(this).setCaptureActivity(ScannerActivity::class.java)
+            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE).setOrientationLocked(false)
+            .setPrompt("Đặt mã QR vào khung để ghép thiết bị").setBeepEnabled(false).initiateScan()
     }
     private fun updateBattery() {
         val manager = getSystemService(PowerManager::class.java)
@@ -130,8 +148,12 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == 21) openBatterySettings()
+        if (requestCode == 22) {
+            if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) openScanner()
+            else ConnectionState.message = "Cần quyền camera để quét QR. Bạn cũng có thể chọn Nhập gói mời."
+        }
     }
-    private fun authorize() {
+    internal fun authorize() {
         val prepare = VpnService.prepare(this)
         if (prepare != null) startActivityForResult(prepare, 20) else startVPN()
     }
@@ -167,7 +189,9 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; super.onSaveInstanceState(state) }
     override fun onResume() {
         super.onResume(); handler.post(refresh)
-        paired.text = try { if (Vault(this).load() == null) "Chưa ghép thiết bị. Quét QR hoặc nhập gói mời để bắt đầu." else "Đã ghép thiết bị. Bạn có thể kết nối ngay." } catch (_: Exception) { "Cần ghép lại thiết bị." }
+        try { ConnectionState.paired = Vault(this).load() != null; profileError = false }
+        catch (_: Exception) { ConnectionState.paired = false; profileError = true }
+        updateConnectionControls()
     }
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
 }

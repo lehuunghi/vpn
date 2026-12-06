@@ -45,11 +45,17 @@ type result struct {
 	output []byte
 	err    error
 }
+type queuedCommand struct {
+	action    string
+	arguments []string
+}
 type clientUI struct {
 	window, state, detail uintptr
 	buttons, fonts        []uintptr
 	cli                   string
 	busy, testing, failed bool
+	busyAction            string
+	pending               *queuedCommand
 	results               chan result
 	context               context.Context
 	cancel                context.CancelFunc
@@ -162,7 +168,7 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 	if ui != nil {
 		switch msg {
 		case wmCommand:
-			if ui.busy {
+			if ui.busy && (ui.busyAction != "status" || ui.pending != nil) {
 				return 0
 			}
 			switch wparam & 0xffff {
@@ -215,9 +221,17 @@ func (ui *clientUI) invitation() string {
 }
 func (ui *clientUI) request(action string, arguments ...string) {
 	if ui.busy {
+		if action != "status" && ui.busyAction == "status" {
+			ui.pending = &queuedCommand{action, append([]string(nil), arguments...)}
+			for _, button := range ui.buttons {
+				enableWindow.Call(button, 0)
+			}
+			setText.Call(ui.state, ptr("Đang thực hiện…"))
+		}
 		return
 	}
 	ui.busy = true
+	ui.busyAction = action
 	if action != "status" {
 		for _, button := range ui.buttons {
 			enableWindow.Call(button, 0)
@@ -239,6 +253,11 @@ func (ui *clientUI) request(action string, arguments ...string) {
 }
 func (ui *clientUI) complete(r result) {
 	ui.busy = false
+	if queued := ui.pending; queued != nil {
+		ui.pending = nil
+		ui.request(queued.action, queued.arguments...)
+		return
+	}
 	for _, button := range ui.buttons {
 		enableWindow.Call(button, 1)
 	}

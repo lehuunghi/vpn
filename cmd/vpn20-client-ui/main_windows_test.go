@@ -37,3 +37,18 @@ func TestNativeWindowsABI(t *testing.T) {
 		t.Fatal("incorrect Windows ABI structure size")
 	}
 }
+
+func TestUserActionIsQueuedDuringStatusPolling(t *testing.T) {
+	ui := &clientUI{busy: true, busyAction: "status"}
+	args := []string{"C:\\Invites\\device.json"}
+	ui.request("pair", args...)
+	args[0] = "changed"
+	if ui.pending == nil || ui.pending.action != "pair" || ui.pending.arguments[0] != "C:\\Invites\\device.json" {
+		t.Fatal("pair action was lost while status was being refreshed")
+	}
+	// Timer polls cannot replace the pending user action.
+	ui.request("status")
+	if ui.pending == nil || ui.pending.action != "pair" {
+		t.Fatal("timer replaced user action")
+	}
+}

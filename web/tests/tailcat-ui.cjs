@@ -65,6 +65,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     if (process.env.VPN20_UI_SCREENSHOT) await page.screenshot({path: process.env.VPN20_UI_SCREENSHOT.replace(/\.png$/, "-desktop.png"), fullPage: true});
     await page.locator(".workspace-bar").getByRole("button", {name: /^Giao diện:/}).click();
     assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".nav a")).color === getComputedStyle(document.body).color);
     if (process.env.VPN20_UI_SCREENSHOT) await page.screenshot({path: process.env.VPN20_UI_SCREENSHOT.replace(/\.png$/, "-dark.png"), fullPage: true});
     await page.locator(".workspace-bar").getByRole("button", {name: /^Giao diện:/}).click();
     await page.setViewportSize({width: 390, height: 844});

@@ -6,6 +6,8 @@ import android.widget.Button
 import android.widget.TextView
 import android.net.VpnService
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
@@ -30,6 +32,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.regex.Pattern
 
 /** Runs Android framework and packaged JNI code, rather than a JVM mock. */
 @RunWith(AndroidJUnit4::class)
@@ -63,16 +66,19 @@ class StartupTest {
                 descendants(activity.window.decorView).filterIsInstance<Button>()
                     .single { it.text.toString() == "Quét QR để ghép thiết bị" }.performClick()
             }
-            val permission = device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_allow_foreground_only_button")), 5000)
-            permission?.click()
+            if (instrumentation.targetContext.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                val permission = device.wait(Until.findObject(By.res(Pattern.compile(".*:id/permission_allow_(foreground_only_)?button"))), 15000)
+                assertNotNull("Camera permission dialog was not shown", permission)
+                permission.click()
+            }
             var preview = false
-            val deadline = System.currentTimeMillis() + 15000
+            val deadline = System.currentTimeMillis() + 30000
             while (!preview && System.currentTimeMillis() < deadline) {
                 instrumentation.runOnMainSync {
                     val capture = ActivityLifecycleMonitorRegistry.getInstance()
                         .getActivitiesInStage(Stage.RESUMED)
                         .filterIsInstance<com.journeyapps.barcodescanner.CaptureActivity>().firstOrNull()
-                    val view = capture?.findViewById<com.journeyapps.barcodescanner.DecoratedBarcodeView>(com.google.zxing.client.android.R.id.zxing_barcode_scanner)
+                    val view = capture?.findViewById<com.journeyapps.barcodescanner.DecoratedBarcodeView>(R.id.qr_preview)
                     preview = view?.barcodeView?.isPreviewActive == true
                 }
                 if (!preview) Thread.sleep(200)
@@ -118,11 +124,13 @@ class StartupTest {
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
                 shell("dumpsys battery unplug")
-                shell("cmd power set-mode 1")
+                shell("dumpsys battery set status 3")
+                shell("dumpsys battery set level 50")
+                val powerCommand = shell("cmd power set-mode 1")
                 val power = context.getSystemService(PowerManager::class.java)
                 val saving = System.currentTimeMillis() + 10000
                 while (!power.isPowerSaveMode && System.currentTimeMillis() < saving) Thread.sleep(100)
-                assertTrue("Battery Saver was not enabled", power.isPowerSaveMode)
+                assertTrue("Battery Saver was not enabled: $powerCommand", power.isPowerSaveMode)
                 scenario.moveToState(Lifecycle.State.CREATED)
                 UiDevice.getInstance(instrumentation).pressHome()
                 Thread.sleep(1500)
@@ -147,12 +155,14 @@ class StartupTest {
     }
 
     @Test fun coldLaunchAndRecreate() {
+        assertNull(Vault(InstrumentationRegistry.getInstrumentation().targetContext).load())
+        ConnectionState.message = "Chưa kết nối"
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val views = descendants(activity.window.decorView)
                 assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "VPN20 Client" })
                 val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
-                assertTrue(buttons.containsAll(listOf("Kết nối", "Ngắt kết nối", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
+                assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
                 assertTrue("Application icon missing", activity.applicationInfo.icon != 0)
             }
             scenario.recreate()
@@ -196,8 +206,7 @@ class StartupTest {
         val device = UiDevice.getInstance(instrumentation)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                descendants(activity.window.decorView).filterIsInstance<Button>()
-                    .single { it.text.toString() == "Kết nối" }.performClick()
+                activity.authorize()
             }
             if (VpnService.prepare(context) != null) {
                 val consent = device.wait(Until.findObject(By.res("android", "button1")), 10000)

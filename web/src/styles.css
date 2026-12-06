@@ -462,3 +462,4 @@ th, td { padding: 14px 18px; }
   .menu-foot { display: none; }
 }
 @media (max-width: 480px) { .topbar .live-pill { display: none; } }
+.workspace-bar { position: sticky; top: 0; z-index: 20; background: var(--bg); }

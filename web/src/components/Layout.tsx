@@ -46,7 +46,9 @@ export function Layout({ children }: { children: ReactNode }) {
       else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
     };
     document.addEventListener("keydown", onKey);
-    return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", onKey); previous?.focus(); };
+    const onResize = () => { if (window.innerWidth >= 900) setDrawer(false); };
+    window.addEventListener("resize", onResize);
+    return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", onKey); window.removeEventListener("resize", onResize); previous?.focus(); };
   }, [drawer]);
   return <div className="shell">
     <header className="topbar">
