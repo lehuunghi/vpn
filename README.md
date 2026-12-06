@@ -159,9 +159,19 @@ dùng đó. Lệnh dùng cùng cơ sở dữ liệu, không cần khởi động
 
 ## Kết nối thiết bị
 
+Với máy chủ sau NAT/CGNAT, dùng **VPN20 Client**: quản trị viên chọn
+**Thêm thiết bị qua Tailcat** → Android hoặc Windows → tạo mã mời.
+Android quét QR trong app; Windows chọn **Ghép thiết bị** và mở gói mời JSON.
+Xem [hướng dẫn Windows](docs/windows-installers.md) và
+[hướng dẫn Android/Tailcat](docs/tailcat.md). Client dùng split tunnel vào
+mạng VPN và các tuyến LAN được cấp; Internet thông thường giữ mạng hiện tại.
+
+### WireGuard trực tiếp tùy chọn
+
 Dùng ứng dụng WireGuard trên iOS, Android, macOS, Windows, `wg-quick` trên
 Linux hoặc bộ định tuyến hỗ trợ WireGuard. Quét mã QR ở thẻ **Cấu hình** của
-thiết bị, hoặc tải tệp `.conf`.
+thiết bị, hoặc tải tệp `.conf`. Luồng này cần endpoint WireGuard truy cập
+được từ máy khách; dùng mã mời VPN20 Client khi kết nối qua Tailcat.
 
 Linux mặc định gửi toàn bộ lưu lượng qua VPN; Windows mặc định chỉ tuyến VPN và giữ DNS/Internet hiện tại của client. Để định tuyến một phần, đổi
 **AllowedIPs** thành mạng VPN hoặc mạng cần truy cập.

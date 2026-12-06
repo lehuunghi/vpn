@@ -19,7 +19,8 @@ không phải bộ cài Tailcat đầy đủ 1.5.0-preview.1 này.
 | Linux có Docker Engine + Compose v2 | Docker Compose | Cách triển khai container chuẩn; giữ volume `/data` |
 | Alpine Linux, NAS hoặc hệ không có systemd | Docker/Compose | Cần kernel/capability và kiến trúc được image hỗ trợ; tham khảo nhà cung cấp NAS |
 | macOS hoặc Windows Docker Desktop/WSL2 | Docker Linux trong VM/WSL2 | Mạng UDP đi qua VM/NAT; để làm máy chủ ổn định nên dùng Linux VM hoặc bản Windows trực tiếp |
-| Điện thoại, macOS, Linux, Windows dùng để kết nối | Ứng dụng WireGuard client | Quét QR hoặc nhập `.conf`; không cần chạy VPN20 trên mỗi client |
+| Android/Windows kết nối qua Tailcat | VPN20 Client | Android quét QR mời; Windows nhập gói mời JSON; không cần cài WireGuard riêng |
+| iOS, macOS, Linux, Android/Windows kết nối WireGuard trực tiếp | Ứng dụng WireGuard client | Quét QR cấu hình hoặc nhập `.conf`; cần endpoint truy cập được |
 
 Bộ cài Windows ARM64 không được cung cấp. Windows 7/8/8.1 và Server 2012/R2
 không đáp ứng phiên bản Go hiện tại. Docker/Linux vẫn giữ hỗ trợ amd64 và arm64.
@@ -52,7 +53,11 @@ HTTP bằng IP LAN vẫn dùng để thiết lập/khôi phục; không cần c�
 6. Tắt sleep/hibernate trên máy cần tiếp nhận VPN liên tục. Đồng bộ giờ hệ
    thống để bắt tay WireGuard, 2FA và kiểm tra chứng chỉ hoạt động đúng.
 
-## Windows: cài trực tiếp
+## Windows: bộ cài Server cũ và kết nối WireGuard trực tiếp
+
+Các tên file bên dưới dành cho dòng bộ cài Server cũ. Với bản Tailcat
+**1.5.0-preview.1**, dùng file `VPN20-Server-…-setup.exe` và
+`VPN20-Client-…-setup.exe` theo [hướng dẫn Windows đầy đủ](windows-installers.md).
 
 1. Mở [Releases](https://github.com/lehuunghi/vpn/releases), chọn bản Windows
    mới nhất có gói phù hợp:
