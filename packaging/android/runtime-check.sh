@@ -71,3 +71,18 @@ PY
 adb push "$work/invite.json" /data/local/tmp/vpn20-invite.json > /dev/null
 cd android
 bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' connectedDebugAndroidTest
+for attempt in {1..20}; do
+  curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/peers > "$work/peers.json"
+  if python3 - "$work/peers.json" <<'PY'
+import json,sys
+peers=json.load(open(sys.argv[1]))
+assert len(peers)==1, 'Expected one enrolled Android peer'
+live=peers[0]['live']
+if min(live['rx'],live['tx']) < 20000: sys.exit(1)
+print('Verified encrypted WireGuard traffic: rx=%d tx=%d bytes' % (live['rx'],live['tx']))
+PY
+  then exit 0; fi
+  sleep 0.5
+done
+echo 'LAN echo did not produce expected encrypted peer byte counters' >&2
+exit 1

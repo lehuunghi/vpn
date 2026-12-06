@@ -26,11 +26,11 @@ jobs:
           - api: 36
             target: google_apis
             pages: 4096
-          - api: 37
+          - api: '37.0'
             target: google_apis
             pages: 4096
             ram: 4096M
-          - api: 37
+          - api: '37.2'
             target: google_apis_ps16k
             pages: 16384
             ram: 4096M
@@ -72,6 +72,7 @@ jobs:
           arch: x86_64
           target: ${{ matrix.target }}
           ram-size: ${{ matrix.ram || '2048M' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -prop dalvik.vm.usejit=false
           disable-animations: true
           script: bash packaging/android/runtime-check.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
