@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-runtime-${{ github.ref }}
+  group: android-runtime-v2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   runtime:

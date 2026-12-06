@@ -1,5 +1,5 @@
 param(
- [string]$Version='1.5.0-preview.1',
+ [string]$Version='1.5.1',
  [string]$InnoCompiler=$env:VPN20_ISCC,
  [switch]$BuildOnly
 )
