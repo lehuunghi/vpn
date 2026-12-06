@@ -158,6 +158,7 @@ class MainActivity : Activity() {
         if (prepare != null) startActivityForResult(prepare, 20) else startVPN()
     }
     private fun startVPN() {
+        ConnectionState.message = "Đang kết nối…"
         val request = Intent(this, VPN20Service::class.java).setAction("connect")
         invite?.let { request.putExtra("invite", it) }; invite = null
         try { startForegroundService(request) } catch (_: Exception) { ConnectionState.message = "Không khởi động được VPN. Kiểm tra quyền VPN và chạy nền." }

@@ -137,6 +137,17 @@ class StartupTest {
                 assertTrue("Closing UI stopped VPN service", ConnectionState.serviceRunning)
                 assertLAN()
                 scenario.moveToState(Lifecycle.State.RESUMED)
+                // A later Connect must win over an earlier asynchronous Stop.
+                scenario.onActivity { activity ->
+                    val buttons = descendants(activity.window.decorView).filterIsInstance<Button>()
+                    buttons.single { it.text.toString() == "Ngắt kết nối" }.performClick()
+                    buttons.single { it.text.toString() == "Kết nối" }.performClick()
+                }
+                val reconnected = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < reconnected && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
+                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                assertTrue("Latest Connect lost reconnect preference", BackgroundPrefs(context).wanted)
+                assertLAN()
             } finally {
                 shell("cmd power set-mode 0")
                 shell("dumpsys battery reset")

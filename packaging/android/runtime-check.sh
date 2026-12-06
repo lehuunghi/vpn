@@ -82,7 +82,7 @@ import json,sys
 peers=json.load(open(sys.argv[1]))
 assert len(peers)==1, 'Expected one enrolled Android peer'
 live=peers[0]['live']
-if min(live['rx'],live['tx']) < 40000: sys.exit(1)
+if min(live['rx'],live['tx']) < 60000: sys.exit(1)
 print('Verified encrypted WireGuard traffic: rx=%d tx=%d bytes' % (live['rx'],live['tx']))
 PY
   then exit 0; fi

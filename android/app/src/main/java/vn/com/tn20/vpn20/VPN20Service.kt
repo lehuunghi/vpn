@@ -83,11 +83,15 @@ class VPN20Service : VpnService() {
         if (intent?.action == "disconnect") {
             BackgroundPrefs(this).wanted = false
             wanted = false
-            worker.execute { shutdownTunnel(); status = "Đã ngắt kết nối"; stopSelf() }
+            worker.execute {
+                if (destroyed || requestID != requests.get()) return@execute
+                wanted = false; BackgroundPrefs(this).wanted = false
+                shutdownTunnel(); status = "Đã ngắt kết nối"; stopSelfResult(startId)
+            }
             return START_NOT_STICKY
         }
         if ((intent == null || intent.action == "resume") && (!BackgroundPrefs(this).wanted || VpnService.prepare(this) != null)) {
-            stopSelf()
+            stopSelfResult(startId)
             return START_NOT_STICKY
         }
         wanted = true
@@ -121,7 +125,7 @@ class VPN20Service : VpnService() {
                 BackgroundPrefs(this).wanted = false
                 wanted = false; shutdownTunnel()
                 status = "Không ghép/kết nối được. Kiểm tra Internet, quyền VPN hoặc tạo mã mời mới."
-                stopSelf()
+                stopSelfResult(startId)
             }
         }
         return START_STICKY
