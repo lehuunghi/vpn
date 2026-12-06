@@ -37,6 +37,7 @@ chính thức. Chỉ tải từ repo này và kiểm tra SHA-256.
 - [Windows Server và Client](docs/windows-installers.md)
 - [Android, kiến trúc Tailcat và build APK release](docs/tailcat.md)
 - [Truy cập LAN, ping và Remote Desktop](docs/lan-access.md)
+- [Sửa lỗi LAN chậm và kiểm thử 1.5.3](docs/lan-test-results-1.5.3.md)
 - [MTU và hiệu năng](docs/performance.md)
 - [Kết quả kiểm thử và giới hạn thực tế](docs/tailcat-test-results.md)
 
