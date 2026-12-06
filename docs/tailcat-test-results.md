@@ -45,6 +45,23 @@ Gradle 8.11.1, Android SDK 35, NDK 27.2.12479018.
   và TCP LAN vẫn truyền đúng. Không dựa vào trạng thái socket loopback để kết luận.
 - Tắt peer chặn gói trong flow đã mở và từ chối kết nối lại; bật lại cho phép
   dùng cùng danh tính.
+- Bổ sung kiểm tra client chỉ Ping Tailcat, chưa mở flow UDP: tắt peer cũng
+  xóa danh tính đó khỏi danh sách peer Tailcat trong vòng một giây.
+
+## Xác nhận GitHub CI
+
+Bản cơ sở `e88988892ed2db8327a59ea5298a42842db8f496` đã hoàn tất thành công:
+
+- [CI Linux/Docker](https://github.com/lehuunghi/vpn/actions/runs/47624526310):
+  web, Go vet, toàn bộ test Go trên Linux, test ép DERP, race detector cho
+  store/framer, govulncheck, Chromium, Docker image build và kiểm tra thay thế/
+  rollback container.
+- [Android/Windows Client](https://github.com/lehuunghi/vpn/actions/runs/47624526320):
+  build APK ARM64 từ script và kiểm tra DPAPI/build Windows Client.
+
+Bản sửa thu hồi phiên Tailcat rỗi được bổ sung sau đó và đã chạy lại các test
+đường trực tiếp, WireGuard/LAN và khởi động lại/thu hồi danh tính tại máy này.
+Xem lịch sử Actions trên nhánh để biết kết quả CI của commit mới nhất.
 
 ## Windows Client và giao diện
 
@@ -68,10 +85,9 @@ Gradle 8.11.1, Android SDK 35, NDK 27.2.12479018.
   xác nhận cấu hình không chứa route Internet và lọc prefix riêng đúng.
 - Chưa cài dịch vụ Windows Client vào SCM hoặc chạy WireGuard tunnel service
   trên máy người dùng; executable hiện là bản preview chưa ký Authenticode.
-- Môi trường không có Docker CLI/daemon để build/chạy container. Có Compose
-  riêng không publish UDP và đã kiểm tra đường build Go Linux; CI Docker và
-  CI Android/Linux được bổ sung nhưng chưa coi là đã chạy chỉ vì có workflow.
-- Chưa chạy race detector tại máy này; đã thêm job race cho store/framer trên CI Linux.
+- Máy làm việc không có Docker CLI/daemon; image build và cập nhật/rollback
+  đã chạy trên GitHub CI. Chưa thử Tailcat trong container với LAN thật sau CGNAT.
+- Race detector không chạy tại máy Windows này; job race store/framer đã qua trên CI Linux.
 
 Đây là bản thử nghiệm có APK build được và kiểm thử tự động dọc luồng. Chỉ
 đánh dấu sẵn sàng triển khai rộng sau khi hoàn thành các kiểm tra thiết bị và

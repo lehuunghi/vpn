@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lehuunghi/vpn/internal/engine"
 	"github.com/lehuunghi/vpn/internal/tailtransport"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"github.com/lehuunghi/vpn/mobile"
@@ -272,6 +273,18 @@ func TestTailcatIdentitySurvivesRestart(t *testing.T) {
 		}
 	}
 	var originalVPN, originalEnrollment string
+	idleIdentity := key.NewNode()
+	wgPrivate, err := wg.GeneratePrivateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	idlePeer, err := eng.CreatePeer(t.Context(), engine.PeerInput{Name: "Idle device", PublicKey: wgPrivate.PublicKey().String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = eng.Store().BindTailcatDevice(t.Context(), idleIdentity.Public().String(), idlePeer.ID); err != nil {
+		t.Fatal(err)
+	}
 	for attempt := 0; attempt < 2; attempt++ {
 		ctx, cancel := context.WithCancel(t.Context())
 		s := New(eng.Config(), eng, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -283,6 +296,36 @@ func TestTailcatIdentitySurvivesRestart(t *testing.T) {
 		vpn, enrollment := string(s.tailcat.data.TailcatAddr()), string(s.tailcat.enroll.TailcatAddr())
 		if attempt == 0 {
 			originalVPN, originalEnrollment = vpn, enrollment
+			idle := &tailcat.Client{Server: tailcat.Addr(vpn), Key: idleIdentity, Logf: func(string, ...any) {}}
+			pingCtx, pingCancel := context.WithTimeout(ctx, 10*time.Second)
+			_, err = idle.Ping(pingCtx)
+			pingCancel()
+			if err != nil {
+				idle.Close()
+				cancel()
+				s.tailcat.close()
+				t.Fatal("idle client failed to connect")
+			}
+			if _, err = eng.SetEnabled(ctx, idlePeer.ID, false); err != nil {
+				idle.Close()
+				cancel()
+				s.tailcat.close()
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(3 * time.Second)
+			for time.Now().Before(deadline) {
+				if _, present := s.tailcat.data.Status().Peer[idleIdentity.Public()]; !present {
+					break
+				}
+				time.Sleep(25 * time.Millisecond)
+			}
+			_, present := s.tailcat.data.Status().Peer[idleIdentity.Public()]
+			idle.Close()
+			if present {
+				cancel()
+				s.tailcat.close()
+				t.Fatal("idle Tailcat identity survived revocation")
+			}
 		} else if vpn != originalVPN || enrollment != originalEnrollment {
 			cancel()
 			s.tailcat.close()

@@ -185,16 +185,18 @@ func (s *Server) startTailcat(ctx context.Context) error {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				t.mu.Lock()
-				for k, flows := range t.flows {
+				// Include admitted peers with no active UDP flow. Revocation
+				// must remove the Tailcat identity even for an idle client.
+				for k := range t.data.Status().Peer {
 					if !s.eng.Store().TailcatAllowed(ctx, k.String()) {
-						for c := range flows {
+						t.mu.Lock()
+						for c := range t.flows[k] {
 							c.Close()
 						}
+						t.mu.Unlock()
 						t.data.DisconnectClient(k)
 					}
 				}
-				t.mu.Unlock()
 			}
 		}
 	}()
