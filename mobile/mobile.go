@@ -38,7 +38,7 @@ func Enroll(inviteJSON, wireGuardPublicKey, identity string) (string, error) {
 		Platform  string    `json:"platform"`
 		ExpiresAt time.Time `json:"expiresAt"`
 	}
-	if len(inviteJSON) > 8192 || json.Unmarshal([]byte(inviteJSON), &invite) != nil || invite.Version != 1 || time.Now().After(invite.ExpiresAt) || (invite.Platform != "android" && invite.Platform != "windows") {
+	if len(inviteJSON) > 8192 || json.Unmarshal([]byte(inviteJSON), &invite) != nil || invite.Version != 1 || time.Now().After(invite.ExpiresAt) || (invite.Platform != "client" && invite.Platform != "android" && invite.Platform != "windows") {
 		return "", errors.New("mã mời hết hạn hoặc không hợp lệ")
 	}
 	c, err := newClient(invite.Address, identity)

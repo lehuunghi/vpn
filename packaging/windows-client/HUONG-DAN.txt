@@ -1,10 +1,10 @@
-VPN20 Client 1.5.1 — Windows x64
+VPN20 Client 1.5.2 — Windows x64
 
 VPN20 chỉ kết nối qua Tailcat. Không cần tài khoản Tailscale, VPS, tên miền,
 mở cổng router hoặc tự cài WireGuard. Runtime VPN nội bộ đã được đóng gói.
 
 1. Cài VPN20 Server trên máy có LAN cần truy cập.
-2. Trên Server: Thiết bị → Thêm thiết bị qua Tailcat → Windows → Tạo mã mời.
+2. Trên Server: Thiết bị → Thêm thiết bị → Tạo mã mời.
 3. Tải gói mời JSON. Mở VPN20 Client từ shortcut mới, đồng ý UAC.
 4. Bấm Ghép thiết bị, chọn gói mời còn hạn. App tự tạo khóa và kết nối.
 
@@ -21,4 +21,4 @@ thu hồi thiết bị trên Server trước khi xóa dữ liệu cục bộ.
 
 Hai setup Windows chưa ký chứng thư Authenticode VPN20. Runtime/driver giữ
 chữ ký chính thức. Chỉ tải từ GitHub và kiểm tra SHA-256.
-https://github.com/lehuunghi/vpn/releases/tag/v1.5.1
+https://github.com/lehuunghi/vpn/releases/tag/v1.5.2

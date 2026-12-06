@@ -1,15 +1,15 @@
-# VPN20 1.5.1 — Windows Server và Client
+# VPN20 1.5.2 — Windows Server và Client
 
 Dành cho Windows 10/11 và Windows Server Intel/AMD 64 bit. Chỉ dùng Tailcat;
 không cần tài khoản Tailscale, mở cổng router hoặc tự cài WireGuard.
 
 ## Tải bộ cài
 
-- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.1/VPN20-Server-1.5.1-windows-x64-setup.exe)
-- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.1/VPN20-Client-1.5.1-windows-x64-setup.exe)
-- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.1)
+- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.2/VPN20-Server-1.5.2-windows-x64-setup.exe)
+- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.2/VPN20-Client-1.5.2-windows-x64-setup.exe)
+- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.2)
 
-File `VPN20-1.5.1-windows-x64-setup.exe` trên trang phát hành là bản sao
+File `VPN20-1.5.2-windows-x64-setup.exe` trên trang phát hành là bản sao
 nguyên byte của bộ cài Server, giữ tương thích trình cập nhật bản cũ.
 Máy khách dùng file có tên `VPN20-Client`.
 
@@ -18,7 +18,7 @@ Máy khách dùng file có tên `VPN20-Client`.
 1. Chạy bộ cài Server bằng quyền Administrator.
 2. Mở `http://127.0.0.1:51821` hoặc IP LAN của máy chủ, tạo tài khoản quản trị.
 3. Trong Cài đặt, thêm mạng VPN và LAN riêng, ví dụ `10.8.0.0/24,192.168.1.0/24`.
-4. Thiết bị → Thêm thiết bị qua Tailcat → chọn Android/Windows → Tạo mã mời.
+4. Thiết bị → Thêm thiết bị → nhập tên thiết bị → Tạo mã mời.
 5. Windows tải gói mời JSON; Android quét QR trong VPN20 Client. Mã dùng một
    lần trong 10 phút. Không gửi QR/gói mời công khai.
 
@@ -29,7 +29,7 @@ WireGuard nhận dữ liệu nội bộ từ cầu Tailcat. Không forward UDP 5
 ## Máy khách
 
 1. Chạy bộ cài Client và mở VPN20 Client từ Desktop/Start Menu.
-2. Đồng ý UAC; bấm Ghép thiết bị rồi chọn gói mời Windows còn hạn.
+2. Đồng ý UAC; bấm Ghép thiết bị rồi chọn gói mời còn hạn.
 3. App tự tạo khóa, ghép và kết nối. Các lần sau bấm Kết nối/Ngắt kết nối.
 4. Đã kết nối · Trực tiếp hoặc Qua relay cần cả Tailcat và bắt tay VPN thành công.
 
@@ -39,7 +39,7 @@ nằm trong thư mục cài Client; profile chỉ trỏ cầu loopback `127.0.0.
 Chỉ mạng VPN/LAN đi qua tunnel; Internet thông thường giữ mạng hiện tại.
 
 Giao diện được mở bằng `vpn20-client-ui.exe` với Windows GUI subsystem.
-PowerShell giao diện và các lệnh trạng thái chạy không có console; không có
+Cửa sổ native được tạo trực tiếp, không chạy script PowerShell; không có
 cửa sổ CMD đi kèm. UAC vẫn xuất hiện khi cần quyền quản trị.
 
 ## Nâng cấp và dữ liệu
@@ -59,7 +59,7 @@ thiết bị trên Server trước khi xóa hẳn dữ liệu. Không sao chép 
 
 ## Lỗi thường gặp
 
-- Mã mời hết hạn/đã dùng: tạo mã mới đúng nền tảng.
+- Mã mời hết hạn/đã dùng: tạo mã mới.
 - Đang kết nối lại: kiểm tra Internet hai đầu, Server và quyền thiết bị.
 - LAN không truy cập được: kiểm tra tuyến LAN và firewall dịch vụ đích; tránh trùng subnet.
 - Server không khởi động: xem `%ProgramData%\VPN20\install-error.txt` và `vpn20.log`.

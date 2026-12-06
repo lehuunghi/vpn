@@ -236,9 +236,12 @@ func (s *Server) handleTailcatInvite(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	if in.Platform == "" {
+		in.Platform = "client"
+	}
 	token, expires, err := s.eng.Store().NewTailcatInvite(r.Context(), in.Platform, strings.TrimSpace(in.Name), 10*time.Minute)
 	if err != nil {
-		writeError(w, 400, "Không tạo được mã mời; kiểm tra tên và nền tảng.")
+		writeError(w, 400, "Không tạo được mã mời; kiểm tra tên thiết bị.")
 		return
 	}
 	i := tailcatInvite{1, string(s.tailcat.enroll.TailcatAddr()), token, in.Platform, expires}

@@ -1,4 +1,4 @@
-# Cài đặt VPN20 1.5.1 — Tailcat duy nhất
+# Cài đặt VPN20 1.5.2 — Tailcat duy nhất
 
 VPN20 Server và VPN20 Client kết nối qua Tailcat. WireGuard chỉ là lớp mã hóa
 nội bộ. Không mở UDP WireGuard, không có tệp cấu hình trực tiếp để phát cho
@@ -12,15 +12,15 @@ runtime/driver cần thiết. Dashboard quản trị mặc định ở cổng TC
 
 ## Linux
 
-Tải `VPN20-1.5.1-linux-amd64.tar.gz` hoặc `VPN20-1.5.1-linux-arm64.tar.gz` tại
-[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.5.1).
+Tải `VPN20-1.5.2-linux-amd64.tar.gz` hoặc `VPN20-1.5.2-linux-arm64.tar.gz` tại
+[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.5.2).
 Cần systemd, root, nftables và hỗ trợ WireGuard trong kernel; nếu kernel không
 hỗ trợ, cài wireguard-go để dùng backend userspace.
 
 Trong checkout mã nguồn:
 
 ```sh
-sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.5.1-linux-amd64.tar.gz
+sudo bash packaging/linux/install.sh --archive /duong-dan/VPN20-1.5.2-linux-amd64.tar.gz
 ```
 
 Dữ liệu trong `/var/lib/vpn20`, cấu hình dịch vụ trong `/etc/vpn20/vpn20.env`.
@@ -42,7 +42,7 @@ ra Internet. Docker cần `NET_ADMIN` và nftables trong image để giới hạ
 
 1. Mở dashboard bằng localhost/IP LAN và tạo quản trị viên; không cần nhập IP công khai.
 2. Cài đặt → các tuyến LAN: khai báo mạng VPN và LAN riêng cần truy cập.
-3. Thiết bị → Thêm thiết bị qua Tailcat → Android/Windows → Tạo mã mời.
+3. Thiết bị → Thêm thiết bị → Tạo mã mời.
 4. Android dùng [APK release](tailcat.md), quét QR và cấp quyền VPN.
    Windows mở gói mời JSON trong VPN20 Client.
 5. Mã mời hết hạn sau 10 phút và chỉ dùng một lần. Thu hồi thiết bị bằng nút

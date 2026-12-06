@@ -415,3 +415,14 @@ pre.config { background: var(--bg-sunken); border: 1px solid var(--line); border
 .segmented button { border: 0; background: var(--bg-elev); padding: 5px 10px; cursor: pointer; color: var(--fg-muted); font-size: 12.5px; }
 .segmented button + button { border-left: 1px solid var(--line); }
 .segmented button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.device-invite { padding: 20px; margin-bottom: 20px; }
+.device-invite-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.device-invite-row h2 { margin: 0 12px 0 0; flex-shrink: 0; }
+.device-invite-row label, .device-invite-row button { flex-shrink: 0; }
+.device-invite-row input { flex: 1; min-width: 100px; }
+@media (max-width: 700px) {
+  .device-invite-row { flex-wrap: wrap; }
+  .device-invite-row h2 { width: 100%; margin: 0 0 8px; }
+  .device-invite-row input { flex-basis: 60%; }
+}

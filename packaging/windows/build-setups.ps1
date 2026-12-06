@@ -1,5 +1,5 @@
 param(
- [string]$Version='1.5.1',
+ [string]$Version='1.5.2',
  [string]$InnoCompiler=$env:VPN20_ISCC,
  [switch]$BuildOnly
 )
@@ -92,10 +92,9 @@ try {
  [IO.File]::WriteAllText("$server/Enable-VPN20-PeerAccess.ps1",$helper,[Text.UTF8Encoding]::new($true))
  Copy-Item -Force packaging/windows-client/HUONG-DAN.txt "$client/HUONG-DAN.txt"
  Get-ChildItem -LiteralPath $server,$client -Recurse -File | ForEach-Object { $_.IsReadOnly=$false }
- $gui=[IO.File]::ReadAllText((Join-Path $root 'packaging/windows-client/VPN20-Client.ps1'))
- [IO.File]::WriteAllText("$client/VPN20-Client.ps1",$gui,[Text.UTF8Encoding]::new($true))
- & "$env:WINDIR/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -STA -File "$client/VPN20-Client.ps1" -SelfTest
- if($LASTEXITCODE){throw 'Client GUI check failed'}
+ # The native GUI has no PowerShell script dependency. Remove a stale staged
+ # script from an earlier build rather than including it in the new installer.
+ if(Test-Path -LiteralPath "$client/VPN20-Client.ps1"){Remove-Item -LiteralPath "$client/VPN20-Client.ps1" -Force}
  & "$PSScriptRoot/prepare-signing.ps1" -Required:($env:VPN20_REQUIRE_SIGNING -eq 'true')
  $serverArgs=@("/DVersion=$Version",'/DArchitecture=x64','/DTailcatBuild=1',"/DSourceDir=$server","/DOutputDir=$out")
  $clientArgs=@("/DVersion=$Version","/DSourceDir=$client","/DOutputDir=$out")

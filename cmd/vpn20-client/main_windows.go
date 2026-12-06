@@ -73,8 +73,8 @@ func pair(invitePath string) error {
 	var invite struct {
 		Platform string `json:"platform"`
 	}
-	if json.Unmarshal(b, &invite) != nil || invite.Platform != "windows" {
-		return errors.New("a Windows invitation package is required")
+	if json.Unmarshal(b, &invite) != nil || (invite.Platform != "client" && invite.Platform != "windows") {
+		return errors.New("a VPN20 invitation package is required")
 	}
 	identity := mobile.NewIdentity()
 	private, err := wg.GeneratePrivateKey()

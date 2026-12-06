@@ -22,8 +22,8 @@ CREATE TABLE IF NOT EXISTS tailcat_devices (
 );`
 
 func (s *Store) NewTailcatInvite(ctx context.Context, platform, name string, ttl time.Duration) (string, time.Time, error) {
-	if platform != "android" && platform != "windows" {
-		return "", time.Time{}, errors.New("chọn Android hoặc Windows")
+	if platform != "client" && platform != "android" && platform != "windows" {
+		return "", time.Time{}, errors.New("loại mã mời không hợp lệ")
 	}
 	if name == "" || len(name) > 64 || ttl < time.Minute || ttl > 15*time.Minute {
 		return "", time.Time{}, errors.New("tên hoặc thời hạn mã mời không hợp lệ")

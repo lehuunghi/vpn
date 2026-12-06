@@ -1,0 +1,39 @@
+//go:build windows
+
+package main
+
+import (
+	"strings"
+	"testing"
+	"unsafe"
+)
+
+func TestStatusRequiresBridgeAndTransport(t *testing.T) {
+	for _, tc := range []struct {
+		status clientStatus
+		want   string
+	}{
+		{clientStatus{}, "Dịch vụ chưa chạy"},
+		{clientStatus{BridgeRunning: true}, "Chưa ghép thiết bị"},
+		{clientStatus{BridgeRunning: true, Paired: true}, "Đã ngắt kết nối"},
+		{clientStatus{BridgeRunning: true, Paired: true, WireGuardRunning: true}, "Đang kết nối lại"},
+		{clientStatus{BridgeRunning: true, Paired: true, WireGuardRunning: true, Connected: true, Path: "direct"}, "Đã kết nối · Trực tiếp"},
+		{clientStatus{BridgeRunning: true, Paired: true, WireGuardRunning: true, Connected: true, Path: "relay"}, "Đã kết nối · Qua relay"},
+		{clientStatus{BridgeRunning: true, Paired: true, WireGuardRunning: true, Connected: true, Path: "disconnected"}, "Đang kết nối lại"},
+	} {
+		title, _ := statusText(tc.status)
+		if !strings.HasPrefix(title, tc.want) {
+			t.Fatalf("status %+v: %s", tc.status, title)
+		}
+	}
+}
+
+func TestNativeWindowsABI(t *testing.T) {
+	// These structures cross Win32 ABI boundaries in the x64 installer.
+	if unsafe.Sizeof(uintptr(0)) != 8 {
+		t.Skip("x64 installer ABI")
+	}
+	if unsafe.Sizeof(windowClass{}) != 80 || unsafe.Sizeof(message{}) != 48 || unsafe.Sizeof(openFileName{}) != 152 {
+		t.Fatal("incorrect Windows ABI structure size")
+	}
+}

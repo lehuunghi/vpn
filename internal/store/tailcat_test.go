@@ -63,6 +63,26 @@ func TestTailcatInviteLifecycle(t *testing.T) {
 	}
 }
 
+func TestUniversalTailcatInvite(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "vpn20.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	token, _, err := s.NewTailcatInvite(ctx, "client", "Laptop", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := s.ConsumeTailcatInvite(ctx, token, "client")
+	if err != nil || name != "Laptop" {
+		t.Fatalf("universal invitation: %s %v", name, err)
+	}
+	if _, err := s.ConsumeTailcatInvite(ctx, token, "client"); err != ErrInvite {
+		t.Fatal("universal invitation reused")
+	}
+}
+
 func TestTailcatBindingPersistenceAndRevoke(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vpn20.db")
 	ctx := context.Background()

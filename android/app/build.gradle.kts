@@ -7,8 +7,8 @@ android {
         applicationId = "vn.com.tn20.vpn20"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.5.1"
+        versionCode = 3
+        versionName = "1.5.2"
         ndk { abiFilters += (providers.gradleProperty("vpn20Abis").orNull ?: "arm64-v8a").split(',') }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,6 +48,9 @@ dependencies {
     implementation(files("libs/tailcat.aar"))
     implementation("com.wireguard.android:tunnel:1.0.20260102")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // CaptureManager needs ContextCompat/ActivityCompat at runtime before
+    // requesting CAMERA; ZXing's published dependency metadata omits them.
+    implementation("androidx.core:core:1.15.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

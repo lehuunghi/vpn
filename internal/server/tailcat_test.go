@@ -81,11 +81,11 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.tailcat.close()
-	token, expires, err := eng.Store().NewTailcatInvite(ctx, "android", "Phone", time.Minute)
+	token, expires, err := eng.Store().NewTailcatInvite(ctx, "client", "Phone", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
-	inv, _ := json.Marshal(tailcatInvite{1, string(s.tailcat.enroll.TailcatAddr()), token, "android", expires})
+	inv, _ := json.Marshal(tailcatInvite{1, string(s.tailcat.enroll.TailcatAddr()), token, "client", expires})
 	priv, err := wg.GeneratePrivateKey()
 	if err != nil {
 		t.Fatal(err)

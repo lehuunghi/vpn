@@ -11,14 +11,12 @@ try{
  if($p.ExitCode -ne 0){throw "Client setup failed: $($p.ExitCode)"};$installed=$true
  $service=Get-CimInstance Win32_Service -Filter "Name='VPN20Client'"
  if($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or $service.StartName -ne 'LocalSystem'){throw 'Bridge is not an automatic running service'}
- foreach($f in @('vpn20-client.exe','vpn20-client-ui.exe','VPN20-Client.ps1','WireGuard/wireguard.exe','WireGuard/wg.exe')){if(!(Test-Path (Join-Path $app $f))){throw "Missing $f"}}
+ foreach($f in @('vpn20-client.exe','vpn20-client-ui.exe','WireGuard/wireguard.exe','WireGuard/wg.exe')){if(!(Test-Path (Join-Path $app $f))){throw "Missing $f"}}
  $status=& "$app/vpn20-client.exe" status | ConvertFrom-Json
  if($LASTEXITCODE -ne 0 -or $status.paired -or !$status.bridgeRunning -or $status.connected){throw 'Unpaired service state incorrect'}
  $acl=Get-Acl -LiteralPath $data
  foreach($ace in $acl.Access){if($ace.AccessControlType -eq 'Allow' -and $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -in @('S-1-1-0','S-1-5-11','S-1-5-32-545')){throw 'Private data ACL is too broad'}}
  Write-Host 'Client: installed GUI check'
- & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "$app/VPN20-Client.ps1" -SelfTest
- if($LASTEXITCODE){throw 'Installed GUI check failed'}
  $gui=Start-Process -FilePath "$app/vpn20-client-ui.exe" -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
  if($gui.ExitCode){throw 'Console-free GUI launcher check failed'}
  Write-Host 'Client: installed encrypted LAN traffic'

@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ChevronDown, LogOut, Shield } from "lucide-react";
 import { useAuth } from "../state";
-import { ThemeSwitch } from "./ThemeSwitch";
 import { Legal } from "./Legal";
 import { roleLabel } from "../locale";
 
 // The signed-in user: avatar button that opens a small menu with the
-// account page, the theme switch and sign out. `placement` says which way
+// account page and sign out. `placement` says which way
 // the menu opens; the sidebar footer opens upward, the top bar downward.
 export function UserMenu({ placement, showName = false }: { placement: "up" | "down"; showName?: boolean }) {
   const { me, signOut } = useAuth();
@@ -62,10 +61,6 @@ export function UserMenu({ placement, showName = false }: { placement: "up" | "d
           <Link href="/account" role="menuitem" className="menu-item" onClick={() => setOpen(false)}>
             <Shield size={16} /> Tài khoản &amp; bảo mật
           </Link>
-          <div className="menu-row">
-            <span className="menu-label">Giao diện</span>
-            <ThemeSwitch icons={false} />
-          </div>
           <button type="button" role="menuitem" className="menu-item" onClick={() => void signOut()}>
             <LogOut size={16} /> Đăng xuất
           </button>

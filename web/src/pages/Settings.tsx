@@ -3,7 +3,7 @@ import { api, type Settings } from "../api";
 import { errorMessage, useAuth, useLive, useToast } from "../state";
 import { Check, Field } from "../components/ui";
 import { Updater } from "../components/Updater";
-import { TailcatStatus } from "../components/Tailcat";
+
 
 export function SettingsPage() {
   const { me } = useAuth();
@@ -50,7 +50,6 @@ export function SettingsPage() {
       <form onSubmit={submit} className="stack">
         {error && <div className="error">{error}</div>}
         {readOnly && <div className="notice">Bạn có vai trò chỉ xem nên không thể chỉnh sửa cài đặt.</div>}
-        <div className="notice">VPN20 chỉ kết nối qua Tailcat. Thêm thiết bị bằng mã mời Android hoặc Windows; không cần tên miền, mở cổng router hoặc tài khoản Tailscale.</div>
         <div className="card">
           <div className="card-head">
             <h2>Mặc định cho thiết bị</h2>
@@ -93,7 +92,6 @@ export function SettingsPage() {
           </div>
         )}
       </form>
-      {!readOnly && <TailcatStatus />}
       {!readOnly && <Updater />}
     </>
   );

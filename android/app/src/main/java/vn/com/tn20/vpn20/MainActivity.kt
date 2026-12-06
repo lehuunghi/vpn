@@ -28,7 +28,7 @@ class MainActivity : Activity() {
         layout.addView(status)
         layout.addView(Button(this).apply { text = "Quét QR để ghép thiết bị"; setOnClickListener {
             IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setPrompt("Quét mã mời Android từ quản trị VPN20").setBeepEnabled(false).initiateScan()
+                .setPrompt("Quét mã mời từ quản trị VPN20").setBeepEnabled(false).initiateScan()
         } })
         layout.addView(Button(this).apply { text = "Kết nối"; setOnClickListener { invite = null; authorize() } })
         layout.addView(Button(this).apply { text = "Ngắt kết nối"; setOnClickListener {
@@ -54,9 +54,9 @@ class MainActivity : Activity() {
     internal fun acceptInvite(contents: String) {
             try {
                 val qr = org.json.JSONObject(contents)
-                require(qr.getInt("version") == 1 && qr.getString("platform") == "android" && contents.length < 8192)
+                require(qr.getInt("version") == 1 && qr.getString("platform") in listOf("client", "android") && contents.length < 8192)
                 invite = contents; authorize()
-            } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời Android VPN20 hợp lệ." }
+            } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời VPN20 hợp lệ." }
     }
     override fun onResume() { super.onResume(); handler.post(refresh) }
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
