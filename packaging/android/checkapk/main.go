@@ -28,6 +28,9 @@ func verify(path string) error {
 			return fmt.Errorf("unexpected native library path: %s", entry.Name)
 		}
 		libraries[entry.Name], abis[parts[1]] = true, true
+		if parts[2] == "libwg-go.so" {
+			return fmt.Errorf("second Go runtime is forbidden: %s", entry.Name)
+		}
 		r, err := entry.Open()
 		if err != nil {
 			return err
@@ -60,7 +63,7 @@ func verify(path string) error {
 		return fmt.Errorf("APK contains no native libraries")
 	}
 	for abi := range abis {
-		for _, library := range []string{"libgojni.so", "libwg-go.so"} {
+		for _, library := range []string{"libgojni.so"} {
 			if !libraries["lib/"+abi+"/"+library] {
 				return fmt.Errorf("missing %s for %s", library, abi)
 			}

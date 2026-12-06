@@ -2,8 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p artifacts
+evidence="$PWD/artifacts"
 collect() {
-  timeout 10s adb logcat -d -b crash > artifacts/android-crash.txt 2>&1 || true
+  timeout 10s adb logcat -d -b crash > "$evidence/android-crash.txt" 2>&1 || true
 }
 trap collect EXIT
 pages=$(adb shell getconf PAGE_SIZE | tr -d '\r')

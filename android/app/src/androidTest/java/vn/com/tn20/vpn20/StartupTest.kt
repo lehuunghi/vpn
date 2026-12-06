@@ -11,7 +11,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.wireguard.android.backend.GoBackend
 import com.wireguard.crypto.KeyPair
 import mobile.Mobile
 import org.junit.Assert.*
@@ -39,7 +38,7 @@ class StartupTest {
     @Test fun packagedNativeLibrariesAndEncryptedStorage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(Mobile.newIdentity().isNotBlank())
-        assertTrue(GoBackend(context).version.isNotBlank())
+        assertTrue(Mobile.wireGuardVersion().isNotBlank())
         assertEquals(44, KeyPair().publicKey.toBase64().length)
         val vault = Vault(context)
         val existing = vault.load()

@@ -18,6 +18,9 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions { jvmTarget = "17" }
+    // Keep the official Config/crypto Java API. Its separate Go runtime and
+    // command-line JNI libraries are unused: WireGuard lives in tailcat.aar.
+    packaging.jniLibs.excludes += setOf("**/libwg-go.so", "**/libwg.so", "**/libwg-quick.so")
     signingConfigs.getByName("debug").storeFile = localDebugKeystore.asFile
     val keystorePath = System.getenv("VPN20_KEYSTORE")
     if (!keystorePath.isNullOrEmpty()) {

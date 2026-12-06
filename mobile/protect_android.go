@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync"
 	"syscall"
 	"time"
 
@@ -15,13 +16,26 @@ import (
 // Protector is implemented by the app's single WireGuard VpnService.
 type Protector interface{ Protect(fd int) bool }
 
-func SetProtector(p Protector) {
-	protect := func(fd int) error {
-		if p == nil || !p.Protect(fd) {
-			return errors.New("Android refused socket protection")
-		}
-		return nil
+var protectorState struct {
+	sync.RWMutex
+	value Protector
+}
+
+func protectFD(fd int) error {
+	protectorState.RLock()
+	p := protectorState.value
+	protectorState.RUnlock()
+	if p == nil || !p.Protect(fd) {
+		return errors.New("Android refused socket protection")
 	}
+	return nil
+}
+
+func SetProtector(p Protector) {
+	protectorState.Lock()
+	protectorState.value = p
+	protectorState.Unlock()
+	protect := protectFD
 	netns.SetAndroidProtectFunc(protect)
 	// DERP map HTTPS requests also need protected sockets; Tailcat's magicsock
 	// and DERP sockets use the netns hook above.
