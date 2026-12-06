@@ -201,7 +201,7 @@ func (e *Engine) loadSettings(ctx context.Context) error {
 		if e.be.Kind() == "relay" {
 			def.ClampMSS = true
 		}
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == "windows" || e.cfg.Tailcat {
 			def.ClientRoutes = e.cfg.Subnet4.Masked().String()
 			if e.cfg.Subnet6.IsValid() {
 				def.ClientRoutes += ", " + e.cfg.Subnet6.Masked().String()

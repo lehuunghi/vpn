@@ -21,9 +21,9 @@ pathlib.Path(sys.argv[2]).write_text(s)
 PY
   fi
   if [[ -f "$work/server.pid" ]]; then server_pid=$(cat "$work/server.pid"); fi
-  if [[ "$server_pid" =~ ^[0-9]+$ && "$server_pid" -gt 1 ]]; then sudo kill -TERM "$server_pid" 2>/dev/null || true; fi
-  if [[ -n "$echo_pid" ]]; then kill "$echo_pid" 2>/dev/null || true; fi
-  if [[ "$alias_added" == true ]]; then sudo ip address del 192.168.200.1/32 dev lo || true; fi
+  if [[ "$server_pid" =~ ^[0-9]+$ && "$server_pid" -gt 1 ]] && [[ "$(sudo readlink "/proc/$server_pid/exe" 2>/dev/null || true)" == "$RUNNER_TEMP/vpn20-android-server" ]]; then sudo kill -TERM "$server_pid" 2>/dev/null || true; fi
+  if [[ -n "$echo_pid" ]]; then kill "$echo_pid" 2>/dev/null || true; echo_pid=''; fi
+  if [[ "$alias_added" == true ]]; then sudo ip address del 192.168.200.1/32 dev lo || true; alias_added=false; fi
 }
 trap collect EXIT
 pages=$(adb shell getconf PAGE_SIZE | tr -d '\r')
