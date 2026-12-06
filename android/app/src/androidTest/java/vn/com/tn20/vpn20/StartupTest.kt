@@ -4,9 +4,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import android.net.VpnService
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.crypto.KeyPair
 import mobile.Mobile
@@ -44,5 +48,30 @@ class StartupTest {
         vault.save("{\"instrumentation\":true}")
         assertEquals("{\"instrumentation\":true}", Vault(context).load())
         context.getSharedPreferences("vpn20", 0).edit().clear().commit()
+    }
+
+    @Test fun vpnConsentAndUnpairedServiceDoNotCrash() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        assertNull(Vault(context).load())
+        val device = UiDevice.getInstance(instrumentation)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                descendants(activity.window.decorView).filterIsInstance<Button>()
+                    .single { it.text.toString() == "Kết nối" }.performClick()
+            }
+            if (VpnService.prepare(context) != null) {
+                val consent = device.wait(Until.findObject(By.res("android", "button1")), 10000)
+                assertNotNull("Android VPN consent was not shown", consent)
+                consent.click()
+            }
+            val deadline = System.currentTimeMillis() + 20000
+            while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Không ghép/kết nối")) {
+                Thread.sleep(200)
+            }
+            assertNull("VPN consent was not accepted", VpnService.prepare(context))
+            assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Không ghép/kết nối"))
+            scenario.onActivity { activity -> assertFalse(activity.isFinishing) }
+        }
     }
 }

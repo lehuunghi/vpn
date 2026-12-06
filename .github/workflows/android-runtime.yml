@@ -19,10 +19,13 @@ jobs:
         include:
           - api: 35
             target: google_apis
+            pages: 4096
           - api: 35
             target: google_apis_ps16k
+            pages: 16384
           - api: 36
             target: google_apis
+            pages: 4096
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
@@ -48,18 +51,15 @@ jobs:
           bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 assembleDebug assembleDebugAndroidTest
           go run ../packaging/android/checkapk app/build/outputs/apk/debug/*.apk
       - name: Exercise installed application on Android
+        env:
+          VPN20_EXPECT_PAGE_SIZE: ${{ matrix.pages }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: ${{ matrix.target }}
           disable-animations: true
-          script: cd android && bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 connectedDebugAndroidTest
-      - name: Collect runtime evidence
-        if: always()
-        run: |
-          mkdir -p artifacts
-          adb logcat -d -b crash > artifacts/android-crash.txt || true
+          script: bash packaging/android/runtime-check.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
