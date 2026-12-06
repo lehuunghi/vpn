@@ -2,7 +2,7 @@ name: Android runtime checks
 on:
   push:
     branches: [feat/tailcat-android]
-    paths: ['android/**', 'mobile/**', 'go.*', 'packaging/android/**', '.github/workflows/android-runtime.yml']
+    paths: ['android/**', 'mobile/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android-runtime.yml']
   workflow_dispatch:
 permissions:
   contents: read

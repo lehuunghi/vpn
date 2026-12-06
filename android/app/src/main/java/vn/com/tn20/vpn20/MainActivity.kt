@@ -114,6 +114,11 @@ class MainActivity : Activity() {
             addView(label("VPN tiếp tục hoạt động khi bạn đóng giao diện. Bấm Ngắt kết nối khi bạn muốn tắt VPN.", 14f, muted)); space(this, 10)
             battery = label("", 14f, muted); addView(battery)
             addView(button("Cho phép chạy nền") { allowBackground() })
+            addView(button("Thiết lập VPN luôn bật") {
+                try { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            })
+            addView(label("Chọn VPN20 trong cài đặt VPN rồi bật VPN luôn bật để Android tự khôi phục. Giữ chế độ chặn kết nối ngoài VPN tắt nếu muốn Internet tiếp tục đi ngoài VPN.", 12f, muted))
             addView(Switch(this@MainActivity).apply {
                 text = "Kết nối lại khi khởi động máy"; textSize = 14f; setTextColor(navy); setPadding(0, dp(16), 0, 0)
                 isChecked = BackgroundPrefs(this@MainActivity).onBoot
@@ -177,7 +182,7 @@ class MainActivity : Activity() {
     }
     private fun updateBattery() {
         val manager = getSystemService(PowerManager::class.java)
-        battery.text = if (manager.isIgnoringBatteryOptimizations(packageName)) "Đã cho phép hoạt động không hạn chế bởi tối ưu pin."
+        battery.text = if (manager.isIgnoringBatteryOptimizations(packageName)) "Đã miễn tối ưu pin. ${if (ConnectionState.alwaysOn) "VPN luôn bật đang hoạt động." else "Có thể bật VPN luôn bật trong cài đặt Android."}"
             else "Tối ưu pin đang bật. Cho phép chạy nền để giữ kết nối ổn định hơn."
     }
     private fun allowBackground() {

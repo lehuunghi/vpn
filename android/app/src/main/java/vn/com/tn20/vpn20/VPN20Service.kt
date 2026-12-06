@@ -11,6 +11,9 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.os.SystemClock
 import android.system.OsConstants
 import com.wireguard.config.Config
 import com.wireguard.crypto.KeyPair
@@ -44,11 +47,49 @@ class VPN20Service : VpnService() {
     @Volatile private var destroyed = false
     private val requests = AtomicLong()
     private var pathFailures = 0
+    private var lastHandshakeRequest = 0L
+    private var unhealthySince = 0L
+    @Volatile private var underlyingNetwork: Network? = null
+    private val wakeGuard = Any()
+    private val wakeLock by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VPN20:transport").apply { setReferenceCounted(false) } }
+    private var lastWakeLease = 0L
     private val networks by lazy { getSystemService(ConnectivityManager::class.java) }
     private val knownNetworks = ConcurrentHashMap.newKeySet<Network>()
     private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { if (knownNetworks.add(network)) networkChanged = true }
-        override fun onLost(network: Network) { if (knownNetworks.remove(network)) networkChanged = true }
+        override fun onAvailable(network: Network) { knownNetworks.add(network) }
+        override fun onLost(network: Network) { knownNetworks.remove(network) }
+    }
+    private fun renewWakeLease() = synchronized(wakeGuard) {
+        if (!wanted || destroyed) return@synchronized
+        val now = SystemClock.elapsedRealtime()
+        // A bounded lease also releases the CPU if the worker ever stops making
+        // progress. No screen lock; only while the user wants an active VPN.
+        if (!wakeLock.isHeld || now - lastWakeLease > 300000) {
+            wakeLock.acquire(600000); lastWakeLease = now
+        }
+        ConnectionState.backgroundLockHeld = wakeLock.isHeld
+    }
+    private fun releaseWakeLease() = synchronized(wakeGuard) {
+        if (wakeLock.isHeld) wakeLock.release()
+        ConnectionState.backgroundLockHeld = false
+    }
+    private fun updateUnderlyingNetwork() {
+        val chosen = knownNetworks.mapNotNull { network ->
+            val caps = networks.getNetworkCapabilities(network) ?: return@mapNotNull null
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return@mapNotNull null
+            val score = (if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) 100 else 0) + when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 30
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 20
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 10
+                else -> 0
+            }
+            network to score
+        }.maxByOrNull { it.second }?.first
+        if (chosen != underlyingNetwork) {
+            underlyingNetwork = chosen
+            setUnderlyingNetworks(chosen?.let { arrayOf(it) })
+            networkChanged = true
+        }
     }
     override fun onCreate() {
         super.onCreate()
@@ -57,7 +98,17 @@ class VPN20Service : VpnService() {
         startForeground(20, notification("Đang khởi động kết nối VPN…"))
         ConnectionState.serviceRunning = true
         ConnectionState.message = "Đang khôi phục kết nối…"
-        Mobile.setProtector(object : Protector { override fun protect(fd: Long): Boolean = this@VPN20Service.protect(fd.toInt()) })
+        Mobile.setProtector(object : Protector {
+            override fun protect(fd: Long): Boolean {
+                if (!this@VPN20Service.protect(fd.toInt())) return false
+                return try {
+                    underlyingNetwork?.let { network ->
+                        ParcelFileDescriptor.fromFd(fd.toInt()).use { network.bindSocket(it.fileDescriptor) }
+                    }
+                    true
+                } catch (_: Exception) { false }
+            }
+        })
         // Initial callbacks describe networks already used by the first Tailcat
         // connection. Do not tear it down while its first LAN packets arrive.
         knownNetworks.addAll(networks.allNetworks.filter {
@@ -80,9 +131,17 @@ class VPN20Service : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         val requestID = requests.incrementAndGet()
+        val systemAlwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
+        ConnectionState.alwaysOn = systemAlwaysOn
         if (intent?.action == "disconnect") {
+            if (systemAlwaysOn) {
+                wanted = true; BackgroundPrefs(this).wanted = true; renewWakeLease()
+                status = "VPN luôn bật đang hoạt động. Tắt VPN luôn bật trong cài đặt Android để ngắt."
+                return START_STICKY
+            }
             BackgroundPrefs(this).wanted = false
             wanted = false
+            releaseWakeLease()
             worker.execute {
                 if (destroyed || requestID != requests.get()) return@execute
                 wanted = false; BackgroundPrefs(this).wanted = false
@@ -90,12 +149,13 @@ class VPN20Service : VpnService() {
             }
             return START_NOT_STICKY
         }
-        if ((intent == null || intent.action == "resume") && (!BackgroundPrefs(this).wanted || VpnService.prepare(this) != null)) {
+        if ((intent == null || intent.action == "resume") && ((!BackgroundPrefs(this).wanted && !systemAlwaysOn) || VpnService.prepare(this) != null)) {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
         val previousWanted = wanted
         wanted = true
+        renewWakeLease()
         val invite = intent?.getStringExtra("invite")
         val localRoutes = intent?.getStringExtra("lanRoutes")
         worker.execute {
@@ -136,7 +196,7 @@ class VPN20Service : VpnService() {
                     return@execute
                 }
                 BackgroundPrefs(this).wanted = false
-                wanted = false; shutdownTunnel()
+                wanted = false; releaseWakeLease(); shutdownTunnel()
                 status = "Không ghép/kết nối được. Kiểm tra Internet, quyền VPN hoặc tạo mã mời mới."
                 stopSelfResult(startId)
             }
@@ -146,12 +206,17 @@ class VPN20Service : VpnService() {
     private fun maintain(expectedRequest: Long = requests.get()) {
         if (destroyed || !wanted || expectedRequest != requests.get()) return
         try {
+            renewWakeLease()
+            ConnectionState.alwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
             val saved = profile ?: return
+            updateUnderlyingNetwork()
+            var requestHandshake = false
             if (networkChanged || session?.isClosed != false) {
                 networkChanged = false
                 session?.close(); session = null
                 status = "Đang thiết lập lại kết nối…"
                 session = Mobile.connect(saved.getString("address"), saved.getString("identity"))
+                requestHandshake = true
             }
             if (!wanted || expectedRequest != requests.get()) { session?.close(); session = null; return }
             if (!tunnelUp) {
@@ -160,6 +225,7 @@ class VPN20Service : VpnService() {
                     val config = ProfileConfig.effective(saved)
                     ConnectionState.routes = config.peers.flatMap { p -> p.allowedIps.map { it.toString() } }.joinToString(", ")
                     val builder = Builder().setSession(getString(R.string.app_name)).setMtu(1280).setBlocking(true)
+                    underlyingNetwork?.let { builder.setUnderlyingNetworks(arrayOf(it)) }
                     config.`interface`.addresses.forEach { builder.addAddress(it.address, it.mask) }
                     config.`interface`.dnsServers.forEach { builder.addDnsServer(it) }
                     config.`interface`.dnsSearchDomains.forEach { builder.addSearchDomain(it) }
@@ -171,6 +237,7 @@ class VPN20Service : VpnService() {
                     descriptor.close()
                     wireGuardTunnel = Mobile.startTunnel(fd.toLong(), config.toWgUserspaceString())
                     tunnelUp = true
+                    requestHandshake = true
                 }
             }
             val path = session?.path() ?: "disconnected"
@@ -181,6 +248,20 @@ class VPN20Service : VpnService() {
             } else pathFailures = 0
             val at = wireGuardTunnel?.latestHandshakeMillis() ?: 0L
             val handshake = at > 0 && System.currentTimeMillis() - at < 180000
+            val now = SystemClock.elapsedRealtime()
+            if ((requestHandshake || !handshake) && now - lastHandshakeRequest >= 10000) {
+                wireGuardTunnel?.requestHandshake(); lastHandshakeRequest = now
+            }
+            if (handshake) unhealthySince = 0L
+            else if (path == "direct" || path == "relay") {
+                if (unhealthySince == 0L) unhealthySince = now
+                if (now - unhealthySince >= 60000) {
+                    // Recover a stalled WireGuard device, not merely the UI or
+                    // Tailcat session. Keep keys/routes and the foreground VPN.
+                    synchronized(tunnelLock) { wireGuardTunnel?.close(); wireGuardTunnel = null; tunnelUp = false }
+                    unhealthySince = 0L
+                }
+            }
             status = if (!handshake) "Đang chờ WireGuard bắt tay. Kiểm tra máy chủ và quyền thiết bị."
                 else when (path) {
                     "direct" -> "Đã kết nối · Trực tiếp"
@@ -193,19 +274,21 @@ class VPN20Service : VpnService() {
         }
     }
     private fun shutdownTunnel() {
+        unhealthySince = 0L; pathFailures = 0; lastHandshakeRequest = 0L
         session?.close(); session = null
         synchronized(tunnelLock) {
             wireGuardTunnel?.close(); wireGuardTunnel = null
             tunnelUp = false
         }
     }
-    override fun onRevoke() { BackgroundPrefs(this).wanted = false; wanted = false; status = "Quyền VPN đã bị thu hồi."; shutdownTunnel(); stopSelf(); super.onRevoke() }
+    override fun onRevoke() { BackgroundPrefs(this).wanted = false; wanted = false; releaseWakeLease(); status = "Quyền VPN đã bị thu hồi."; shutdownTunnel(); stopSelf(); super.onRevoke() }
     override fun onDestroy() {
         destroyed = true
         requests.incrementAndGet()
         ConnectionState.serviceRunning = false
         if (BackgroundPrefs(this).wanted) ConnectionState.message = "Đang khôi phục kết nối…"
         wanted = false
+        releaseWakeLease()
         try { networks.unregisterNetworkCallback(callback) } catch (_: Exception) {}
         shutdownTunnel(); worker.shutdownNow()
         stopForeground(STOP_FOREGROUND_REMOVE)

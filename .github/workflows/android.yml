@@ -1,9 +1,9 @@
 name: Android APK
 on:
   push:
-    paths: ['android/**', 'mobile/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'packaging/android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'mobile/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', 'mobile/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'packaging/android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'mobile/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,5 +1,8 @@
 module github.com/lehuunghi/vpn
 
+// Pinned upstream plus VPN20's opt-in protection for sockets outside the OS VPN.
+replace github.com/tailscale/tailcat => ./third_party/tailcat
+
 go 1.27.4
 
 require (

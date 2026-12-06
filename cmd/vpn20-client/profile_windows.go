@@ -48,6 +48,10 @@ func saveProfile(p profile) error {
 // No service is stopped until remote enrollment has succeeded.
 func savePairedDevice(next profile, stop func() error) error {
 	previous, oldErr := readProfile()
+	if oldErr == nil {
+		next.LocalLAN = previous.LocalLAN
+		next.Internet = previous.Internet
+	}
 	if oldErr == nil && previous.Config == "" {
 		b, err := os.ReadFile(configPath())
 		if err != nil {
@@ -71,5 +75,22 @@ func savePairedDevice(next profile, stop func() error) error {
 		return errors.New("Chưa lưu được cấu hình mới. Cấu hình đã ghép trước đó được giữ; hãy bấm Kết nối để thử lại.")
 	}
 	writeConnectionState("disconnected")
+	return nil
+}
+
+func saveConnectionProfile(next profile, active string) error {
+	previous, readErr := os.ReadFile(configPath())
+	if readErr != nil && !os.IsNotExist(readErr) {
+		return errors.New("Không đọc được cấu hình tunnel cũ.")
+	}
+	if err := atomicPrivateFile(configPath(), []byte(active)); err != nil {
+		return errors.New("Không lưu được cấu hình tunnel.")
+	}
+	if err := saveProfile(next); err != nil {
+		if readErr == nil {
+			_ = atomicPrivateFile(configPath(), previous)
+		}
+		return errors.New("Chưa lưu được tùy chọn. Cấu hình đã ghép trước đó được giữ; hãy thử Kết nối lại.")
+	}
 	return nil
 }

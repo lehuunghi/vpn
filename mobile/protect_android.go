@@ -7,9 +7,12 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/tailscale/tailcat"
+	"golang.org/x/sys/unix"
 	"tailscale.com/net/netns"
 )
 
@@ -21,17 +24,34 @@ var protectorState struct {
 	value Protector
 }
 
+var protectedUDP, protectedTCP, failedProtection atomic.Int64
+
+// Numeric evidence for instrumentation; no addresses or keys leave native code.
+func ProtectedUDPSockets() int64     { return protectedUDP.Load() }
+func ProtectedTCPSockets() int64     { return protectedTCP.Load() }
+func FailedSocketProtections() int64 { return failedProtection.Load() }
+
 func protectFD(fd int) error {
 	protectorState.RLock()
 	p := protectorState.value
 	protectorState.RUnlock()
 	if p == nil || !p.Protect(fd) {
+		failedProtection.Add(1)
 		return errors.New("Android refused socket protection")
+	}
+	if kind, err := unix.GetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_TYPE); err == nil {
+		if kind == unix.SOCK_DGRAM {
+			protectedUDP.Add(1)
+		}
+		if kind == unix.SOCK_STREAM {
+			protectedTCP.Add(1)
+		}
 	}
 	return nil
 }
 
 func SetProtector(p Protector) {
+	tailcat.EnableSocketProtection()
 	protectorState.Lock()
 	protectorState.value = p
 	protectorState.Unlock()

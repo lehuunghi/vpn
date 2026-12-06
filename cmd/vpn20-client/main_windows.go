@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -26,6 +27,9 @@ type profile struct {
 	Address  string `json:"address"`
 	Identity string `json:"identity"`
 	Config   string `json:"config,omitempty"`
+	LocalLAN string `json:"localLanRoutes,omitempty"`
+	Internet bool   `json:"internetViaServer,omitempty"`
+	DNS      string `json:"dns,omitempty"`
 }
 
 var clientDataDirectory = func() string { return filepath.Join(os.Getenv("ProgramData"), "VPN20Client") }
@@ -89,6 +93,7 @@ func pair(invitePath string) error {
 	var result struct {
 		Address string `json:"address"`
 		Config  string `json:"config"`
+		DNS     string `json:"dns"`
 	}
 	if json.Unmarshal([]byte(response), &result) != nil || result.Address == "" || result.Config == "" {
 		return errors.New("invalid enrollment response")
@@ -103,7 +108,7 @@ func pair(invitePath string) error {
 		return err
 	}
 	config := strings.Replace(result.Config, "[Interface]\n", "[Interface]\nPrivateKey = "+private.String()+"\n", 1)
-	if err = savePairedDevice(profile{Address: result.Address, Identity: identity, Config: config}, func() error { return manageServices(false) }); err != nil {
+	if err = savePairedDevice(profile{Address: result.Address, Identity: identity, Config: config, DNS: result.DNS}, func() error { return manageServices(false) }); err != nil {
 		return err
 	}
 	fmt.Println("Đã ghép thiết bị. Bấm Kết nối để bật VPN.")
@@ -162,7 +167,13 @@ func bridgeLoop(ctx context.Context, p profile) {
 				lastError = ""
 				attempts = 0
 			}
-			writeTransportState(path, lastError, attempts, session.Stats())
+			reportedError := lastError
+			if p.Internet {
+				if err := preferTunnelDNS(); err != nil {
+					reportedError = "windows_routes"
+				}
+			}
+			writeTransportState(path, reportedError, attempts, session.Stats())
 			if path == "direct" || path == "relay" {
 				failures = 0
 			} else {
@@ -184,17 +195,36 @@ func bridgeLoop(ctx context.Context, p profile) {
 
 type clientService struct{}
 
-func (clientService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
+func (clientService) Execute(arguments []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		// SCM boot/recovery has only the service name. Installer starts use
+		// "wait" so an upgrade can preserve an intentionally paused session.
+		boot := len(arguments) == 1 && startupEnabled()
+		bootAttempts := 0
+		if boot {
+			_ = os.Remove(filepath.Join(dataDir(), "paused"))
+		}
 		for {
 			_, paused := os.Stat(filepath.Join(dataDir(), "paused"))
 			p, err := readProfile()
 			if err == nil && os.IsNotExist(paused) {
+				if boot {
+					if err = prepareBootTunnel(p); err != nil {
+						bootAttempts++
+						writeTransportState("connecting", "windows_routes", bootAttempts, "")
+						select {
+						case <-ctx.Done():
+							return
+						case <-time.After(2 * time.Second):
+						}
+						continue
+					}
+				}
 				bridgeLoop(ctx, p)
 				return
 			}
@@ -258,7 +288,7 @@ func main() {
 	case "install":
 		err = install()
 	case "connect":
-		err = connect()
+		err = connectArguments(os.Args[2:])
 	case "disconnect":
 		err = disconnect()
 	case "status":
@@ -270,7 +300,20 @@ func main() {
 			err = manageServices(false)
 		}
 	case "uninstall-services":
-		err = manageServices(true)
+		err = removeStartupTask()
+		if err == nil {
+			err = manageServices(true)
+		}
+	case "autostart":
+		var enabled bool
+		if len(os.Args) != 3 {
+			err = errors.New("Dùng autostart true|false")
+		} else {
+			enabled, err = strconv.ParseBool(os.Args[2])
+			if err == nil {
+				err = configureStartup(enabled)
+			}
+		}
 	case "version":
 		fmt.Println(version)
 	default:

@@ -21,7 +21,18 @@ CHẨN ĐOÁN
   & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" status
   Kết quả chỉ có trạng thái, mã lỗi và số gói; không chứa khóa hay mã mời.
 
-Bản này giữ split tunnel: chỉ mạng VPN/LAN đã cấp đi qua Server; Internet
-thông thường vẫn theo mạng hiện tại. Server 1.5.3 tương thích.
+TÙY CHỌN KẾT NỐI
+- Dùng Internet qua Server: tích rồi bấm Kết nối để đưa Internet qua Server.
+  Bỏ tích rồi Kết nối để chỉ mạng VPN/LAN qua Server, Internet dùng mạng hiện tại.
+  IPv6 đi trong VPN; nếu Server chưa cấp IPv6 thì dùng Internet IPv4.
+- LAN bổ sung: ví dụ 192.168.88.0/24, rồi bấm Kết nối. Giữ nguyên khóa/peer.
+- Khởi động cùng Windows và tự kết nối: bật/tắt áp dụng ngay, không ngắt VPN.
+  Bỏ tích để không tự chạy ở lần khởi động máy sau. Vẫn kết nối thủ công được.
+  Khi bật, dịch vụ kết nối trước đăng nhập và giao diện xuống khay khi tài
+  khoản quản trị đã bật lựa chọn này đăng nhập. Ngắt thủ công chỉ dừng phiên
+  hiện tại; bỏ tích khởi động nếu không muốn tự bật ở lần khởi động tiếp.
+
+Mặc định chỉ mạng VPN/LAN đã cấp đi qua Server. Nên cập nhật Server và
+Client lên 1.6.0; Server 1.5.3/1.5.4 vẫn ghép được với DNS IPv4 dự phòng.
 Khóa ở lại thiết bị; dữ liệu DPAPI gắn với máy Windows. Cài đè giữ cấu hình.
 Không gửi QR, JSON mời, file .conf hoặc device.dpapi lên chat/log công khai.

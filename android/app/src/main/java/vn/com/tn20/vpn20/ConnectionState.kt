@@ -4,6 +4,8 @@ package vn.com.tn20.vpn20
 object ConnectionState {
     @Volatile var serviceRunning = false
     @Volatile var paired = false
+    @Volatile var backgroundLockHeld = false
+    @Volatile var alwaysOn = false
     @Volatile var transportStats = "no session"
     @Volatile var routes = ""
     @Volatile var message = "Chưa kết nối"

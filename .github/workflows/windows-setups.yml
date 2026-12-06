@@ -2,7 +2,7 @@ name: Windows Server and Client installers
 on:
   push:
     branches: [main, feat/tailcat-android]
-    paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', 'VERSION', '.github/workflows/windows-setups.yml']
+    paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', 'third_party/**', 'VERSION', '.github/workflows/windows-setups.yml']
   workflow_dispatch:
 permissions:
   contents: read

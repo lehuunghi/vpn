@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -16,12 +17,15 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/lehuunghi/vpn/internal/tailtransport"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"github.com/tailscale/tailcat"
+	"golang.org/x/net/dns/dnsmessage"
+	"golang.org/x/sys/windows/svc/mgr"
 	wgconn "golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun/netstack"
@@ -46,7 +50,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if _, err := os.Stat(exe); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
 	defer cancel()
 	run := func(verb string, args ...string) error {
 		return exec.CommandContext(ctx, exe, append([]string{verb}, args...)...).Run()
@@ -58,7 +62,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tun, lan, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.254.248.1")}, nil, 1280)
+	tun, lan, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.254.248.1"), netip.MustParseAddr("192.168.203.77"), netip.MustParseAddr("198.18.203.77"), netip.MustParseAddr("198.18.203.53")}, nil, 1280)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +142,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 			}
 			authorized[node] = true
 			conf := fmt.Sprintf("[Interface]\nAddress = 10.254.248.2/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", serverKey.PublicKey().String())
-			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf})
+			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf, "dns": "198.18.203.53"})
 		}
 	}
 	if err = enroll.StartContext(ctx); err != nil {
@@ -153,18 +157,56 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		}
 		return path
 	}
-	listener, err := lan.ListenTCPAddrPort(netip.MustParseAddrPort("10.254.248.1:39841"))
+	for _, address := range []string{"10.254.248.1:39841", "192.168.203.77:39841", "198.18.203.77:39841"} {
+		listener, err := lan.ListenTCPAddrPort(netip.MustParseAddrPort(address))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		go func() {
+			for {
+				c, e := listener.Accept()
+				if e != nil {
+					return
+				}
+				go func(c net.Conn) { defer c.Close(); _, _ = io.Copy(c, c) }(c)
+			}
+		}()
+	}
+	dns, err := lan.ListenUDPAddrPort(netip.MustParseAddrPort("198.18.203.53:53"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer dns.Close()
+	var dnsQueries atomic.Int64
 	go func() {
+		buf := make([]byte, 4096)
 		for {
-			c, e := listener.Accept()
-			if e != nil {
+			n, from, err := dns.ReadFrom(buf)
+			if err != nil {
 				return
 			}
-			go func(c net.Conn) { defer c.Close(); _, _ = io.Copy(c, c) }(c)
+			var parser dnsmessage.Parser
+			header, err := parser.Start(buf[:n])
+			if err != nil {
+				continue
+			}
+			question, err := parser.Question()
+			if err != nil {
+				continue
+			}
+			builder := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: header.ID, Response: true, RecursionDesired: header.RecursionDesired, RecursionAvailable: true})
+			builder.StartQuestions()
+			builder.Question(question)
+			builder.StartAnswers()
+			if question.Type == dnsmessage.TypeA {
+				builder.AResource(dnsmessage.ResourceHeader{Name: question.Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 30}, dnsmessage.AResource{A: [4]byte{198, 18, 203, 77}})
+			}
+			response, err := builder.Finish()
+			if err == nil {
+				dnsQueries.Add(1)
+				_, _ = dns.WriteTo(response, from)
+			}
 		}
 	}()
 	firstInvite := invite("first")
@@ -174,12 +216,12 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err = run("connect"); err != nil {
 		t.Fatal("installed connect failed", err)
 	}
-	assertTraffic := func() {
+	assertTraffic := func(target string) {
 		var stream net.Conn
 		deadline := time.Now().Add(45 * time.Second)
 		for time.Now().Before(deadline) {
 			dialCtx, stop := context.WithTimeout(ctx, 4*time.Second)
-			stream, err = (&net.Dialer{}).DialContext(dialCtx, "tcp", "10.254.248.1:39841")
+			stream, err = (&net.Dialer{}).DialContext(dialCtx, "tcp", target)
 			stop()
 			if err == nil {
 				break
@@ -201,7 +243,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		}
 		t.Log("Installed SCM bridge + official WireGuard tunnel passed encrypted LAN stream")
 	}
-	assertTraffic()
+	assertTraffic("10.254.248.1:39841")
 	old, err := readProfile()
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +265,106 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err = run("connect"); err != nil {
 		t.Fatal("reconnect after re-pair failed", err)
 	}
-	assertTraffic()
+	assertTraffic("10.254.248.1:39841")
+	// Edit an existing profile rather than requiring another enrollment for LAN.
+	if err = run("connect", "--lan=192.168.203.0/24"); err != nil {
+		t.Fatal("LAN edit failed", err)
+	}
+	assertTraffic("192.168.203.77:39841")
+	base, err := readProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run("connect", "--internet=true"); err != nil {
+		t.Fatal("Internet mode failed", err)
+	}
+	assertTraffic("198.18.203.77:39841")
+	current, err = readProfile()
+	if err != nil || current.Config != base.Config || current.Identity != base.Identity || !current.Internet {
+		t.Fatal("Internet mode changed base configuration/identity")
+	}
+	powershell := func(script string) error {
+		return hiddenCommand(ctx, filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", script).Run()
+	}
+	if err = powershell(`$ErrorActionPreference='Stop'; foreach($ip in @('1.1.1.1','2606:4700:4700::1111')) { $route=Find-NetRoute -RemoteIPAddress $ip | Where-Object {$_.DestinationPrefix}; if($route.InterfaceAlias -ne 'VPN20Client'){throw 'Full mode escaped VPN interface'} }`); err != nil {
+		t.Fatal("IPv4/IPv6 routing outside full tunnel", err)
+	}
+	// This transport uses the same physical-socket hooks as the installed
+	// service. A fresh HTTPS connection must bootstrap while /1 routes and
+	// the remote VPN-only DNS are already installed.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	defer transport.CloseIdleConnections()
+	httpClient := &http.Client{Transport: transport, Timeout: 20 * time.Second}
+	response, err := httpClient.Get("https://tailcat.dev/derpmap.json")
+	if err != nil {
+		t.Fatal("underlay HTTPS/DNS bootstrap recursed into full VPN")
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
+	response.Body.Close()
+	if response.StatusCode != 200 {
+		t.Fatal("underlay HTTPS bootstrap status", response.StatusCode)
+	}
+	name := fmt.Sprintf("vpn20-%d.test", time.Now().UnixNano())
+	if err = powershell(`$ErrorActionPreference='Stop'; $found=Resolve-DnsName -Name '` + name + `' -Type A -DnsOnly -NoHostsFile | Where-Object IPAddress -eq '198.18.203.77'; if(!$found){throw 'VPN DNS response missing'}`); err != nil || dnsQueries.Load() == 0 {
+		t.Fatal("Windows application DNS did not travel through VPN", err)
+	}
+	// Disabling startup must neither stop an active tunnel nor lose its
+	// stream. Re-enabling creates only the owned logon task and SCM entries.
+	keep, err := net.DialTimeout("tcp", "10.254.248.1:39841", 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer keep.Close()
+	exchange := func() {
+		keep.SetDeadline(time.Now().Add(5 * time.Second))
+		if _, err := keep.Write([]byte("alive")); err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, 5)
+		if _, err := io.ReadFull(keep, b); err != nil || string(b) != "alive" {
+			t.Fatal("startup toggle interrupted VPN", err)
+		}
+	}
+	for _, value := range []string{"false", "true"} {
+		if err = run("autostart", value); err != nil {
+			t.Fatal("startup choice failed", err)
+		}
+		exchange()
+	}
+	keep.Close()
+	// A real SCM start with no extra arguments simulates the boot entry.
+	if err = run("disconnect"); err != nil {
+		t.Fatal(err)
+	}
+	m, err := mgr.Connect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridge, err := m.OpenService(serviceName)
+	if err != nil {
+		m.Disconnect()
+		t.Fatal(err)
+	}
+	err = bridge.Start()
+	bridge.Close()
+	m.Disconnect()
+	if err != nil {
+		t.Fatal("SCM boot start failed", err)
+	}
+	assertTraffic("198.18.203.77:39841")
+	if err = run("connect", "--internet=false"); err != nil {
+		t.Fatal("return to split tunnel failed", err)
+	}
+	assertTraffic("192.168.203.77:39841")
+	if err = powershell(`$route=Find-NetRoute -RemoteIPAddress 1.1.1.1 | Where-Object {$_.DestinationPrefix}; if($route.InterfaceAlias -eq 'VPN20Client'){throw 'Internet route left behind after split mode'}`); err != nil {
+		t.Fatal("full routes survived split mode", err)
+	}
+	if err = run("autostart", "false"); err != nil {
+		t.Fatal(err)
+	}
+	if startupEnabled() {
+		t.Fatal("disabled startup was not saved")
+	}
 	if err = run("disconnect"); err != nil {
 		t.Fatal("installed disconnect failed", err)
 	}

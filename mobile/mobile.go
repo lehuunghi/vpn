@@ -65,6 +65,7 @@ func Enroll(inviteJSON, wireGuardPublicKey, identity string) (string, error) {
 		PeerID  string `json:"peerId"`
 		Address string `json:"address"`
 		Config  string `json:"config"`
+		DNS     string `json:"dns,omitempty"`
 		Error   string `json:"error"`
 	}
 	if json.NewDecoder(io.LimitReader(conn, 32768)).Decode(&response) != nil || response.Error != "" || response.Version != 1 || response.Config == "" {

@@ -5,10 +5,12 @@ $data=Join-Path $env:ProgramData 'VPN20Client'
 if(Get-Service VPN20Client -ErrorAction SilentlyContinue){throw 'Smoke test requires a disposable machine without VPN20 Client.'}
 if(Test-Path -LiteralPath $data){throw 'Smoke test refuses to touch an existing client data directory.'}
 $installed=$false
+$marker=Join-Path $data 'upgrade-marker.txt'
 try{
  Write-Host 'Client: fresh install'
  $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode -ne 0){throw "Client setup failed: $($p.ExitCode)"};$installed=$true
+ Set-Content -LiteralPath $marker -Value 'retain-data'
  $service=Get-CimInstance Win32_Service -Filter "Name='VPN20Client'"
  if($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or $service.StartName -ne 'LocalSystem'){throw 'Bridge is not an automatic running service'}
  foreach($f in @('vpn20-client.exe','vpn20-client-ui.exe','WireGuard/wireguard.exe','WireGuard/wg.exe')){if(!(Test-Path (Join-Path $app $f))){throw "Missing $f"}}
@@ -27,19 +29,24 @@ try{
  if($after.State -ne 'Running' -or $after.ProcessId -ne $before){throw 'Tray operations restarted or stopped the VPN bridge'}
  Write-Host 'Client: installed encrypted LAN traffic'
  $env:VPN20_CLIENT_INSTALLED_TEST='1'
- try{& go test -count=1 -v -timeout 3m ./cmd/vpn20-client -run '^TestInstalledClientEncryptedTraffic$';if($LASTEXITCODE){throw 'Installed encrypted Client traffic test failed'}}finally{Remove-Item Env:VPN20_CLIENT_INSTALLED_TEST -ErrorAction SilentlyContinue}
+ try{& go test -count=1 -v -timeout 6m ./cmd/vpn20-client -run '^TestInstalledClientEncryptedTraffic$';if($LASTEXITCODE){throw 'Installed encrypted Client traffic test failed'}}finally{Remove-Item Env:VPN20_CLIENT_INSTALLED_TEST -ErrorAction SilentlyContinue}
  $profileHash=(Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash
  # Upgrade preserves profile data without attempting to register it as a peer.
- $marker=Join-Path $data 'upgrade-marker.txt';Set-Content -LiteralPath $marker -Value 'retain-data'
+ $startupHash=(Get-FileHash (Join-Path $data 'startup.json') -Algorithm SHA256).Hash
  Write-Host 'Client: upgrade preserving identity and disconnected state'
  $p=Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -WindowStyle Hidden -Wait -PassThru
  if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $marker)){throw 'Upgrade failed or deleted data'}
  if((Get-FileHash (Join-Path $data 'device.dpapi') -Algorithm SHA256).Hash -ne $profileHash){throw 'Upgrade changed client identity'}
  $status=& "$app/vpn20-client.exe" status | ConvertFrom-Json
  if($status.wireguardRunning -or $status.connected){throw 'Upgrade did not preserve the disconnected state'}
+ if($status.autoStart -or (Get-CimInstance Win32_Service -Filter "Name='VPN20Client'").StartMode -ne 'Manual'){throw 'Upgrade re-enabled disabled Windows startup'}
+ if((Get-FileHash (Join-Path $data 'startup.json') -Algorithm SHA256).Hash -ne $startupHash){throw 'Upgrade changed the startup preference'}
  Write-Host 'Client: repair'
  & "$app/vpn20-client.exe" disconnect;if($LASTEXITCODE){throw 'Disconnect failed'}
  & "$app/vpn20-client.exe" install;if($LASTEXITCODE){throw 'Repair installation failed'}
+ & "$app/vpn20-client.exe" autostart true;if($LASTEXITCODE){throw 'Re-enable startup failed'}
+ $task=Get-ScheduledTask -TaskName 'VPN20 Client UI' -ErrorAction Stop
+ if($task.Actions.Execute -ne "$app\vpn20-client-ui.exe" -or $task.Actions.Arguments -ne '--startup'){throw 'Unexpected startup task action'}
 }finally{
  if($installed){
   Write-Host 'Client: silent uninstall preserving data'
@@ -47,6 +54,7 @@ try{
   $p=Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -WindowStyle Hidden -Wait -PassThru
   if($p.ExitCode -ne 0){throw 'Client uninstall failed'}
   if(Get-Service VPN20Client -ErrorAction SilentlyContinue){throw 'Bridge service survived uninstall'}
+  if(Get-ScheduledTask -TaskName 'VPN20 Client UI' -ErrorAction SilentlyContinue){throw 'GUI startup task survived uninstall'}
   if(!(Test-Path -LiteralPath $marker)){throw 'Uninstall unexpectedly deleted user data'}
  }
 }

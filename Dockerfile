@@ -13,6 +13,7 @@ FROM golang:1.27-alpine AS build
 ARG VPN20_VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY third_party/tailcat/ third_party/tailcat/
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/

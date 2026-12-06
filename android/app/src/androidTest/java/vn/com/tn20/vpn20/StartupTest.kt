@@ -148,6 +148,8 @@ class StartupTest {
                 assertLAN("initial")
                 val http = LANCheck.run(context, "192.168.200.1", 18991, true)
                 assertTrue("VPN-bound HTTP diagnostic did not receive service data: $http", http.startsWith("Đã nhận phản hồi HTTP"))
+                assertTrue("Tailcat UDP sockets bypassed VpnService.protect", Mobile.protectedUDPSockets() > 0)
+                assertTrue("Tailcat TCP sockets bypassed VpnService.protect", Mobile.protectedTCPSockets() > 0)
                 assertTrue(BackgroundPrefs(context).wanted)
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
@@ -164,9 +166,21 @@ class StartupTest {
                 assertTrue("Battery Saver was not enabled: $powerCommand", power.isPowerSaveMode)
                 scenario.moveToState(Lifecycle.State.CREATED)
                 UiDevice.getInstance(instrumentation).pressHome()
-                Thread.sleep(1500)
+                // Reproduce a real app switch, then a screen-off idle interval
+                // longer than WireGuard's 180-second rejected-key window.
+                shell("am start -W -a android.settings.SETTINGS")
+                UiDevice.getInstance(instrumentation).sleep()
+                val idle = shell("dumpsys deviceidle force-idle")
+                assertTrue("Could not enter forced Doze: $idle", shell("dumpsys deviceidle").contains("mState=IDLE"))
+                Thread.sleep(190000)
                 assertTrue("Closing UI stopped VPN service", ConnectionState.serviceRunning)
+                assertTrue("Active VPN lost its CPU wake lease", ConnectionState.backgroundLockHeld)
+                assertTrue("Idle VPN lost its handshake: ${ConnectionState.message}", ConnectionState.message.startsWith("Đã kết nối"))
                 assertLAN("background-saver")
+                val backgroundHTTP = LANCheck.run(context, "192.168.200.1", 18991, true)
+                assertTrue(backgroundHTTP, backgroundHTTP.startsWith("Đã nhận phản hồi HTTP"))
+                shell("dumpsys deviceidle unforce")
+                UiDevice.getInstance(instrumentation).wakeUp()
                 foreground(scenario)
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->
@@ -180,6 +194,8 @@ class StartupTest {
                 assertTrue("Latest Connect lost reconnect preference", BackgroundPrefs(context).wanted)
                 assertLAN("reconnected")
             } finally {
+                shell("dumpsys deviceidle unforce")
+                UiDevice.getInstance(instrumentation).wakeUp()
                 shell("cmd power set-mode 0")
                 shell("dumpsys battery reset")
                 shell("dumpsys deviceidle whitelist -${context.packageName}")
@@ -192,6 +208,7 @@ class StartupTest {
                 while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Đã ngắt")) Thread.sleep(100)
                 context.getSharedPreferences("vpn20", 0).edit().clear().commit()
                 assertFalse("Disconnect left automatic reconnect enabled", BackgroundPrefs(context).wanted)
+                assertFalse("Disconnect leaked the CPU wake lock", ConnectionState.backgroundLockHeld)
             }
         }
     }
@@ -206,6 +223,8 @@ class StartupTest {
                 val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
                 assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
                 assertTrue("Application icon missing", activity.applicationInfo.icon != 0)
+                val service = activity.packageManager.getServiceInfo(android.content.ComponentName(activity, VPN20Service::class.java), PackageManager.GET_META_DATA)
+                assertTrue("Always-on VPN was opted out", service.metaData.getBoolean("android.net.VpnService.SUPPORTS_ALWAYS_ON"))
             }
             scenario.recreate()
             scenario.onActivity { activity -> assertFalse(activity.isFinishing) }

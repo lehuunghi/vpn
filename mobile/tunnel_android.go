@@ -3,6 +3,7 @@
 package mobile
 
 import (
+	"encoding/hex"
 	"errors"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"golang.org/x/sys/unix"
@@ -19,6 +20,7 @@ import (
 type Tunnel struct {
 	mu     sync.Mutex
 	device *device.Device
+	peers  []device.NoisePublicKey
 }
 
 // StartTunnel takes ownership of a TUN descriptor detached by VpnService.
@@ -40,7 +42,36 @@ func StartTunnel(fd int, uapi string) (*Tunnel, error) {
 		d.Close()
 		return nil, errors.New("cannot start protected WireGuard tunnel")
 	}
-	return &Tunnel{device: d}, nil
+	t := &Tunnel{device: d}
+	for _, line := range strings.Split(uapi, "\n") {
+		if !strings.HasPrefix(line, "public_key=") {
+			continue
+		}
+		decoded, err := hex.DecodeString(strings.TrimPrefix(line, "public_key="))
+		if err != nil || len(decoded) != 32 {
+			continue
+		}
+		var key device.NoisePublicKey
+		copy(key[:], decoded)
+		t.peers = append(t.peers, key)
+	}
+	return t, nil
+}
+
+// RequestHandshake wakes the existing peer after underlay reconnection or an
+// idle period. The official WireGuard implementation enforces its own rate
+// limit; keys and the Android TUN are retained.
+func (t *Tunnel) RequestHandshake() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.device == nil {
+		return
+	}
+	for _, key := range t.peers {
+		if peer := t.device.LookupPeer(key); peer != nil {
+			_ = peer.SendHandshakeInitiation(false)
+		}
+	}
 }
 
 func (t *Tunnel) Close() {

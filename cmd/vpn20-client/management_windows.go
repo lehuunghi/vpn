@@ -23,7 +23,7 @@ import (
 const tunnelName = "VPN20Client"
 const tunnelService = "WireGuardTunnel$" + tunnelName
 
-var version = "1.5.1"
+var version = "1.6.0"
 
 func hiddenCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, name, args...)
@@ -184,7 +184,10 @@ func install() error {
 	if err = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 15 * time.Second}}, 86400); err != nil {
 		return err
 	}
-	if err = s.Start(); err != nil {
+	if err = configureStartup(startupEnabled()); err != nil {
+		return err
+	}
+	if err = s.Start("wait"); err != nil {
 		return err
 	}
 	if _, err = readProfile(); err == nil {
@@ -227,6 +230,10 @@ func migrateProfile() error {
 }
 
 func connect() error {
+	return connectWithOptions(connectOptions{})
+}
+
+func connectWithOptions(options connectOptions) error {
 	p, err := readProfile()
 	if err != nil {
 		return errors.New("Chưa có cấu hình hợp lệ. Bấm Ghép thiết bị và chọn gói mời Windows.")
@@ -235,16 +242,33 @@ func connect() error {
 		if err := migrateProfile(); err != nil {
 			return err
 		}
+		b, err := os.ReadFile(configPath())
+		if err != nil {
+			return errors.New("Không đọc được cấu hình đã lưu. Hãy ghép lại.")
+		}
+		p.Config = string(b)
+	}
+	if options.internet != nil {
+		p.Internet = *options.internet
+	}
+	if options.lan != nil {
+		p.LocalLAN = *options.lan
+	}
+	p.LocalLAN, err = normalizeLAN(p.LocalLAN)
+	if err != nil {
+		return err
+	}
+	active, err := effectiveConfig(p)
+	if err != nil {
+		return err
 	}
 	// Retry means reload the current identity and tunnel, rather than leave a
 	// running bridge retrying an old profile forever after pairing/recovery.
 	if err := manageServices(false); err != nil {
 		return err
 	}
-	if p.Config != "" {
-		if err := atomicPrivateFile(configPath(), []byte(p.Config)); err != nil {
-			return err
-		}
+	if err := saveConnectionProfile(p, active.ToWgQuick()); err != nil {
+		return err
 	}
 	writeConnectionState("connecting")
 	_ = os.Remove(filepath.Join(dataDir(), "paused"))
@@ -263,10 +287,19 @@ func connect() error {
 		return err
 	}
 	if state.State == svc.Stopped {
-		if err = bridge.Start(); err != nil {
+		if err = bridge.Start("connect"); err != nil {
 			return err
 		}
 	}
+	return startTunnelService(startupEnabled())
+}
+
+func startTunnelService(auto bool) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
 	wg, err := m.OpenService(tunnelService)
 	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		exe, e := wireguardPath()
@@ -291,11 +324,14 @@ func connect() error {
 	if err != nil {
 		return err
 	}
-	cfg.StartType = mgr.StartAutomatic
+	cfg.StartType = mgr.StartManual
+	if auto {
+		cfg.StartType = mgr.StartAutomatic
+	}
 	if err = wg.UpdateConfig(cfg); err != nil {
 		return err
 	}
-	state, err = wg.Query()
+	state, err := wg.Query()
 	if err != nil {
 		return err
 	}
@@ -370,6 +406,9 @@ func disconnect() error {
 		return err
 	}
 	cfg.StartType = mgr.StartManual
+	if startupEnabled() {
+		cfg.StartType = mgr.StartAutomatic
+	}
 	return s.UpdateConfig(cfg)
 }
 
@@ -404,8 +443,20 @@ func printStatus() error {
 	result := map[string]any{"version": version, "paired": false, "bridgeRunning": false, "wireguardRunning": false, "connected": false, "path": "disconnected"}
 	_, pauseErr := os.Stat(filepath.Join(dataDir(), "paused"))
 	result["paused"] = pauseErr == nil
-	if _, err := readProfile(); err == nil {
+	result["autoStart"] = startupEnabled()
+	if p, err := readProfile(); err == nil {
 		result["paired"] = true
+		result["internetViaServer"] = p.Internet
+		result["localLanRoutes"] = p.LocalLAN
+		if active, e := effectiveConfig(p); e == nil {
+			routes := []string{}
+			for _, peer := range active.Peers {
+				for _, prefix := range peer.AllowedIPs {
+					routes = append(routes, prefix.String())
+				}
+			}
+			result["routes"] = routes
+		}
 	}
 	m, err := mgr.Connect()
 	if err != nil {

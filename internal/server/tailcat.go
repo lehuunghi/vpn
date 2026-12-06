@@ -337,5 +337,5 @@ func (s *Server) enrollTailcat(ctx context.Context, c net.Conn) {
 	if p.PresharedKey != "" {
 		config += "PresharedKey = " + p.PresharedKey + "\n"
 	}
-	enc.Encode(map[string]any{"version": 1, "peerId": p.ID, "address": string(s.tailcat.data.TailcatAddr()), "config": config})
+	enc.Encode(map[string]any{"version": 1, "peerId": p.ID, "address": string(s.tailcat.data.TailcatAddr()), "config": config, "dns": s.eng.Settings().DNS})
 }

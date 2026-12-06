@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -40,13 +42,17 @@ func appTitle() string {
 }
 
 type clientStatus struct {
-	Paired           bool   `json:"paired"`
-	Connected        bool   `json:"connected"`
-	BridgeRunning    bool   `json:"bridgeRunning"`
-	WireGuardRunning bool   `json:"wireguardRunning"`
-	Path             string `json:"path"`
-	ErrorCode        string `json:"errorCode"`
-	Paused           bool   `json:"paused"`
+	Paired           bool     `json:"paired"`
+	Connected        bool     `json:"connected"`
+	BridgeRunning    bool     `json:"bridgeRunning"`
+	WireGuardRunning bool     `json:"wireguardRunning"`
+	Path             string   `json:"path"`
+	ErrorCode        string   `json:"errorCode"`
+	Paused           bool     `json:"paused"`
+	Internet         bool     `json:"internetViaServer"`
+	LocalLAN         string   `json:"localLanRoutes"`
+	Routes           []string `json:"routes"`
+	AutoStart        bool     `json:"autoStart"`
 }
 type result struct {
 	action string
@@ -73,6 +79,10 @@ type clientUI struct {
 	trayStep                          int
 	trayStatus                        string
 	trayFallback                      bool
+	internetCheck, lanEdit            uintptr
+	optionsDirty, optionsLoaded       bool
+	startupCheck                      uintptr
+	startup                           bool
 }
 
 func main() {
@@ -84,12 +94,25 @@ func main() {
 	}
 	trayTesting := len(os.Args) == 2 && os.Args[1] == "--tray-self-test"
 	testing := trayTesting || len(os.Args) == 2 && os.Args[1] == "--self-test"
+	startup, elevated := false, false
+	for _, arg := range os.Args[1:] {
+		if arg == "--startup" {
+			startup = true
+		}
+		if arg == "--elevated" {
+			elevated = true
+		}
+	}
 	if !testing && !windows.GetCurrentProcessToken().IsElevated() {
-		if len(os.Args) == 2 && os.Args[1] == "--elevated" {
+		if elevated {
 			showError("Windows chưa cấp quyền Administrator cho VPN20 Client. Hãy chọn Run as administrator hoặc kiểm tra chính sách của máy.")
 			return
 		}
-		if err = windows.ShellExecute(0, text("runas"), text(exe), text("--elevated"), nil, windows.SW_SHOWNORMAL); err != nil {
+		arguments := "--elevated"
+		if startup {
+			arguments += " --startup"
+		}
+		if err = windows.ShellExecute(0, text("runas"), text(exe), text(arguments), nil, windows.SW_SHOWNORMAL); err != nil {
 			showError("Không mở được VPN20 Client bằng quyền Administrator. Hãy chọn Run as administrator từ Start Menu.\n\n" + err.Error())
 		}
 		return
@@ -108,12 +131,14 @@ func main() {
 	}
 	if !testing {
 		if window, _, _ := findWindow.Call(ptr("VPN20ClientNative"), 0); window != 0 {
-			postMessage.Call(window, wmShow, 0, 0)
-			foregroundWindow.Call(window)
+			if !startup {
+				postMessage.Call(window, wmShow, 0, 0)
+				foregroundWindow.Call(window)
+			}
 			return
 		}
 	}
-	ui := &clientUI{cli: filepath.Join(filepath.Dir(exe), "vpn20-client.exe"), testing: testing, trayTesting: trayTesting, results: make(chan result, 8)}
+	ui := &clientUI{cli: filepath.Join(filepath.Dir(exe), "vpn20-client.exe"), testing: testing, trayTesting: trayTesting, startup: startup, results: make(chan result, 8)}
 	ui.context, ui.cancel = context.WithCancel(context.Background())
 	activeUI = ui
 	err = ui.run()
@@ -137,7 +162,7 @@ func (ui *clientUI) run() error {
 		return fmt.Errorf("RegisterClass: %w", e)
 	}
 	var err error
-	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr(appTitle()), 0x00ca0000, 0x80000000, 0x80000000, 590, 450, 0, 0, instance, 0)
+	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr(appTitle()), 0x00ca0000, 0x80000000, 0x80000000, 590, 610, 0, 0, instance, 0)
 	if ui.window == 0 {
 		return fmt.Errorf("CreateWindow: %w", err)
 	}
@@ -160,15 +185,24 @@ func (ui *clientUI) run() error {
 	for index, caption := range []string{"Ghép thiết bị", "Kết nối", "Ngắt kết nối"} {
 		ui.buttons = append(ui.buttons, ui.control("BUTTON", caption, 30+175*index, 270, 155, 42, uintptr(1001+index), 0x10000))
 	}
-	ui.control("STATIC", "Split tunnel: Internet tiếp tục dùng mạng hiện tại.", 30, 337, 520, 45, 0, 0)
-	showWindow.Call(ui.window, windows.SW_SHOWNORMAL)
+	ui.internetCheck = ui.control("BUTTON", "Dùng Internet qua Server", 30, 333, 520, 30, 1004, 0x10003 /* tab stop + auto checkbox */)
+	ui.startupCheck = ui.control("BUTTON", "Khởi động cùng Windows và tự kết nối", 30, 375, 520, 30, 1006, 0x10003)
+	ui.control("STATIC", "LAN bổ sung, ví dụ 192.168.88.0/24 (không bắt buộc)", 30, 420, 520, 28, 0, 0)
+	ui.lanEdit = ui.control("EDIT", "", 30, 453, 520, 30, 1005, 0x00810080 /* border + tab stop + auto hscroll */)
+	ui.control("STATIC", "Internet/LAN áp dụng khi bấm Kết nối. Khởi động Windows áp dụng ngay.", 30, 501, 520, 48, 0, 0)
+	if !ui.startup {
+		showWindow.Call(ui.window, windows.SW_SHOWNORMAL)
+	}
 	// A caller (including an installer) may supply SW_HIDE in STARTUPINFO.
 	// The first ShowWindow honors it; the requested UI must still become visible.
-	if visible, _, _ := visibleWindow.Call(ui.window); visible == 0 {
+	if visible, _, _ := visibleWindow.Call(ui.window); visible == 0 && !ui.startup {
 		showWindow.Call(ui.window, windows.SW_SHOWNORMAL)
 	}
 	updateWindow.Call(ui.window)
 	ui.setupTray()
+	if ui.startup {
+		ui.hideToTray()
+	}
 	defer func() {
 		ui.removeTray()
 		if ui.ownedIcon {
@@ -239,9 +273,18 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 					ui.request("pair", path)
 				}
 			case 1002:
-				ui.request("connect")
+				ui.requestConnect()
 			case 1003:
 				ui.request("disconnect")
+			case 1004:
+				ui.optionsDirty = true
+			case 1005:
+				if wparam>>16 == 0x300 {
+					ui.optionsDirty = true
+				} // EN_CHANGE
+			case 1006:
+				checked, _, _ := sendMessage.Call(ui.startupCheck, 0xf0, 0, 0)
+				ui.request("autostart", strconv.FormatBool(checked == 1))
 			}
 			return 0
 		case wmTimer:
@@ -249,7 +292,7 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 				ui.testTrayStep()
 			} else if wparam == 2 {
 				visible, _, _ := visibleWindow.Call(window)
-				if visible == 0 || len(ui.buttons) != 3 || ui.state == 0 || ui.detail == 0 {
+				if visible == 0 || len(ui.buttons) != 3 || ui.state == 0 || ui.detail == 0 || ui.internetCheck == 0 || ui.lanEdit == 0 {
 					ui.failed = true
 				}
 				destroyWindow.Call(window)
@@ -292,9 +335,7 @@ func (ui *clientUI) request(action string, arguments ...string) {
 	if ui.busy {
 		if action != "status" && ui.busyAction == "status" {
 			ui.pending = &queuedCommand{action, append([]string(nil), arguments...)}
-			for _, button := range ui.buttons {
-				enableWindow.Call(button, 0)
-			}
+			ui.enableControls(false)
 			setText.Call(ui.state, ptr("Đang thực hiện…"))
 		}
 		return
@@ -302,9 +343,7 @@ func (ui *clientUI) request(action string, arguments ...string) {
 	ui.busy = true
 	ui.busyAction = action
 	if action != "status" {
-		for _, button := range ui.buttons {
-			enableWindow.Call(button, 0)
-		}
+		ui.enableControls(false)
 		setText.Call(ui.state, ptr("Đang thực hiện…"))
 	}
 	go func() {
@@ -320,6 +359,31 @@ func (ui *clientUI) request(action string, arguments ...string) {
 		}
 	}()
 }
+func (ui *clientUI) enableControls(on bool) {
+	var value uintptr
+	if on {
+		value = 1
+	}
+	for _, button := range ui.buttons {
+		enableWindow.Call(button, value)
+	}
+	if ui.internetCheck != 0 {
+		enableWindow.Call(ui.internetCheck, value)
+	}
+	if ui.lanEdit != 0 {
+		enableWindow.Call(ui.lanEdit, value)
+	}
+	if ui.startupCheck != 0 {
+		enableWindow.Call(ui.startupCheck, value)
+	}
+}
+func (ui *clientUI) requestConnect() {
+	checked, _, _ := sendMessage.Call(ui.internetCheck, 0xf0 /* BM_GETCHECK */, 0, 0)
+	buffer := make([]uint16, 1024)
+	windows.NewLazySystemDLL("user32.dll").NewProc("GetWindowTextW").Call(ui.lanEdit, uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)))
+	ui.request("connect", "--internet="+strconv.FormatBool(checked == 1), "--lan="+windows.UTF16ToString(buffer))
+	ui.optionsDirty = false
+}
 func (ui *clientUI) complete(r result) {
 	ui.busy = false
 	if queued := ui.pending; queued != nil {
@@ -327,9 +391,7 @@ func (ui *clientUI) complete(r result) {
 		ui.request(queued.action, queued.arguments...)
 		return
 	}
-	for _, button := range ui.buttons {
-		enableWindow.Call(button, 1)
-	}
+	ui.enableControls(true)
 	if r.err != nil {
 		setText.Call(ui.state, ptr("Chưa thực hiện được"))
 		detail := "Kiểm tra Internet, quyền Administrator và thử lại."
@@ -343,7 +405,7 @@ func (ui *clientUI) complete(r result) {
 		return
 	}
 	if r.action == "pair" {
-		ui.request("connect")
+		ui.requestConnect()
 		return
 	}
 	if r.action != "status" {
@@ -354,6 +416,21 @@ func (ui *clientUI) complete(r result) {
 	if json.Unmarshal(r.output, &status) != nil {
 		setText.Call(ui.state, ptr("Không đọc được trạng thái"))
 		return
+	}
+	var startupChecked uintptr
+	if status.AutoStart {
+		startupChecked = 1
+	}
+	sendMessage.Call(ui.startupCheck, 0xf1, startupChecked, 0)
+	if !ui.optionsLoaded || !ui.optionsDirty {
+		var checked uintptr
+		if status.Internet {
+			checked = 1
+		}
+		sendMessage.Call(ui.internetCheck, 0xf1 /* BM_SETCHECK */, checked, 0)
+		setText.Call(ui.lanEdit, ptr(status.LocalLAN))
+		ui.optionsLoaded = true
+		ui.optionsDirty = false
 	}
 	title, detail := statusText(status)
 	ui.trayStatus = title
@@ -379,7 +456,15 @@ func statusText(s clientStatus) (string, string) {
 		if s.Path == "relay" {
 			path = "Qua relay"
 		}
-		return "Đã kết nối · " + path, "Bạn có thể truy cập mạng VPN và LAN đã được cấp quyền."
+		mode := "Internet dùng mạng hiện tại."
+		if s.Internet {
+			mode = "Internet đi qua Server; IPv6 cần Server cấp địa chỉ."
+		}
+		routes := strings.Join(s.Routes, ", ")
+		if len(routes) > 140 {
+			routes = routes[:140] + "…"
+		}
+		return "Đã kết nối · " + path, mode + " Tuyến VPN: " + routes
 	}
 	if !s.WireGuardRunning {
 		return "Đã ngắt kết nối", "Bấm Kết nối để bật VPN20."
@@ -397,6 +482,8 @@ func connectionErrorText(code string) (string, string) {
 		return "Cấu hình thiết bị không hợp lệ", "Tạo mã mời mới trên Server rồi bấm Ghép thiết bị. Không cần xóa file cấu hình thủ công."
 	case "wireguard_handshake":
 		return "Tailcat đã mở, WireGuard chưa bắt tay", "Kiểm tra thiết bị còn bật trên Server. Nếu đã đổi Server hoặc tạo lại thiết bị, ghép lại bằng mã mời mới."
+	case "windows_routes":
+		return "Chưa áp dụng được cấu hình mạng Windows", "Bấm Kết nối lại bằng quyền Administrator. Nếu vẫn lỗi, sửa chữa bộ cài và kiểm tra phần mềm quản lý mạng trên máy."
 	}
 	return "", ""
 }
