@@ -85,4 +85,5 @@ jobs:
             artifacts/android-crash.txt
             artifacts/android-ui.png
             artifacts/server-startup.txt
+            artifacts/server-peer-counters.txt
             artifacts/android-startup-reports/

@@ -5,6 +5,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.net.VpnService
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
@@ -41,7 +43,13 @@ class StartupTest {
         val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return fd.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
     }
-    private fun assertLAN() {
+    private fun foreground(scenario: ActivityScenario<MainActivity>) {
+        shell("am start -W -n vn.com.tn20.vpn20/.MainActivity")
+        scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+    private fun assertLAN(stage: String) {
+      val attempts = if (stage == "initial") 3 else 1
+      for (attempt in 1..attempts) try {
         Socket().use { socket ->
             socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
             socket.soTimeout = 15000
@@ -55,6 +63,14 @@ class StartupTest {
             }
             assertArrayEquals(payload, received)
         }
+        return
+      } catch (failure: Exception) {
+        if (attempt < attempts) { Thread.sleep(1000); continue }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        val activeVPN = networks.getNetworkCapabilities(networks.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        throw AssertionError("LAN $stage failed: ${ConnectionState.message}; ${ConnectionState.transportStats}; activeVPN=$activeVPN", failure)
+      }
     }
     @Test fun qrCameraOpensAndReturns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -119,7 +135,7 @@ class StartupTest {
                     Thread.sleep(300)
                 }
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
-                assertLAN()
+                assertLAN("initial")
                 assertTrue(BackgroundPrefs(context).wanted)
                 // Simulate the user's battery exemption on a disposable emulator.
                 shell("dumpsys deviceidle whitelist +${context.packageName}")
@@ -138,8 +154,8 @@ class StartupTest {
                 UiDevice.getInstance(instrumentation).pressHome()
                 Thread.sleep(1500)
                 assertTrue("Closing UI stopped VPN service", ConnectionState.serviceRunning)
-                assertLAN()
-                scenario.moveToState(Lifecycle.State.RESUMED)
+                assertLAN("background-saver")
+                foreground(scenario)
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->
                     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>()
@@ -150,12 +166,12 @@ class StartupTest {
                 while (System.currentTimeMillis() < reconnected && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 assertTrue("Latest Connect lost reconnect preference", BackgroundPrefs(context).wanted)
-                assertLAN()
+                assertLAN("reconnected")
             } finally {
                 shell("cmd power set-mode 0")
                 shell("dumpsys battery reset")
                 shell("dumpsys deviceidle whitelist -${context.packageName}")
-                scenario.moveToState(Lifecycle.State.RESUMED)
+                foreground(scenario)
                 scenario.onActivity { activity ->
                     descendants(activity.window.decorView).filterIsInstance<Button>()
                         .single { it.text.toString() == "Ngắt kết nối" }.performClick()

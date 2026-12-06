@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lehuunghi/vpn/internal/tailtransport"
@@ -75,13 +77,16 @@ func Enroll(inviteJSON, wireGuardPublicKey, identity string) (string, error) {
 // Session owns a single UDP loopback endpoint. WireGuard keeps the same endpoint
 // when Tailcat reconnects; closing it interrupts all blocked reads.
 type Session struct {
-	c      *tailcat.Client
-	local  *net.UDPConn
-	remote net.Conn
-	mu     sync.Mutex
-	source *net.UDPAddr
-	once   sync.Once
-	closed chan struct{}
+	sent           atomic.Int64
+	received       atomic.Int64
+	rejectedSource atomic.Int64
+	c              *tailcat.Client
+	local          *net.UDPConn
+	remote         net.Conn
+	mu             sync.Mutex
+	source         *net.UDPAddr
+	once           sync.Once
+	closed         chan struct{}
 }
 
 func Connect(address, identity string) (*Session, error) {
@@ -118,9 +123,14 @@ func Connect(address, identity string) (*Session, error) {
 			}
 			same := s.source.String() == addr.String()
 			s.mu.Unlock()
-			if same && f.WritePacket(b[:n]) != nil {
+			if !same {
+				s.rejectedSource.Add(1)
+				continue
+			}
+			if f.WritePacket(b[:n]) != nil {
 				return
 			}
+			s.sent.Add(1)
 		}
 	}()
 	go func() {
@@ -130,6 +140,7 @@ func Connect(address, identity string) (*Session, error) {
 			if e != nil {
 				return
 			}
+			s.received.Add(1)
 			s.mu.Lock()
 			dst := s.source
 			s.mu.Unlock()
@@ -141,6 +152,11 @@ func Connect(address, identity string) (*Session, error) {
 		}
 	}()
 	return s, nil
+}
+
+// Stats returns numeric transport diagnostics only, never keys or addresses.
+func (s *Session) Stats() string {
+	return fmt.Sprintf("sent=%d received=%d rejected_source=%d closed=%t", s.sent.Load(), s.received.Load(), s.rejectedSource.Load(), s.IsClosed())
 }
 
 func (s *Session) Close() {

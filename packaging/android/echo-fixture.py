@@ -3,6 +3,11 @@ import socketserver
 
 class Echo(socketserver.BaseRequestHandler):
     def handle(self):
+        # Reject emulator-to-host shortcuts: every successful echo must arrive
+        # from the enrolled WireGuard address, including while UI is closed.
+        if self.client_address[0] != "10.254.248.2":
+            print("Rejected non-VPN fixture connection", flush=True)
+            return
         while data := self.request.recv(65535):
             self.request.sendall(data)
 

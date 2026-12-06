@@ -160,6 +160,7 @@ class VPN20Service : VpnService() {
                 }
             }
             val path = session?.path() ?: "disconnected"
+            ConnectionState.transportStats = session?.stats() ?: "no session"
             if (path == "reconnecting" || path == "disconnected") {
                 pathFailures++
                 if (pathFailures >= 3) { session?.close(); session = null; pathFailures = 0 }

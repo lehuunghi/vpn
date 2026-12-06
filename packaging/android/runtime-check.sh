@@ -14,6 +14,18 @@ collect() {
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys deviceidle whitelist -vn.com.tn20.vpn20 >/dev/null 2>&1 || true
   timeout 10s adb logcat -d -b crash > "$evidence/android-crash.txt" 2>&1 || true
+  if [[ -f "$work/cookies" ]]; then
+    curl -fsS --max-time 3 -b "$work/cookies" http://127.0.0.1:51821/api/peers > "$work/peers-final.json" 2>/dev/null || true
+    curl -fsS --max-time 3 -b "$work/cookies" http://127.0.0.1:51821/api/status > "$work/status-final.json" 2>/dev/null || true
+    python3 - "$work" "$evidence/server-peer-counters.txt" <<'PY'
+import json,pathlib,sys
+try:
+    d=pathlib.Path(sys.argv[1]); peers=json.loads((d/'peers-final.json').read_text()); status=json.loads((d/'status-final.json').read_text())
+    summary={'backend':status.get('backend'), 'peers':[{'rx':p['live']['rx'],'tx':p['live']['tx'],'connected':p['live']['connected']} for p in peers]}
+    pathlib.Path(sys.argv[2]).write_text(json.dumps(summary))
+except (OSError,ValueError,KeyError): pass
+PY
+  fi
   if [[ -f "$work/server.log" ]]; then
     python3 - "$work/server.log" "$evidence/server-startup.txt" <<'PY'
 import pathlib,re,sys
