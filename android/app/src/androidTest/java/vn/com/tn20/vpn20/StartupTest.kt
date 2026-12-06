@@ -9,6 +9,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -24,6 +26,36 @@ import java.net.Socket
 /** Runs Android framework and packaged JNI code, rather than a JVM mock. */
 @RunWith(AndroidJUnit4::class)
 class StartupTest {
+    @Test fun qrCameraOpensAndReturns() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(instrumentation)
+        // Include the packaged Go runtime, as on a device used for VPN already.
+        assertTrue(Mobile.newIdentity().isNotBlank())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                descendants(activity.window.decorView).filterIsInstance<Button>()
+                    .single { it.text.toString() == "Quét QR để ghép thiết bị" }.performClick()
+            }
+            val permission = device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_allow_foreground_only_button")), 5000)
+            permission?.click()
+            var preview = false
+            val deadline = System.currentTimeMillis() + 15000
+            while (!preview && System.currentTimeMillis() < deadline) {
+                instrumentation.runOnMainSync {
+                    val capture = ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<com.journeyapps.barcodescanner.CaptureActivity>().firstOrNull()
+                    val view = capture?.findViewById<com.journeyapps.barcodescanner.DecoratedBarcodeView>(com.google.zxing.client.android.R.id.zxing_barcode_scanner)
+                    preview = view?.barcodeView?.isPreviewActive == true
+                }
+                if (!preview) Thread.sleep(200)
+            }
+            assertTrue("QR camera preview did not start", preview)
+            device.pressBack()
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { assertFalse(it.isFinishing) }
+        }
+    }
     private fun descendants(view: View): List<View> = listOf(view) +
         if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
 
