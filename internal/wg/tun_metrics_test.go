@@ -11,7 +11,8 @@ import (
 
 type metricsFixture struct {
 	tun.Device
-	fail bool
+	fail        bool
+	bytesResult bool
 }
 
 func (f *metricsFixture) Read(bufs [][]byte, sizes []int, offset int) (int, error) {
@@ -25,10 +26,17 @@ func (f *metricsFixture) Write(bufs [][]byte, offset int) (int, error) {
 	if f.fail {
 		return 0, errors.New("closed")
 	}
+	if f.bytesResult {
+		total := 0
+		for _, b := range bufs {
+			total += len(b) - offset
+		}
+		return total, nil
+	}
 	return len(bufs), nil
 }
 func TestTUNMetricsExcludeFailedIO(t *testing.T) {
-	f := &metricsFixture{}
+	f := &metricsFixture{bytesResult: true}
 	m := &MeteredTUN{Device: f}
 	_, _ = m.Read([][]byte{make([]byte, 20)}, make([]int, 1), 4)
 	_, _ = m.Write([][]byte{{0, 0, 9, 8}}, 2)

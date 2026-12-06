@@ -29,10 +29,15 @@ func (t *MeteredTUN) Read(bufs [][]byte, sizes []int, offset int) (int, error) {
 
 func (t *MeteredTUN) Write(bufs [][]byte, offset int) (int, error) {
 	n, err := t.Device.Write(bufs, offset)
-	for _, b := range bufs[:n] {
-		if len(b) > offset {
-			t.inPackets.Add(1)
-			t.inBytes.Add(int64(len(b) - offset))
+	// NativeTun on Android/Linux returns bytes, although tun.Device's
+	// interface comment says packets. Never use this return value as a slice
+	// bound. Count a successful batch; conservatively omit partial failures.
+	if err == nil {
+		for _, b := range bufs {
+			if len(b) > offset {
+				t.inPackets.Add(1)
+				t.inBytes.Add(int64(len(b) - offset))
+			}
 		}
 	}
 	return n, err
