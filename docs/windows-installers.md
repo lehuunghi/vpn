@@ -9,6 +9,10 @@ không cần tài khoản Tailscale, mở cổng router hoặc tự cài WireGua
 - [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.5.1/VPN20-Client-1.5.1-windows-x64-setup.exe)
 - [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.5.1)
 
+File `VPN20-1.5.1-windows-x64-setup.exe` trên trang phát hành là bản sao
+nguyên byte của bộ cài Server, giữ tương thích trình cập nhật bản cũ.
+Máy khách dùng file có tên `VPN20-Client`.
+
 ## Máy chủ
 
 1. Chạy bộ cài Server bằng quyền Administrator.

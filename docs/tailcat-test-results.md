@@ -1,134 +1,80 @@
-# Kết quả kiểm tra VPN20 Tailcat — 06/12/2026
+# Kết quả kiểm tra VPN20 1.5.1 — 06/12/2026
 
-## Bộ cài Windows Server và Client 1.5.0-preview.1
+VPN20 chỉ dùng Tailcat để vận chuyển; WireGuard chạy nội bộ. Không cần tài
+khoản Tailscale, tên miền hay mở cổng UDP trên router.
 
-[CI Windows hoàn tất thành công](https://github.com/lehuunghi/vpn/actions/runs/47633424656),
-mã nguồn được kiểm tra: `37143daf143c54cce67a00c3de587556729a018f`.
-Hai file setup phát hành được lấy trực tiếp từ artifact của lần chạy này.
+## Máy chủ, Windows và Linux
 
-- Build giao diện, `go vet`, toàn bộ test Go và build hai setup: thành công.
-- Driver WireGuardNT thật: handshake/UDP hai chiều, ICMP và TCP 3389 qua
-  tuyến VPN, WFP chặn peer truy cập lẫn nhau, DNS qua WinNAT: thành công.
-- Server: cài mới, truy cập dashboard bằng IP LAN, firewall quản trị giới hạn
-  LocalSubnet, nâng cấp từ listener loopback với cổng tùy chọn, restart và giữ
-  dữ liệu, nâng cấp routed, báo lỗi khi cổng bị chiếm và phục hồi: thành công.
-- Client: dịch vụ LocalSystem tự chạy khi chưa ghép, ACL dữ liệu riêng,
-  giao diện đã cài, nâng cấp giữ danh tính và trạng thái ngắt kết nối,
-  repair và gỡ im lặng giữ dữ liệu: thành công.
-- Client đã cài dùng runtime WireGuard chính thức và cầu Tailcat trong SCM
-  truyền luồng TCP mã hóa khoảng 15 KB tới LAN mô phỏng qua WireGuard thật.
+Mã nguồn sản phẩm được kiểm tra: `5f17816146b66b212b75a1e6a57519d182756645`.
+Các thay đổi sau đó bổ sung cấu hình/kiểm tra Android và tài liệu; không thay
+đổi binary Server hoặc Windows Client của các artifact dưới đây.
 
-Các bài trên chạy trên máy Windows dùng riêng của GitHub Actions. Chưa phải
-kiểm thử Android trên điện thoại thật, chuyển Wi-Fi/di động hoặc hai máy thật
-qua NAT/CGNAT của nhà mạng. Setup VPN20 chưa ký chứng thư nhà phát hành;
-runtime/driver WireGuard giữ chữ ký chính thức. SHA-256 nằm trong
-`SHA256SUMS-Windows.txt` của bản phát hành.
+- [Windows Server và Client](https://github.com/lehuunghi/vpn/actions/runs/47640611433): thành công.
+  Build, Go vet/test, cài mới, nâng cấp, repair, gỡ im lặng và giữ dữ liệu.
+  Driver WireGuardNT thật bắt tay, truyền UDP/ICMP/TCP và áp dụng WFP.
+  Server ghép thiết bị qua Tailcat; API cấu hình trực tiếp trả 410; listener
+  WireGuard chỉ ở loopback; cấu hình transport cũ chuyển sang Tailcat.
+  Client đã cài truyền khoảng 15 KB TCP tới LAN mô phỏng qua WireGuard/Tailcat.
+  Launcher GUI và tiến trình con được kiểm tra không cấp phát console.
+- [Linux amd64/arm64](https://github.com/lehuunghi/vpn/actions/runs/47640611568): thành công.
+  amd64 kiểm tra systemd thật, cài mới, cập nhật và rollback. arm64 build/test
+  và đóng gói chéo, chưa chạy trên máy ARM64 thật.
+- [Linux/Docker/giao diện](https://github.com/lehuunghi/vpn/actions/runs/47640611487): thành công.
+  Go, web, race detector, govulncheck, Tailcat UDP trực tiếp và ép DERP,
+  WireGuard tới LAN, thu hồi peer, Chromium và thay thế/rollback container.
+- Bài kiểm tra nftables thực dùng `nft -c` đã qua trong job Android; chặn UDP
+  WireGuard từ ngoài loopback ngay cả khi tắt tính năng tự cấu hình NAT.
 
-Bổ sung khi đóng gói Windows: đã ghim Tailcat tại commit
-`1fde7741650034bd33085d2856b74188d9edf178` để sửa việc giữ đường UDP trực tiếp
-cũ sau khi client khởi động lại cùng danh tính. Bài WireGuard/LAN trực tiếp đã
-chạy lặp 6 lần thành công với bản sửa này. Các kết quả v0.8.0 dưới đây là
-ảnh chụp kiểm tra bản cơ sở trước khi bổ sung bộ cài Windows đầy đủ.
+## Android
 
-Môi trường thực hiện: Windows amd64; Go 1.27.4, Tailcat v0.8.0,
-gomobile/gobind `v0.0.0-20261202152028-1141fba19917`, JDK 21.0.9,
-Gradle 8.11.1, Android SDK 35, NDK 27.2.12479018.
+Đã tái hiện lỗi native của APK cũ khi nạp hai Go runtime độc lập. Bản mới
+nhúng Tailcat và WireGuard vào cùng `libgojni.so`; không đóng gói `libwg-go.so`.
+Native ELF và APK được kiểm tra căn chỉnh 16 KB, không chỉ kiểm tra ZIP.
 
-## APK hiện tại trong bản phát hành Windows 1.5.0-preview.1
+[Android runtime trên mã nguồn sản phẩm](https://github.com/lehuunghi/vpn/actions/runs/47640611551):
+Android 15/API 35 và Android 16/API 36, trang nhớ 4 KB, đã qua cả ba bài
+khởi động, tạo danh tính/lưu cấu hình mã hóa, cấp quyền VPN và bài ghép thiết
+bị/truyền TCP 22.400 byte tới LAN mô phỏng. Không chỉ build APK.
 
-APK đã được build sạch với Tailcat được ghim ở trên, vẫn ký **Android Debug**:
+[Lượt kiểm tra bổ sung](https://github.com/lehuunghi/vpn/actions/runs/47641399855)
+trên commit `d31d853302a2b49996349eb41ab5b7ec7d540e52`: cả năm job thành công:
 
-- `VPN20-Client-ARM64-debug.apk`: 44.074.841 byte.
-- SHA-256: `fca4f15dd2ac92c37718bcdcb8e75e8770ae7ade1536d8cf38e887afedfe8f6b`.
-- `apksigner verify` và `zipalign -c -P 16 4`: thành công.
-- Chưa kiểm thử trên điện thoại thật; xem checksum công bố trong
-  `SHA256SUMS-Windows.txt` tại trang phát hành.
+| Android | Trang nhớ | Kết quả |
+| --- | --- | --- |
+| 15 / API 35 | 4 KB | 3 bài khởi động + ghép/LAN + bộ đếm mã hóa |
+| 15 / API 35 | 16 KB | 3 bài khởi động + ghép/LAN + bộ đếm mã hóa |
+| 16 / API 36 | 4 KB | 3 bài khởi động + ghép/LAN + bộ đếm mã hóa |
+| 17 / API 37.0 | 4 KB | 3 bài khởi động + ghép/LAN + bộ đếm mã hóa |
+| 17 / API 37.2 | 16 KB | 3 bài khởi động + ghép/LAN + bộ đếm mã hóa |
 
-## Android APK bản cơ sở trước đóng gói Windows
+Mỗi bài LAN truyền TCP 22.400 byte và đối chiếu `rx`/`tx` WireGuard
+hai chiều đều vượt 20.000 byte tại Server. Giả lập tắt JIT của Android để
+tránh lỗi system_server của image thử nghiệm; APK không thay đổi JIT của máy.
+Không suy diễn các lượt CI cũ lỗi môi trường là app đã qua kiểm thử.
 
-- Đã build AAR Go cho `android/arm64`, nhúng vào APK Kotlin cùng tunnel chính thức WireGuard.
-- Đã chạy thành công nguyên `packaging/android/build.ps1`, gồm build lại AAR,
-  Gradle wrapper có checksum, tự tạo debug keystore và `assembleDebug`.
-- APK: `VPN20-Client-ARM64-debug.apk`, 44.058.457 byte.
-- SHA-256: `3d1f2cd93891136c0ef645a3588d0da898e6a1e021ed4250e7f7131e2c134408`.
-- `apksigner verify`: thành công, APK Signature Scheme v2, chứng thư **Android Debug**.
-- SHA-256 chứng thư: `3390b69ae79342c46bf77a231eb601f8fe1de1ab81ffae7ff3b5045134899392`.
-- `aapt dump badging`: application ID `vn.com.tn20.vpn20`, tên `VPN20 Client`,
-  phiên bản `0.1.0-preview`, min SDK 26, target SDK 35, native ABI chỉ `arm64-v8a`.
-- Manifest đóng gói chứa dịch vụ `VPN20Service` có `BIND_VPN_SERVICE`;
-  service mặc định của GoBackend đã bị loại. Always-on bị tắt.
-- `zipalign -c -P 16 -v 4`: thành công.
-- Không có khóa ký release được cung cấp. Không commit debug/release keystore.
+APK ARM64 1.5.1 được ký release bằng khóa riêng không commit. Chứng thư SHA-256:
+`26dd96cb60127a32b71eefda7795bc53178cc670d830557f9a646979afff9744`.
+`apksigner verify`, ZIP alignment và ELF LOAD alignment đều thành công.
+Gỡ APK debug cũ trước khi cài APK release rồi ghép lại; hai APK có chữ ký khác.
+Instrumentation chạy APK debug x86_64 từ cùng mã nguồn; APK release ARM64
+được build và xác minh chữ ký/native alignment, chưa chạy trên thiết bị ARM64 thật.
 
-## Máy chủ và giao thức
+## Giới hạn kiểm chứng
 
-- `go vet ./...`: thành công.
-- `go test -count=1 -timeout=120s ./...` trên Windows: thành công.
-  Các bài test driver/Docker có điều kiện riêng giữ cơ chế skip hiện có;
-  không suy diễn rằng các điều kiện đó đã được kiểm tra.
-- Kiểm tra mã mời: sai mã, sai nền tảng, hết hạn, dùng lại và 20 yêu cầu
-  tiêu thụ đồng thời; chỉ một yêu cầu thành công. Database lưu hash.
-- Kiểm tra binding: tồn tại sau mở lại database; tắt, hết hạn và xóa peer
-  đều mất quyền Tailcat.
-- Kiểm tra migration: API VPS relay trả 410; dữ liệu relay cũ, khóa riêng,
-  khóa công khai, IP và cấu hình peer trực tiếp giữ nguyên; có hướng dẫn ghép lại.
-- Khởi động hai lần với cùng database/DERP region: cả địa chỉ VPN lẫn đăng ký
-  giữ nguyên.
-- Kiểm tra framing UDP trên socket thật: 1–9.000 byte, ranh giới datagram,
-  frame lỗi và từ chối gói quá 65.535 byte.
-- Tích hợp dùng DERP/STUN cục bộ, Tailcat thật, khóa do client sinh,
-  đăng ký thật và gói UDP hai chiều. Thử dùng lại invitation bị từ chối.
-- Hai WireGuard userspace thực hiện bắt tay mã hóa, truyền khoảng 14 KB qua
-  TCP tới IP LAN mô phỏng `192.168.200.1`, MTU 1280, qua cầu Tailcat.
-- Bài tích hợp mặc định xác nhận `DiscoPing` báo **direct**.
-- Chạy riêng với `VPN20_TEST_FORCE_DERP=1`: bài tích hợp xác nhận đường **relay**
-  và TCP LAN vẫn truyền đúng. Không dựa vào trạng thái socket loopback để kết luận.
-- Tắt peer chặn gói trong flow đã mở và từ chối kết nối lại; bật lại cho phép
-  dùng cùng danh tính.
-- Bổ sung kiểm tra client chỉ Ping Tailcat, chưa mở flow UDP: tắt peer cũng
-  xóa danh tính đó khỏi danh sách peer Tailcat trong vòng một giây.
+Các kiểm tra thực thi ở trên chạy trên máy/giả lập dùng riêng của GitHub
+Actions. Chưa có điện thoại thật kết nối vào môi trường này. Chưa kiểm chứng
+camera QR trên điện thoại thật, đổi Wi-Fi ↔ 4G/5G, CGNAT nhà mạng, mức tiêu thụ
+pin hay throughput thực tế. Bài Android ghép qua cùng bộ phân tích invitation
+của QR, không dùng camera để quét trong giả lập.
 
-## Xác nhận GitHub CI
+Tailcat trực tiếp và ép DERP đã được kiểm tra bằng stack thực trong integration
+test; chưa ép riêng từng đường trên điện thoại. Split tunnel kiểm tra cấu
+hình tuyến VPN/LAN riêng; Internet thông thường không có route mặc định qua
+VPN. Full tunnel/Always-on ngoài phạm vi bản này.
 
-Bản cơ sở `e88988892ed2db8327a59ea5298a42842db8f496` đã hoàn tất thành công:
+Hai setup VPN20 chưa ký Authenticode; runtime/driver WireGuard giữ chữ ký
+chính thức. Xác minh file bằng `SHA256SUMS.txt` của bản phát hành. Không cài
+hoặc thay đổi mạng máy làm việc của người dùng để chạy các bài thử này.
 
-- [CI Linux/Docker](https://github.com/lehuunghi/vpn/actions/runs/47624526310):
-  web, Go vet, toàn bộ test Go trên Linux, test ép DERP, race detector cho
-  store/framer, govulncheck, Chromium, Docker image build và kiểm tra thay thế/
-  rollback container.
-- [Android/Windows Client](https://github.com/lehuunghi/vpn/actions/runs/47624526320):
-  build APK ARM64 từ script và kiểm tra DPAPI/build Windows Client.
-
-Bản sửa thu hồi phiên Tailcat rỗi được bổ sung sau đó và đã chạy lại các test
-đường trực tiếp, WireGuard/LAN và khởi động lại/thu hồi danh tính tại máy này.
-Xem lịch sử Actions trên nhánh để biết kết quả CI của commit mới nhất.
-
-## Windows Client và giao diện
-
-- Đã build executable bridge Windows amd64. Kiểm tra DPAPI: mã hóa/giải mã,
-  không chứa plaintext, từ chối blob bị sửa và dữ liệu rỗng đều thành công.
-- Đã cross-compile máy chủ Linux amd64, build máy chủ Windows amd64.
-- Giao diện: TypeScript + Vite build thành công; 5 bài test ngôn ngữ thành công.
-- Chromium thật: trang Tailcat, form chọn Android/Windows, lỗi hướng dẫn khi
-  Tailcat chưa bật, bỏ ô mật khẩu VPS, không có lỗi JavaScript và không tràn
-  màn hình rộng 390 px đều thành công. Test dùng backend mock cho dashboard;
-  test Tailcat/WireGuard ở trên chạy riêng với stack thực.
-
-## Chưa kiểm tra trên thiết bị/hạ tầng thật
-
-- `adb devices` không có thiết bị kết nối. Chưa cài/chạy APK trên điện thoại:
-  camera/QR, hộp thoại quyền VPN, Android Keystore, callback protect của OS,
-  thông báo foreground và chuyển Wi-Fi ↔ 4G/5G cần kiểm tra thực tế.
-- Chưa chạy điện thoại qua mạng di động tới LAN thật sau NAT/CGNAT; chưa
-  đo việc Internet thường đi ngoài VPN bằng thiết bị thật, throughput,
-  pin, mất gói hoặc MTU trên các nhà mạng khác nhau. Test tuyến split chỉ
-  xác nhận cấu hình không chứa route Internet và lọc prefix riêng đúng.
-- Chưa cài dịch vụ Windows Client vào SCM hoặc chạy WireGuard tunnel service
-  trên máy người dùng; executable hiện là bản preview chưa ký Authenticode.
-- Máy làm việc không có Docker CLI/daemon; image build và cập nhật/rollback
-  đã chạy trên GitHub CI. Chưa thử Tailcat trong container với LAN thật sau CGNAT.
-- Race detector không chạy tại máy Windows này; job race store/framer đã qua trên CI Linux.
-
-Đây là bản thử nghiệm có APK build được và kiểm thử tự động dọc luồng. Chỉ
-đánh dấu sẵn sàng triển khai rộng sau khi hoàn thành các kiểm tra thiết bị và
-hạ tầng thật nêu trên. Hướng dẫn build/cài/nâng cấp ở [tailcat.md](tailcat.md).
+APK debug trong bản 1.5.0-preview.1 là bản cũ có lỗi native, không dùng làm
+bản cài hiện tại. Xem [hướng dẫn cài đặt/nâng cấp](installation.md).
