@@ -6,6 +6,9 @@ số đếm gói hoặc nhật ký trên điện thoại để kết luận nguy
 
 ## APK kiểm tra Android 1.6.1-preview.1
 
+Hướng dẫn chẩn đoán dưới đây dành riêng cho preview. Bản hoàn chỉnh 1.6.1
+dùng giao diện nhiều Server và bỏ khối LAN/chẩn đoán. Xem [hướng dẫn hiện tại](android-lan-recovery.md).
+
 Đây là bản Android thử nghiệm, versionCode 7, ký cùng chứng thư release
 để cài đè giữ cấu hình. Bản stable Server/Windows vẫn là 1.6.0.
 

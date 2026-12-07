@@ -23,11 +23,12 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
    Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
-3. Trên Android 1.6.1 đã ghép, mở **Mạng LAN**, nhập `192.168.88.0/24`
-   rồi **Lưu LAN và kết nối lại**; không cần tạo peer mới chỉ để thêm tuyến.
-   Windows 1.6.1 có ô **LAN bổ sung**: nhập cùng CIDR rồi bấm Kết nối.
-   Chỉ bấm Ngắt/Kết nối không tải tuyến mới từ Server. Cài đè APK release
-   1.6.1 lên bản release cũ để giữ cấu hình.
+3. Android 1.6.1 nhận tuyến khi ghép. Nếu hồ sơ cũ thiếu LAN, lưu mạng trên
+   Server rồi tạo mã mời mới, chọn **+ Thêm server** trong app để quét.
+   Chọn hồ sơ mới rồi Kết nối; giữ peer cũ tới khi kiểm tra xong. Tuyến bổ
+   sung đã lưu từ bản cũ vẫn được giữ qua nâng cấp, nhưng màn hình nhập LAN
+   đã được bỏ. Windows có ô **LAN bổ sung**: nhập cùng CIDR rồi Kết nối.
+   Chỉ Ngắt/Kết nối không tải tuyến mới từ Server.
 4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
    `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
    khác phải nhập đúng, ví dụ `https://192.168.88.77:8443`.
@@ -38,8 +39,9 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    Mã mời chỉ dùng một lần và hết hạn sau 10 phút.
 
 Không cần mở cổng router, tài khoản Tailscale hay cài WireGuard riêng.
-Internet thông thường vẫn đi qua 4G/5G. Không đổi AllowedIPs thành `0.0.0.0/0`
-để sửa lỗi LAN: bản này chỉ cấp tuyến VPN/LAN riêng.
+Mặc định Internet vẫn đi qua 4G/5G. Muốn dùng Internet của Server, tích
+**Dùng Internet qua Server** rồi Kết nối trong Client. Cấu hình ghép gốc
+giữ các tuyến VPN/LAN riêng; không nhập default route trong dashboard.
 
 ## Máy Windows chuyển tiếp ra LAN thế nào?
 
@@ -73,9 +75,10 @@ Kiểm tra theo thứ tự, giữ nguyên cấu hình đang hoạt động nếu
    VLAN/client isolation hoặc tuyến trên LAN trước. Tắt toàn bộ firewall
    không phải bước cần thiết. Chỉ cho phép dịch vụ cần dùng từ Server/LAN
    tương ứng trên **máy đích**, không forward dịch vụ ra Internet.
-2. **Server tới được, Android không tới được:** xem tuyến trong **Mạng LAN**
-   của APK 1.6.1, bổ sung LAN và lưu/kết nối lại. Dùng **Kiểm tra qua VPN**
-   với đúng dịch vụ đích; HTTP phải có phản hồi mới chứng minh web trả dữ liệu.
+2. **Server tới được, Android không tới được:** kiểm tra đã lưu LAN trước
+   khi tạo mã mời và đang chọn đúng hồ sơ Server trong app. Với hồ sơ thiếu
+   tuyến, tạo mã mời mới sau khi lưu LAN. Mở đúng IP/cổng bằng app dịch vụ;
+   phải nhận dữ liệu thực, nhãn Đã kết nối chưa đủ chứng minh LAN dùng được.
    [Hướng dẫn Android chi tiết](android-lan-recovery.md). So sánh tên thiết
    bị/IP VPN để tránh xem nhầm peer cũ. Thử bằng IP trước tên máy.
 3. **Vào được Server nhưng không tới máy khác:** kiểm tra máy đích chấp nhận
@@ -85,8 +88,8 @@ Kiểm tra theo thứ tự, giữ nguyên cấu hình đang hoạt động nếu
 4. **IP được nhưng tên không được:** đó là phân giải tên, không phải mất
    tunnel. Tên như `NAS`, `PC-OFFICE`, `.local` không tự chuyển từ mạng 4G
    vào LAN. Bản Client hiện tại nên thêm dịch vụ bằng IP cố định hoặc DHCP
-   reservation. Cấu hình DNS trong Server chưa được cấp vào gói ghép Tailcat;
-   không xem việc đổi ô DNS là cách bảo đảm sửa tên máy trong bản hiện tại.
+   reservation. Chế độ Internet nhận DNS từ gói ghép; DNS đó cần phân giải
+   được tên nội bộ nếu muốn dùng tên máy. Split tunnel giữ DNS mạng Client.
 5. **Ping không được nhưng web/SMB được:** máy đích hoặc backend có thể hạn
    chế ICMP. Kiểm tra đúng cổng TCP/UDP của dịch vụ thay vì chỉ dựa vào ping.
 6. **Chuyển từ 4G sang Wi-Fi rồi lỗi:** kiểm tra Wi-Fi phía Client có trùng

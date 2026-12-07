@@ -15,8 +15,9 @@ tắt lại lúc tạo engine hoặc chọn DERP. Giao thức, khóa và framing
 1. [Tải APK release ARM64](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-android-arm64.apk).
 2. Nếu đang dùng APK debug cũ, gỡ bản cũ trước vì chữ ký release khác. Cài APK mới.
 3. Trên Server, Thiết bị → Thêm thiết bị → Tạo mã mời.
-4. Mở VPN20 Client, quét QR, cho phép camera rồi cấp quyền VPN của Android.
-5. App ghép và kết nối. Những lần sau chỉ cần bấm Kết nối.
+4. Mở VPN20 Client → **+ Thêm server**, đặt tên rồi quét QR hoặc mở gói mời.
+5. Chọn Server vừa thêm rồi bấm **Kết nối**, cấp quyền VPN của Android.
+   App lưu nhiều Server; mỗi lúc kết nối một Server, tùy chọn Internet lưu riêng.
 
 Yêu cầu Android 8 trở lên, ARM64. Khóa riêng được tạo trên điện thoại và cấu
 hình mã hóa bằng Android Keystore; tắt backup. Split tunnel vào VPN/LAN riêng,
@@ -42,7 +43,7 @@ không chủ động tắt dịch vụ. App lưu ý định kết nối để kh
 khởi động lại dịch vụ; tùy chọn Kết nối lại khi khởi động máy dùng cấu hình đã
 lưu và chỉ chạy khi còn quyền VPN.
 
-Trong app chọn **Cho phép chạy nền**, cho phép thông báo và chấp thuận miễn
+Trong app mở **Kết nối nền · Thiết lập** → **Cho phép chạy nền**, cho phép thông báo và chấp thuận miễn
 tối ưu pin. Với máy có quản lý pin riêng, đặt VPN20 thành **Không hạn chế** và
 cho phép tự khởi động trong cài đặt của hãng. Android có thể trì hoãn hoặc
 chặn hoạt động nền; Buộc dừng, thu hồi quyền VPN hoặc tắt máy sẽ dừng kết nối.
@@ -115,5 +116,5 @@ Chứng thư Android release 1.6.1, SHA-256:
 Xem [báo cáo](tailcat-test-results.md) để biết bản nào đã chạy trên giả lập,
 thiết bị thật và phần kiểm thử mạng di động còn thiếu.
 
-Thêm LAN trên Android 1.6.1 và kiểm tra dịch vụ: [hướng dẫn Android](android-lan-recovery.md).
+Nhiều Server, LAN và Internet trên Android 1.6.1: [hướng dẫn Android](android-lan-recovery.md).
 Kết quả giả lập/thiết bị thật được tách rõ trong [báo cáo 1.6.1](lan-test-results-1.6.1.md).

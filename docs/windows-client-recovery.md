@@ -4,6 +4,14 @@ Cài [Windows Client x64 1.6.1](https://github.com/lehuunghi/vpn/releases/downlo
 đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
 Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
+## Nhiều Server
+
+Chọn **Thêm server** để mở gói mời mới; các Server đã ghép được giữ lại.
+Chọn Server trong danh sách rồi **Kết nối** để chuyển phiên. Chỉ chọn Server
+không ngắt VPN đang chạy. Mỗi hồ sơ giữ riêng khóa, LAN và tùy chọn Internet.
+Nâng cấp giữ cấu hình cũ thành **Server hiện có**, cùng bản sao DPAPI phục hồi.
+Tự khởi động dùng Server đã kết nối thành công gần nhất.
+
 ## Internet qua Server và mạng LAN
 
 Mặc định chỉ VPN/LAN qua Server; IP Internet vẫn của mạng Client. Muốn dùng
@@ -57,7 +65,7 @@ không xuất profile, mã mời hoặc khóa riêng.
 
 1. Mở shortcut **VPN20 Client**, cho phép UAC. Shortcut trỏ tới giao diện
    `vpn20-client-ui.exe`; không mở CLI hoặc shortcut PowerShell cũ.
-2. Trên Server, tạo một mã mời mới cho thiết bị. Chọn **Ghép thiết bị** trong
+2. Trên Server, tạo một mã mời mới cho thiết bị. Chọn **Thêm server** trong
    Client, mở gói mời JSON đó. Không dùng mã đã ghép cho Android/thiết bị khác.
 3. Bấm **Kết nối**. Client nạp lại cấu hình và danh tính mới. Chỉ thu hồi peer
    cũ sau khi kết nối mới truyền dữ liệu thành công.

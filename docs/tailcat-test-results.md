@@ -1,5 +1,8 @@
 # Kết quả kiểm tra VPN20 1.5.2
 
+Báo cáo này giữ kết quả lịch sử 1.5.2. Kết quả hiện tại, Internet Android và
+nhiều Server xem [báo cáo 1.6.1](lan-test-results-1.6.1.md).
+
 ## Giao diện và ghép thiết bị
 
 [CI](https://github.com/lehuunghi/vpn/actions/runs/47668908902) đã qua Go,

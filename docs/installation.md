@@ -43,8 +43,9 @@ ra Internet. Docker cần `NET_ADMIN` và nftables trong image để giới hạ
 1. Mở dashboard bằng localhost/IP LAN và tạo quản trị viên; không cần nhập IP công khai.
 2. Cài đặt → các tuyến LAN: khai báo mạng VPN và LAN riêng cần truy cập.
 3. Thiết bị → Thêm thiết bị → Tạo mã mời.
-4. Android dùng [APK release](tailcat.md), quét QR và cấp quyền VPN.
-   Windows mở gói mời JSON trong VPN20 Client.
+4. Trong Client chọn **Thêm server**: Android dùng [APK release](tailcat.md)
+   quét QR hoặc mở JSON, Windows mở JSON. Chọn Server rồi **Kết nối**;
+   Android yêu cầu quyền VPN. Thêm/chọn Server giữ phiên hiện tại tới khi Kết nối.
 5. Mã mời hết hạn sau 10 phút và chỉ dùng một lần. Thu hồi thiết bị bằng nút
    Ngắt kết nối/tắt hoặc Xóa trên dashboard; quyền Tailcat bị thu hồi cùng peer.
 
@@ -77,7 +78,8 @@ Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm 
 với kiểm thử trên thiết bị thật.
 
 Hướng dẫn truy cập LAN: [Truy cập LAN](lan-access.md). Cập nhật Server và
-Client lên 1.6.1, cài đè APK release để giữ cấu hình. Android bổ sung mạng
-ngay trong app rồi lưu/kết nối lại; xem [hướng dẫn Android](android-lan-recovery.md).
+Client lên 1.6.1, cài đè APK release để giữ cấu hình. Android nhận LAN khi
+ghép; nếu thiếu LAN, lưu LAN trên Server rồi thêm hồ sơ bằng mã mời mới.
+Các tuyến đã bổ sung ở bản cũ vẫn được giữ; xem [hướng dẫn Android](android-lan-recovery.md).
 Windows ghép lại bằng mã mới nếu cần nhận tuyến mới hoặc sửa danh tính;
 xem [hướng dẫn Windows](windows-client-recovery.md). Không xóa khóa hay dữ liệu cũ.

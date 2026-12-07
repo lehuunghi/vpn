@@ -21,15 +21,18 @@ Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi c�
 2. Trong **Cài đặt**, thêm các mạng LAN riêng cần truy cập, ví dụ
    `10.8.0.0/24,192.168.1.0/24`.
 3. Vào **Thiết bị → Thêm thiết bị**, nhập tên thiết bị.
-4. Android quét QR trong VPN20 Client và cấp quyền VPN. Windows chọn
-   **Ghép thiết bị** rồi mở gói mời JSON. Mã dùng một lần trong 10 phút.
-5. Các lần sau bấm **Kết nối**. Mặc định Internet dùng mạng hiện tại. Trên
+4. Trong Client, chọn **Thêm server**. Android đặt tên rồi quét QR hoặc mở
+   gói mời JSON; Windows mở gói mời JSON. Mã dùng một lần trong 10 phút.
+5. Chọn Server vừa thêm, cấp quyền VPN trên Android rồi bấm **Kết nối**.
+   Mặc định Internet dùng mạng hiện tại. Trên
    Android hoặc Windows, tích **Dùng Internet qua Server** rồi Kết nối để
    đưa Internet qua Server; bỏ tích rồi Kết nối để trở lại chỉ VPN/LAN.
 
-Android 1.6.1 đã ghép có thể bổ sung tuyến ngay trong **Mạng LAN → Lưu LAN
-và kết nối lại**, không đổi khóa/peer. Dùng **Kiểm tra qua VPN** để kiểm tra
-dịch vụ trả dữ liệu. Windows bấm X/Thu nhỏ sẽ ẩn xuống khay và giữ VPN.
+Client lưu nhiều Server, kết nối một Server tại mỗi thời điểm. Thêm/chọn
+Server giữ phiên hiện tại; bấm Kết nối mới chuyển phiên. Nâng cấp chuyển cấu
+hình cũ thành **Server hiện có**, giữ khóa, tuyến LAN và tùy chọn Internet.
+Android nhận LAN từ cấu hình Server khi ghép; màn hình LAN/chẩn đoán cũ đã
+được bỏ. Windows bấm X/Thu nhỏ sẽ ẩn xuống khay và giữ VPN.
 
 Windows 1.6.1 có ô **Dùng Internet qua Server**: tích rồi bấm Kết nối để
 đưa Internet qua Server; bỏ tích để giữ Internet trên mạng hiện tại. Ô
@@ -55,7 +58,7 @@ chính thức. Chỉ tải từ repo này và kiểm tra SHA-256.
 - [Windows Server và Client](docs/windows-installers.md)
 - [Android, kiến trúc Tailcat và build APK release](docs/tailcat.md)
 - [Truy cập LAN, ping và Remote Desktop](docs/lan-access.md)
-- [Thêm LAN trên Android và kiểm tra dịch vụ](docs/android-lan-recovery.md)
+- [Android: nhiều Server, LAN và Internet](docs/android-lan-recovery.md)
 - [Windows: ghép lại, trạng thái lỗi và khay hệ thống](docs/windows-client-recovery.md)
 - [Kiểm thử LAN, đổi mạng và Internet 1.6.1](docs/lan-test-results-1.6.1.md)
 - [MTU và hiệu năng](docs/performance.md)
