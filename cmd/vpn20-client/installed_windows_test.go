@@ -137,11 +137,14 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 				return
 			}
 			tokens[request.Token] = false
-			if d.IpcSet(fmt.Sprintf("replace_peers=true\npublic_key=%x\nallowed_ip=10.254.248.2/32\n", pub[:])) != nil {
+			// Production allocates a distinct address per enrolled device.
+			// Keep the previous peer alive to verify add-server preserves traffic.
+			clientIP := fmt.Sprintf("10.254.248.%d", len(authorized)+2)
+			if d.IpcSet(fmt.Sprintf("public_key=%x\nreplace_allowed_ips=true\nallowed_ip=%s/32\n", pub[:], clientIP)) != nil {
 				return
 			}
 			authorized[node] = true
-			conf := fmt.Sprintf("[Interface]\nAddress = 10.254.248.2/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", serverKey.PublicKey().String())
+			conf := fmt.Sprintf("[Interface]\nAddress = %s/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientIP, serverKey.PublicKey().String())
 			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf, "dns": "198.18.203.53"})
 		}
 	}
