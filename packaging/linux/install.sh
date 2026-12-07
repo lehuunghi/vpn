@@ -6,7 +6,7 @@ set -euo pipefail
 command -v nft >/dev/null || { echo 'Install nftables and wireguard-tools first; see docs/installation.md.' >&2; exit 1; }
 command -v python3 >/dev/null || { echo 'Install python3 first.' >&2; exit 1; }
 unit="$(dirname "$0")/vpn20.service"
-[[ -f "$unit" ]] || { echo 'Run install.sh from the repository, with vpn20.service beside it.' >&2; exit 1; }
+[[ -f "$unit" ]] || { echo 'Keep vpn20.service beside install.sh (release package or repository).' >&2; exit 1; }
 archive=''
 version=''
 while [[ $# -gt 0 ]]; do
@@ -73,4 +73,4 @@ install -m 0644 "$work/LICENSE" "$work/NOTICE" /usr/share/doc/vpn20/
 install -m 0644 "$unit" /etc/systemd/system/vpn20.service
 systemctl daemon-reload
 systemctl enable --now vpn20.service
-echo 'Installed. Open http://<server-LAN-IP>:51821 on your LAN and create Android/Windows Tailcat invitations. Do not open WireGuard UDP or forward router ports.'
+echo 'Installed. Open http://<server-LAN-IP>:51821 on your LAN and create device invitations. Do not forward router ports.'

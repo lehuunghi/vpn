@@ -10,6 +10,7 @@ systemctl stop vpn20-client.service 2>/dev/null || true
 if [[ -f /usr/local/bin/vpn20-client ]]; then cp -p /usr/local/bin/vpn20-client /usr/local/bin/vpn20-client.previous; fi
 install -m 0755 "$root/vpn20-client" /usr/local/bin/vpn20-client.new
 mv /usr/local/bin/vpn20-client.new /usr/local/bin/vpn20-client
+install -m 0755 "$root/vpn20-client-open" /usr/local/bin/vpn20-client-open
 install -m 0644 "$root/vpn20-client.service" /etc/systemd/system/vpn20-client.service
 install -d -m 0755 /usr/local/share/applications
 install -m 0644 "$root/vpn20-client.desktop" /usr/local/share/applications/vpn20-client.desktop

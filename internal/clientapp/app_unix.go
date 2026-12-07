@@ -211,7 +211,7 @@ func (a *app) status() map[string]any {
 			}
 		}
 	}
-	return map[string]any{"version": a.version, "servers": servers, "selected": a.collection.Selected, "active": a.active, "connected": connected, "path": a.path, "error": a.problem, "auto": a.prefs.Auto}
+	return map[string]any{"version": a.version, "servers": servers, "selected": a.collection.Selected, "lastConnected": a.collection.LastConnected, "active": a.active, "connected": connected, "path": a.path, "error": a.problem, "auto": a.prefs.Auto}
 }
 func (a *app) action(r request) error {
 	switch r.Action {
@@ -272,6 +272,25 @@ func (a *app) action(r request) error {
 		}
 		a.prefs.Auto = *r.Auto
 		return a.savePrefs()
+	case "check":
+		if a.active == "" {
+			if e := mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS()); e != nil {
+				return errors.New("Không mở được mạng vật lý")
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://tailcat.dev/derpmap.json", nil)
+		response, e := http.DefaultClient.Do(req)
+		if e != nil {
+			return errors.New("Không truy cập được DNS/HTTPS của Tailcat qua mạng vật lý")
+		}
+		defer response.Body.Close()
+		if response.StatusCode != 200 {
+			return errors.New("Tailcat chưa phản hồi; hãy kiểm tra Internet mạng hiện tại")
+		}
+		_, e = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
+		return e
 	default:
 		return errors.New("unknown action")
 	}
@@ -479,12 +498,18 @@ func call(r *request) error {
 	_, e = os.Stdout.Write(append(data, '\n'))
 	return e
 }
-func openUI() error {
+func uiURL() (string, error) {
 	token, e := os.ReadFile(filepath.Join(dataDir(), "api.token"))
 	if e != nil {
-		return errors.New("VPN20 Client daemon is not running")
+		return "", errors.New("VPN20 Client daemon is not running")
 	}
-	url := "http://" + address + "/#" + string(token)
+	return "http://" + address + "/#" + string(token), nil
+}
+func openUI() error {
+	url, e := uiURL()
+	if e != nil {
+		return e
+	}
 	if runtime.GOOS == "darwin" {
 		user, e := exec.Command("stat", "-f", "%Su", "/dev/console").Output()
 		if e != nil {
@@ -512,7 +537,7 @@ func openUI() error {
 }
 func Main(args []string, version string) error {
 	if len(args) == 0 || args[0] == "help" {
-		fmt.Println("VPN20 Client: serve | ui | status | pair <invite.json> [name] | select <id> | remove <id> | connect [id] [--internet=true|false] | disconnect | autostart true|false | version")
+		fmt.Println("VPN20 Client: serve | ui | status | pair <invite.json> [name] | select <id> | remove <id> | connect [id] [--internet=true|false] | disconnect | autostart true|false | check | version")
 		return nil
 	}
 	if args[0] == "version" {
@@ -527,8 +552,17 @@ func Main(args []string, version string) error {
 		return serve(version)
 	case "ui":
 		return openUI()
+	case "ui-url":
+		url, e := uiURL()
+		if e != nil {
+			return e
+		}
+		fmt.Println(url)
+		return nil
 	case "status":
 		return call(nil)
+	case "check":
+		return call(&request{Action: "check"})
 	case "disconnect":
 		return call(&request{Action: "disconnect"})
 	case "remove":

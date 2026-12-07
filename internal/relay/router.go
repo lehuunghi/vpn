@@ -245,12 +245,16 @@ func (r *Router) Write(bufs [][]byte, offset int) (int, error) {
 		if !ok || !(*r.peers.Load())[i.src] {
 			continue
 		}
-		p = append([]byte(nil), p[:i.length]...)
+		// Darwin utun requires four bytes before the IP packet for its
+		// address-family header. Other native TUNs also accept this offset.
+		packet := make([]byte, 4+i.length)
+		copy(packet[4:], p[:i.length])
+		p = packet[4:]
 		policy := r.policy.Load()
 		if r.addresses[i.dst] && r.host != nil {
 			// Only packets addressed to the host enter its IP stack. Foreign
 			// destinations stay in the relay and never require Windows forwarding.
-			_, _ = r.host.Write([][]byte{p}, 0)
+			_, _ = r.host.Write([][]byte{packet}, 4)
 			continue
 		}
 		if (*r.peers.Load())[i.dst] {
@@ -590,7 +594,7 @@ func (r *Router) Close() error {
 	return nil
 }
 
-// AttachHost gives Windows applications a real VPN interface, so the server
+// AttachHost gives host applications a real VPN interface, so the server
 // can initiate connections to peers and services can bind the VPN address.
 // Call it before handing the router to WireGuard.
 func (r *Router) AttachHost(host tun.Device, setMTU func(int) error) {
@@ -598,14 +602,14 @@ func (r *Router) AttachHost(host tun.Device, setMTU func(int) error) {
 	r.workers.Add(1)
 	go func() {
 		defer r.workers.Done()
-		buf := make([]byte, 65535)
+		buf := make([]byte, 65535+4)
 		for {
 			sizes := []int{0}
-			_, err := host.Read([][]byte{buf}, sizes, 0)
+			_, err := host.Read([][]byte{buf}, sizes, 4)
 			if err != nil {
 				return
 			}
-			r.emit(append([]byte(nil), buf[:sizes[0]]...))
+			r.emit(append([]byte(nil), buf[4:4+sizes[0]]...))
 		}
 	}()
 }

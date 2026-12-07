@@ -17,6 +17,7 @@ const server = http.createServer((req,res) => {
         if(r.action==='disconnect'){state.active='';state.connected=false;state.path='disconnected';}
         if(r.action==='autostart')state.auto=r.auto;
         if(r.action==='pair'){const id='new-'+state.servers.length;state.servers.push({id,name:r.name,internet:false});state.selected=id;}
+        if(r.action==='remove'){state.servers=state.servers.filter(s=>s.id!==r.id);if(state.active===r.id){state.active='';state.connected=false;state.path='disconnected';}if(state.selected===r.id)state.selected=state.active||state.servers[0]?.id||'';}
       }
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify(state));
     });return;
@@ -41,6 +42,11 @@ const server = http.createServer((req,res) => {
   const out=process.env.VPN20_UI_SCREENSHOT;if(out)await page.screenshot({path:out,fullPage:true});
   for(const width of [650,390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'layout overflow at '+width);}
   await page.getByRole('button',{name:'Ngắt kết nối',exact:true}).click();await page.getByText('Chưa kết nối',{exact:true}).waitFor();assert.equal(state.active,'');assert.deepEqual(errors,[]);
-  console.log('PASS: server selection, switching, independent Internet options, enrollment, token cleanup, disconnect, responsive 320–1000px');
+  await page.getByRole('button',{name:'Văn phòng',exact:true}).click();await page.getByRole('button',{name:'Kết nối',exact:true}).click();await page.getByText('Đã kết nối · Qua relay',{exact:true}).waitFor();
+  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Xóa Linux thử nghiệm',exact:true}).click();assert.equal(state.servers.length,3);
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Xóa Linux thử nghiệm',exact:true}).click();await page.getByRole('button',{name:'Linux thử nghiệm',exact:true}).waitFor({state:'detached'});assert.equal(state.active,'office');
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Xóa Văn phòng',exact:true}).click();await page.getByText('Chưa kết nối',{exact:true}).waitFor();assert.equal(state.active,'');assert.equal(state.selected,'home');
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Xóa Nhà riêng',exact:true}).click();await page.getByText('Chưa có server',{exact:true}).waitFor();assert.equal(state.servers.length,0);assert.equal(await page.getByRole('button',{name:'Kết nối',exact:true}).isDisabled(),true);assert.deepEqual(errors,[]);
+  console.log('PASS: selection, switching, Internet options, enrollment, token cleanup, disconnect, responsive layout, confirmed deletion of inactive/active/last server');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

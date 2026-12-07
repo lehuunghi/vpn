@@ -11,7 +11,9 @@ mkdir -p "$stage/licenses" dist/release
 CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X github.com/lehuunghi/vpn/internal/engine.Version=$version" -o "$stage/vpn20" ./cmd/vpn20
 cp LICENSE NOTICE "$stage/"
 printf 'Corresponding source: https://github.com/lehuunghi/vpn/tree/%s\n' "$(git rev-parse HEAD)" > "$stage/SOURCE.txt"
-cp docs/installation.md "$stage/INSTALL.md"
+cp docs/multi-platform.md "$stage/INSTALL.md"
+cp packaging/linux/install.sh packaging/linux/vpn20.service "$stage/"
+chmod 0755 "$stage/install.sh"
 while IFS='|' read -r module directory; do
   [[ -d "$directory" ]] || continue
   target="$stage/licenses/${module//\//_}"
@@ -29,5 +31,5 @@ for p in pathlib.Path('web/node_modules').rglob('*'):
         dest=out/p.relative_to('web/node_modules');dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dest)
 PY
 # The updater uses the exact root filename, without an alternate extraction path.
-tar -C "$stage" --owner=0 --group=0 -czf "dist/release/VPN20-$version-linux-$arch.tar.gz" vpn20 LICENSE NOTICE SOURCE.txt INSTALL.md licenses
+tar -C "$stage" --owner=0 --group=0 -czf "dist/release/VPN20-$version-linux-$arch.tar.gz" vpn20 install.sh vpn20.service LICENSE NOTICE SOURCE.txt INSTALL.md licenses
 (cd dist/release && sha256sum "VPN20-$version-linux-$arch.tar.gz" > "SHA256SUMS-linux-$arch.txt")

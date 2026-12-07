@@ -29,6 +29,12 @@ class MultiServerTest {
                 assertEquals("Cancel deleted a server", 2, vault.list().size)
                 scenario.onActivity { activity -> views(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == "Xóa" }.performClick() }
                 device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res("android", "button1")), 5000).click()
+                // The service serializes removal with tunnel operations on its
+                // worker. A UI click can return before that transaction commits.
+                val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+                while (vault.load(first) != null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    android.os.SystemClock.sleep(50)
+                }
                 assertNull(vault.load(first))
                 assertEquals(second, vault.selectedId())
                 assertEquals("Deleted server left automatic resume enabled", "", vault.resumeId())
