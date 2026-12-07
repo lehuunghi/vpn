@@ -227,6 +227,12 @@ func TestRelayEncryptedTraffic(t *testing.T) {
 		}
 		defer ln.Close()
 		seen := make(chan netip.Addr, 20)
+		if err := ln.SetWriteBuffer(256 << 10); err != nil {
+			t.Fatal(err)
+		}
+		if err := ln.SetReadBuffer(256 << 10); err != nil {
+			t.Fatal(err)
+		}
 		go func() {
 			b := make([]byte, 65535)
 			for {

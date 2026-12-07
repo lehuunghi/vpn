@@ -133,11 +133,13 @@ Gỡ bằng sudo bash uninstall.sh trong gói đã giải nén; dữ liệu đư
 ## 5. Linux Server
 
 Cần systemd, nftables, wireguard-tools, python3 và WireGuard kernel; nếu
-kernel không hỗ trợ cần wireguard-go. Giải nén nguồn hoặc dùng install.sh
-trong gói build Unix tương ứng; với checkout mã nguồn:
+kernel không hỗ trợ cần wireguard-go. Bộ cài và service nằm trong gói Server:
 
 ```sh
-sudo bash packaging/linux/install.sh --archive /absolute/path/VPN20-1.7.0-linux-amd64.tar.gz
+mkdir vpn20-server
+tar -xzf VPN20-1.7.0-linux-amd64.tar.gz -C vpn20-server
+cd vpn20-server
+sudo bash install.sh --archive /absolute/path/VPN20-1.7.0-linux-amd64.tar.gz
 sudo systemctl status vpn20
 ```
 

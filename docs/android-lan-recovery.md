@@ -1,7 +1,7 @@
-# Android 1.6.1: nhiều Server, LAN và Internet
+# Android 1.7.0: nhiều Server, LAN và Internet
 
-Cài đè [APK release ARM64 1.6.1](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-android-arm64.apk)
-lên bản release cũ hoặc 1.6.1-preview.1. Cùng chứng thư ký nên giữ cấu hình;
+Cài đè [APK release ARM64 1.7.0](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-android-arm64.apk)
+lên bản release cũ hoặc preview đã ký cùng chứng thư. Cấu hình được giữ;
 profile cũ chuyển thành **Server hiện có**. App TEST/debug là package hoặc
 chữ ký khác, cần dùng app release và ghép riêng.
 
@@ -23,7 +23,12 @@ Mỗi Server lưu riêng khóa, LAN, DNS và tùy chọn Internet. Có thể th�
 Server, chỉ kết nối một Server tại một thời điểm. Khôi phục tự động dùng
 Server đã kết nối thành công gần nhất, kể cả khi bạn vừa chọn Server khác.
 
-Giao diện 1.6.1 đã bỏ khối LAN/chẩn đoán; các tuyến bổ sung lưu từ bản cũ vẫn
+Nút **Xóa** ở từng hồ sơ yêu cầu xác nhận. Xóa Server đang dùng ngắt VPN
+và xóa lựa chọn tự phục hồi, không tự kết nối Server khác. Xóa Server khác
+giữ phiên đang chạy. Nếu Android bật VPN luôn bật, tắt trong cài đặt VPN
+trước khi xóa Server đang dùng. Thu hồi thiết bị từ xa tại dashboard Server.
+
+Giao diện 1.7.0 đã bỏ khối LAN/chẩn đoán; các tuyến bổ sung lưu từ bản cũ vẫn
 được giữ. Cấu hình đã ghép không tự tải lại tuyến khi dashboard thay đổi.
 Nếu hồ sơ cũ thiếu LAN, lưu LAN đúng trên Server rồi tạo mã mời mới và thêm
 một hồ sơ mới. Chỉ thu hồi peer cũ sau khi hồ sơ mới truy cập được dịch vụ.
@@ -40,7 +45,7 @@ Internet hoạt động. Nếu Server chưa cấp IPv6 thì dùng Internet IPv4,
 IPv6 trong tunnel để không đi Internet IPv6 trực tiếp qua mạng điện thoại.
 Khi ngắt VPN, Internet trở lại mạng hiện tại; đây không phải kill-switch.
 
-Cập nhật **Server trước, sau đó APK** lên 1.6.1: bản Server này sửa lỗi giữ
+Cập nhật **Server trước, sau đó APK** lên 1.7.0: bản Server này sửa lỗi giữ
 phiên UDP cũ làm kẹt bắt tay sau nhiều lần đổi mạng. Dữ liệu, khóa và IP của
 Server được giữ qua nâng cấp.
 
@@ -72,5 +77,5 @@ VPN20 không tự chuyển broadcast khám phá máy trong LAN.
 
 Người dùng đã xác nhận preview truy cập LAN trên điện thoại. Phạm vi Internet,
 đổi mạng và kiểm thử tự động của bản cuối được ghi riêng trong
-[báo cáo 1.6.1](lan-test-results-1.6.1.md). Xem thêm [truy cập LAN](lan-access.md)
+[báo cáo 1.7.0](validation-1.7.0.md). Xem thêm [truy cập LAN](lan-access.md)
 và [build APK release](tailcat.md). Không gửi QR, gói mời hoặc khóa riêng khi báo lỗi.

@@ -410,10 +410,28 @@ func (r *Router) dial(network string, dst netip.Addr, port uint16) (net.Conn, er
 		family = "6"
 	}
 	address := net.JoinHostPort(dst.String(), strconv.Itoa(int(port)))
+	var c net.Conn
+	var err error
 	if r.hostDial != nil {
-		return r.hostDial(&d, network+family, address)
+		c, err = r.hostDial(&d, network+family, address)
+	} else {
+		c, err = d.DialContext(r.ctx, network+family, address)
 	}
-	return d.DialContext(r.ctx, network+family, address)
+	if err != nil {
+		return nil, err
+	}
+	if udp, ok := c.(*net.UDPConn); ok {
+		// Darwin's default UDP send buffer limits datagrams to 9216 bytes.
+		// Size this socket for reassembled IP datagrams without changing sysctls.
+		if err = udp.SetWriteBuffer(256 << 10); err == nil {
+			err = udp.SetReadBuffer(256 << 10)
+		}
+		if err != nil {
+			c.Close()
+			return nil, errors.New("configure relay UDP buffers")
+		}
+	}
+	return c, nil
 }
 
 func hostAddress(ipv6 bool) netip.Addr {

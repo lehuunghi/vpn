@@ -1,6 +1,6 @@
-# Windows Client 1.6.1: ghép lại và khay hệ thống
+# Windows Client 1.7.0: ghép lại và khay hệ thống
 
-Cài [Windows Client x64 1.6.1](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-windows-x64-setup.exe)
+Cài [Windows Client x64 1.7.0](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-windows-x64-setup.exe)
 đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
 Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
@@ -20,11 +20,15 @@ DNS dùng cấu hình do Server cấp, hoặc DNS IPv4 dự phòng nếu ghép t
 Bỏ tích rồi Kết nối để trở lại chế độ chỉ LAN. Giữ nguyên khóa/peer và
 cấu hình ghép gốc; tùy chọn được lưu cho các lần kết nối sau.
 
-Nếu cấu hình cũ thiếu LAN, nhập `192.168.88.0/24` vào **LAN bổ sung** rồi
-bấm Kết nối. Có thể dùng `192.168.88.77/32` để thử riêng máy đích. Không
-cần ghép lại chỉ để thêm LAN. Chỉ nhận IPv4 riêng; tránh trùng subnet với
-mạng hiện tại. Mọi cổng TCP/UDP theo tuyến đó, nhưng máy đích cần có dịch
-vụ và firewall cho phép nguồn Server `192.168.88.66`.
+LAN được cấu hình trên Server trước khi ghép, ví dụ `192.168.88.0/24`.
+Client đã bỏ mục LAN bổ sung và cờ `--lan`. Tuyến lưu từ bản cũ vẫn được
+giữ. Muốn nhận tuyến mới, lưu trên Server rồi thêm hồ sơ bằng mã mời mới.
+Tránh trùng subnet hai đầu; máy đích cần có dịch vụ và firewall cho phép
+nguồn Server `192.168.88.66`.
+
+Chọn hồ sơ rồi **Xóa server** để xóa trên máy này sau khi xác nhận. Xóa hồ
+sơ đang dùng ngắt VPN, không tự chọn Server khác để kết nối. Xóa hồ sơ
+không hoạt động giữ phiên hiện tại. Thu hồi peer từ xa tại dashboard Server.
 
 Trong chế độ Internet qua Server, cả hai họ IPv4/IPv6 đều có tuyến VPN.
 Nếu Server chưa cấp IPv6, Client không dùng Internet IPv6 trực tiếp mà dùng
@@ -51,14 +55,14 @@ Kết nối và không dừng phiên VPN hiện hành:
 Lệnh PowerShell Administrator tương ứng:
 
 ```powershell
-& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" connect --internet=true --lan=192.168.88.0/24
+& "$env:ProgramFiles\VPN20Client\vpn20-client.exe" connect --internet=true
 & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" connect --internet=false
 & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" autostart false
 & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" autostart true
 ```
 
 Lệnh `connect` không có cờ giữ các tùy chọn đã lưu. JSON `status` bổ sung
-`internetViaServer`, `localLanRoutes`, `routes` và `autoStart` để đối chiếu;
+`internetViaServer`, `routes` và `autoStart` để đối chiếu;
 không xuất profile, mã mời hoặc khóa riêng.
 
 ## Khi bản 1.5.3 chỉ báo Đang kết nối lại
@@ -108,7 +112,7 @@ giữ VPN. Icon tự đăng ký lại khi Explorer tạo lại taskbar. Nếu sh
 sẵn sàng, cửa sổ vẫn có trên taskbar để mở lại.
 
 Kết quả kiểm thử GUI, dịch vụ, cài/nâng cấp và truyền LAN:
-[Báo cáo 1.6.1](lan-test-results-1.6.1.md). Bộ cài VPN20 chưa ký Authenticode;
+[Báo cáo 1.7.0](validation-1.7.0.md). Bộ cài VPN20 chưa ký Authenticode;
 runtime/driver giữ chữ ký chính thức. Đối chiếu SHA-256 trên trang release.
 Script `packaging/windows-client/build-offline-test.ps1` chỉ dành cho bản
 TEST phát triển. Không chạy kiểm thử driver/cài đặt trên máy đang dùng VPN.

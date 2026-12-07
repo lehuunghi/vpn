@@ -1,86 +1,65 @@
-# VPN20 — chỉ kết nối qua Tailcat
+# VPN20
 
-VPN20 cung cấp ứng dụng Android và Windows để truy cập mạng VPN/LAN sau NAT
-hoặc CGNAT. Không cần tài khoản Tailscale, VPS relay riêng, tên miền hay mở
-cổng router. Tailcat là thư viện của dự án Tailscale; VPN20 không yêu cầu cài
-ứng dụng Tailscale chính thức.
+Truy cập mạng riêng của Server từ Android, Windows, Linux và macOS qua
+Tailcat. WireGuard mã hóa bên trong ứng dụng; ghép thiết bị bằng mã mời một
+lần. Không cần tài khoản Tailscale hoặc mở port router.
 
-WireGuard chỉ chạy bên trong VPN20 để mã hóa gói tin. Thiết bị được ghép bằng
-mã mời một lần; không có luồng kết nối WireGuard trực tiếp hoặc tải `.conf`.
-Tailcat tự chọn đường trực tiếp giữa hai đầu hoặc DERP khi cần.
+## Tải bản 1.7.0
 
-## Tải và cài 1.6.1
+| Hệ điều hành | Client | Server |
+|---|---|---|
+| Android ARM64 | [APK release](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-android-arm64.apk) | — |
+| Windows x64 | [Bộ cài Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-windows-x64-setup.exe) | [Bộ cài Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-windows-x64-setup.exe) |
+| Linux amd64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-linux-amd64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-1.7.0-linux-amd64.tar.gz) |
+| Linux ARM64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-linux-arm64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-1.7.0-linux-arm64.tar.gz) |
+| macOS Intel | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-macos-intel.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-macos-intel.pkg) |
+| macOS Apple Silicon | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-macos-arm64.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-macos-arm64.pkg) |
+| Docker trên Linux | — | `ghcr.io/lehuunghi/vpn20:1.7.0` |
 
-- [Android ARM64 — APK release](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-android-arm64.apk)
-- [Windows Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Server-1.6.1-windows-x64-setup.exe)
-- [Windows Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-windows-x64-setup.exe)
-- [Tất cả gói Linux, mã nguồn, checksum và kết quả kiểm thử](https://github.com/lehuunghi/vpn/releases/tag/v1.6.1)
+[Trang phát hành và SHA-256](https://github.com/lehuunghi/vpn/releases/tag/v1.7.0).
+APK release dùng cùng chứng thư với 1.6.1, cài đè giữ hồ sơ. Setup Windows
+chưa ký Authenticode của VPN20; driver giữ chữ ký upstream. Gói macOS chưa
+ký Developer ID/notarized. Xem yêu cầu và cách cài trong hướng dẫn bên dưới.
 
-1. Cài Server trên máy có mạng LAN cần truy cập. Mở `http://127.0.0.1:51821`
-   trên máy chủ hoặc dùng IP LAN; tạo tài khoản quản trị.
-2. Trong **Cài đặt**, thêm các mạng LAN riêng cần truy cập, ví dụ
-   `10.8.0.0/24,192.168.1.0/24`.
-3. Vào **Thiết bị → Thêm thiết bị**, nhập tên thiết bị.
-4. Trong Client, chọn **Thêm server**. Android đặt tên rồi quét QR hoặc mở
-   gói mời JSON; Windows mở gói mời JSON. Mã dùng một lần trong 10 phút.
-5. Chọn Server vừa thêm, cấp quyền VPN trên Android rồi bấm **Kết nối**.
-   Mặc định Internet dùng mạng hiện tại. Trên
-   Android hoặc Windows, tích **Dùng Internet qua Server** rồi Kết nối để
-   đưa Internet qua Server; bỏ tích rồi Kết nối để trở lại chỉ VPN/LAN.
+## Bắt đầu
 
-Client lưu nhiều Server, kết nối một Server tại mỗi thời điểm. Thêm/chọn
-Server giữ phiên hiện tại; bấm Kết nối mới chuyển phiên. Nâng cấp chuyển cấu
-hình cũ thành **Server hiện có**, giữ khóa, tuyến LAN và tùy chọn Internet.
-Android nhận LAN từ cấu hình Server khi ghép; màn hình LAN/chẩn đoán cũ đã
-được bỏ. Windows bấm X/Thu nhỏ sẽ ẩn xuống khay và giữ VPN.
+1. Cài **Server** trên máy có mạng cần chia sẻ. Mở `http://127.0.0.1:51821`
+   trên máy đó và tạo quản trị viên.
+2. Trong **Cài đặt**, lưu mạng VPN và LAN cần truy cập. Với Server
+   `192.168.88.66`, mạng LAN `/24`, thêm `192.168.88.0/24`, giữ mạng VPN cũ.
+3. **Thiết bị → Thêm thiết bị**: đặt tên, tạo QR/gói mời dùng một lần trong
+   10 phút. Mã dùng chung cho mọi hệ điều hành Client.
+4. Cài **Client**, chọn **Thêm server**; Android quét QR hoặc mở JSON,
+   máy tính mở JSON. Chọn Server rồi **Kết nối**; Android cấp quyền VPN.
+5. Mở dịch vụ LAN bằng IP và đúng cổng. Mặc định Internet dùng mạng hiện
+   tại. Tích **Dùng Internet qua Server** rồi Kết nối để chuyển Internet.
 
-Windows 1.6.1 có ô **Dùng Internet qua Server**: tích rồi bấm Kết nối để
-đưa Internet qua Server; bỏ tích để giữ Internet trên mạng hiện tại. Ô
-**Khởi động cùng Windows và tự kết nối** bật/tắt áp dụng ngay, không ngắt
-phiên VPN đang chạy. Có thể bổ sung `192.168.88.0/24` ngay trong Client.
-Android có **Thiết lập VPN luôn bật**, bảo vệ socket mạng thật và phục hồi
-bắt tay khi đổi đường truyền. Không bảo đảm kết nối khi thiết bị mất mạng
-hoặc hệ điều hành buộc dừng app.
+Client lưu nhiều Server, kết nối một Server tại mỗi thời điểm. **Xóa** hồ
+sơ đang dùng sẽ ngắt VPN và không tự kết nối Server khác; xóa hồ sơ khác giữ
+phiên hiện tại. Đây là xóa trên thiết bị; thu hồi peer từ xa ở dashboard.
+Mọi Client đã bỏ mục **LAN bổ sung**. LAN chỉnh tại Server trước khi ghép;
+đổi tuyến cần mã mời mới. Tuyến đã lưu từ bản cũ được giữ qua nâng cấp.
 
-Server 1.6.1 sửa lỗi kẹt sau nhiều lần đổi mạng: phiên UDP mới của cùng
-thiết bị thay phiên cũ ngay. Cập nhật Server cùng APK để có bản sửa này.
-
-Android cần Android 8 trở lên và ARM64. APK 1.6.1 (versionCode 8) dùng cùng
-khóa ký với release 1.5.1–1.6.0 và 1.6.1-preview.1, có thể cài đè giữ cấu hình:
-nếu đang dùng APK debug cũ, gỡ app cũ, cài APK mới và ghép lại. Windows dùng
-Intel/AMD 64 bit; runtime WireGuard đã được đóng gói, không cần cài riêng.
-Bộ cài Windows chưa có chứng thư Authenticode của VPN20; driver giữ chữ ký
-chính thức. Chỉ tải từ repo này và kiểm tra SHA-256.
+Windows đóng cửa sổ xuống khay, dịch vụ giữ VPN; có tùy chọn bật/tắt tự khởi
+động. Android có thiết lập chạy nền và VPN luôn bật. Linux dùng systemd;
+macOS dùng launchd, giao diện Client mở trong trình duyệt cục bộ.
 
 ## Hướng dẫn
 
-- [Cài Server Windows/Linux/Docker và nâng cấp](docs/installation.md)
-- [Windows Server và Client](docs/windows-installers.md)
-- [Android, kiến trúc Tailcat và build APK release](docs/tailcat.md)
-- [Truy cập LAN, ping và Remote Desktop](docs/lan-access.md)
-- [Android: nhiều Server, LAN và Internet](docs/android-lan-recovery.md)
-- [Windows: ghép lại, trạng thái lỗi và khay hệ thống](docs/windows-client-recovery.md)
-- [Kiểm thử LAN, đổi mạng và Internet 1.6.1](docs/lan-test-results-1.6.1.md)
-- [MTU và hiệu năng](docs/performance.md)
-- [Kết quả kiểm thử và giới hạn thực tế](docs/tailcat-test-results.md)
+- **[Cài đặt và sử dụng chi tiết mọi hệ điều hành](docs/multi-platform.md)**
+- [Server, Docker và nâng cấp](docs/installation.md)
+- [Windows Server/Client, dữ liệu và build](docs/windows-installers.md)
+- [Android: nhiều Server, Internet và chạy nền](docs/android-lan-recovery.md)
+- [Windows: khay hệ thống, tự khởi động và phục hồi](docs/windows-client-recovery.md)
+- [Truy cập LAN và khắc phục lỗi](docs/lan-access.md)
+- [Kiến trúc Tailcat, build và ký APK](docs/tailcat.md)
+- [Phạm vi kiểm thử 1.7.0](docs/validation-1.7.0.md)
 
-## Docker
-
-```sh
-docker compose up -d --build
-```
-
-Compose mặc định chỉ publish dashboard trên loopback `127.0.0.1:51821`.
-Đặt `VPN20_ADMIN_BIND` thành IP LAN của máy chủ nếu cần quản trị trong LAN.
-Không publish UDP WireGuard, không forward cổng dashboard ra Internet.
-Giữ volume `vpn20-data` qua nâng cấp; máy chủ cần DNS/HTTPS đi ra tới DERP.
-
-## Dữ liệu và nâng cấp
-
-Server giữ database, tài khoản, khóa, IP và peer cũ. Windows dùng
-`%ProgramData%\VPN20`, Linux dùng `/var/lib/vpn20`, Docker dùng `/data`.
-Thiết bị cũ cần ghép lại bằng mã mời Tailcat; không xóa peer cũ trước khi
-kiểm tra thiết bị mới truy cập LAN được. Các địa chỉ Tailcat chứa bí mật:
-không đưa QR, gói mời, database hoặc khóa ký vào log/Git.
+Dữ liệu Server/Client được giữ qua nâng cấp và gỡ cài đặt trên desktop.
+Sao lưu trước khi nâng cấp; giữ volume Docker. Không chia sẻ QR, gói mời,
+database hoặc khóa riêng. Tailcat tìm đường trực tiếp hoặc dùng DERP khi
+cần; tốc độ relay phụ thuộc đường truyền. VPN20 chuyển IP, không chuyển
+broadcast khám phá máy LAN. Không bảo đảm kết nối khi mất mạng hoặc hệ
+điều hành buộc dừng ứng dụng.
 
 Phần mềm theo [AGPL-3.0](LICENSE). Thông tin bên thứ ba trong [NOTICE](NOTICE).

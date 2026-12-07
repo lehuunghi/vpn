@@ -23,11 +23,12 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
    Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
-3. Android 1.6.1 nhận tuyến khi ghép. Nếu hồ sơ cũ thiếu LAN, lưu mạng trên
+3. Android 1.7.0 nhận tuyến khi ghép. Nếu hồ sơ cũ thiếu LAN, lưu mạng trên
    Server rồi tạo mã mời mới, chọn **+ Thêm server** trong app để quét.
    Chọn hồ sơ mới rồi Kết nối; giữ peer cũ tới khi kiểm tra xong. Tuyến bổ
    sung đã lưu từ bản cũ vẫn được giữ qua nâng cấp, nhưng màn hình nhập LAN
-   đã được bỏ. Windows có ô **LAN bổ sung**: nhập cùng CIDR rồi Kết nối.
+   đã được bỏ trên tất cả Client. Windows/Linux/macOS cũng nhận LAN từ
+   cấu hình Server khi ghép, không chỉnh LAN trong Client.
    Chỉ Ngắt/Kết nối không tải tuyến mới từ Server.
 4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
    `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
@@ -128,7 +129,7 @@ cổng WireGuard ra router để sửa việc này.
 
 ## Đường LAN bị khựng hoặc rất chậm
 
-Cập nhật **cả Server và Client lên 1.6.1**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
+Cập nhật **cả Server và Client lên 1.7.0**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
 khi mất mảnh: trước đây 16 gói thiếu mảnh có thể làm rơi cả gói mới/ACK TCP
 trong tối đa 5 giây. Đồng thời bỏ SQLite khỏi đường xử lý từng gói và tăng
 buffer UDP loopback. Đã tái hiện bằng kiểm thử mất mảnh và truyền 5,6 MB.
