@@ -49,7 +49,7 @@ func (n *Network) Apply(name string, args []string, undo Command) error {
 	}
 	_, e := Run(name, args...)
 	var exit *exec.ExitError
-	if errors.As(e, &exit) {
+	if errors.As(e, &exit) && exit.ProcessState.Exited() {
 		// A rejected atomic command (for example EEXIST from route add)
 		// did not create a resource that this daemon owns. Never run its
 		// undo against a pre-existing route belonging to another program.
@@ -78,6 +78,11 @@ func (n *Network) Close() error {
 	for i := len(n.undo) - 1; i >= 0; i-- {
 		c := n.undo[i]
 		if c.Name != "" {
+			// In particular, do not ask Darwin to delete a route after its
+			// utun disappeared: route(8) may match another interface by prefix.
+			if ignorableCleanup(c) {
+				continue
+			}
 			if _, e := Run(c.Name, c.Args...); e != nil && !ignorableCleanup(c) {
 				failed = append([]Command{c}, failed...)
 			}
