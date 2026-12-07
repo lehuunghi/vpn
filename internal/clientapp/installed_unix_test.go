@@ -275,6 +275,7 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 		t.Fatal("installed daemon did not complete WireGuard handshake")
 	}
 	run("pair", invite("first"), "First")
+	run("check") // establish physical HTTPS also works before VPN routes exist.
 	first := state()["selected"].(string)
 	run("connect", first, "--internet=false")
 	connected(first)

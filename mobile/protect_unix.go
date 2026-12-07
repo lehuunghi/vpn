@@ -40,6 +40,7 @@ func ConfigureBootstrapDNS(raw string) error {
 			bootstrapError = err
 			return
 		}
+		configurePhysicalNetwork(monitor)
 		monitor.Start()
 		dialer := netns.NewDialer(logf, monitor)
 		resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
