@@ -3,15 +3,34 @@ package clientnet
 import (
 	"github.com/lehuunghi/vpn/internal/clientprofile"
 	"net/netip"
+	"os"
 	"strings"
 )
 
 func TUNName() string { return "utun" }
 func BootstrapDNS() string {
 	out, e := Run("scutil", "--dns")
-	if e != nil {
-		return ""
+	var servers []string
+	if e == nil {
+		servers = parseDarwinDNS(out)
 	}
+	if len(servers) == 0 {
+		// Headless Macs can have resolv.conf DNS without a corresponding
+		// SystemConfiguration resolver. Capture it before changing app DNS.
+		if b, e := os.ReadFile("/etc/resolv.conf"); e == nil {
+			for _, line := range strings.Split(string(b), "\n") {
+				fields := strings.Fields(line)
+				if len(fields) == 2 && fields[0] == "nameserver" {
+					if a, e := netip.ParseAddr(fields[1]); e == nil && !a.IsLoopback() {
+						servers = append(servers, a.String())
+					}
+				}
+			}
+		}
+	}
+	return strings.Join(servers, ",")
+}
+func parseDarwinDNS(out string) []string {
 	var servers []string
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "nameserver[") {
@@ -23,7 +42,7 @@ func BootstrapDNS() string {
 			}
 		}
 	}
-	return strings.Join(servers, ",")
+	return servers
 }
 func ignorableCleanup(c Command) bool {
 	if c.Name == "route" && len(c.Args) > 0 {

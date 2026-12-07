@@ -52,6 +52,12 @@ if [[ "${VPN20_EXPECT_PAGE_SIZE:-}" != "$pages" ]]; then
   exit 1
 fi
 cd "$root/android"
+# Set an attached, non-roaming modem state explicitly. Fresh emulator images
+# can otherwise boot without an available cellular data network for handoff.
+if [[ "${VPN20_ANDROID_SERVER_BACKEND:-kernel}" == relay ]]; then
+  adb emu gsm data home > /dev/null
+  adb shell svc data enable
+fi
 bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest connectedDebugAndroidTest
 cp -R app/build/reports/androidTests "$evidence/android-startup-reports"
 cd "$root"

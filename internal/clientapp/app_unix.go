@@ -291,7 +291,9 @@ func (a *app) action(r request) error {
 		if e != nil {
 			var op *net.OpError
 			if errors.As(e, &op) {
-				return fmt.Errorf("Không mở được HTTPS Tailcat qua mạng vật lý (%s/%s)", op.Op, op.Net)
+				var errno syscall.Errno
+				errors.As(e, &errno)
+				return fmt.Errorf("Không mở được HTTPS Tailcat qua mạng vật lý (%s/%s, errno=%d)", op.Op, op.Net, errno)
 			}
 			return errors.New("Không truy cập được DNS/HTTPS của Tailcat qua mạng vật lý")
 		}

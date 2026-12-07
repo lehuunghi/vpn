@@ -9,6 +9,7 @@ permissions:
 jobs:
   desktop-ui:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -16,8 +17,8 @@ jobs:
           node-version: 26
       - name: Exercise desktop UI in Chromium
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.57.0
-          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/browser/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node web/tests/client-desktop-ui.cjs
   native:
     strategy:
