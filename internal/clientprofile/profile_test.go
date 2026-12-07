@@ -37,6 +37,32 @@ func TestMigrationRetainsIdentityAndPerServerOptions(t *testing.T) {
 		t.Fatal("invalid selection committed")
 	}
 }
+
+func TestRemovePreservesOtherKeysAndNeverChoosesAnotherVPN(t *testing.T) {
+	c := Empty()
+	a := c.Put(Profile{ID: "a", Address: "address-a", Identity: "private-a", Config: "config-a"})
+	b := c.Put(Profile{ID: "b", Address: "address-b", Identity: "private-b", Config: "config-b"})
+	c.Active, c.LastConnected, c.Selected = a.ID, a.ID, b.ID
+	if err := c.Remove("missing"); err == nil || len(c.Servers) != 2 {
+		t.Fatal("invalid deletion changed profiles")
+	}
+	if err := c.Remove(b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c.Selected != a.ID || c.Active != a.ID || c.LastConnected != a.ID || c.Servers[0] != a {
+		t.Fatal("inactive deletion changed active server or keys")
+	}
+	c.Put(b)
+	if err := c.Remove(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c.Active != "" || c.LastConnected != "" || len(c.Servers) != 1 || c.Servers[0] != b {
+		t.Fatal("active deletion left automatic resume or changed another profile")
+	}
+	if err := c.Remove(b.ID); err != nil || len(c.Servers) != 0 || c.Selected != "" {
+		t.Fatal("last profile could not be removed")
+	}
+}
 func sample(t *testing.T) Profile {
 	t.Helper()
 	priv, _ := wg.GeneratePrivateKey()

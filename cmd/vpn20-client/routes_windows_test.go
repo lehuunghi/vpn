@@ -89,12 +89,15 @@ func TestLANValidationAndExplicitOptions(t *testing.T) {
 		t.Fatal("host/prefix normalization failed")
 	}
 	none, err := parseConnectOptions(nil)
-	if err != nil || none.internet != nil || none.lan != nil {
+	if err != nil || none.internet != nil {
 		t.Fatal("plain connect must retain saved preferences")
 	}
-	off, err := parseConnectOptions([]string{"--internet=false", "--lan="})
-	if err != nil || off.internet == nil || *off.internet || off.lan == nil || *off.lan != "" {
-		t.Fatal("explicit off/clear lost")
+	off, err := parseConnectOptions([]string{"--internet=false"})
+	if err != nil || off.internet == nil || *off.internet {
+		t.Fatal("explicit Internet off lost")
+	}
+	if _, err := parseConnectOptions([]string{"--lan=192.168.88.0/24"}); err == nil {
+		t.Fatal("removed client LAN option was accepted")
 	}
 }
 

@@ -61,6 +61,56 @@ func TestAddServerKeepsRunningTunnelAndIndependentPreferences(t *testing.T) {
 	}
 }
 
+func TestRemoveServerStopsOnlyActiveAndRemovesPrivateTunnelFile(t *testing.T) {
+	oldDir := clientDataDirectory
+	dir := t.TempDir()
+	clientDataDirectory = func() string { return dir }
+	defer func() { clientDataDirectory = oldDir }()
+	if err := saveProfile(profile{ID: "active", Address: "first", Identity: "first-key", Config: "first-config"}); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := readCollection()
+	c.Active = "active"
+	c.LastConnected = "active"
+	if err := writeCollection(c); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath(), []byte("private-tunnel"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := addPairedDevice(profile{Address: "second", Identity: "second-key", Config: "second-config"}); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := readProfile()
+	stops := 0
+	stop := func() error { stops++; return nil }
+	if err := removeServer(p.ID, stop); err != nil {
+		t.Fatal(err)
+	}
+	if stops != 0 {
+		t.Fatal("inactive removal stopped VPN")
+	}
+	if p, e := readProfile(); e != nil || p.Identity != "first-key" {
+		t.Fatal("remaining identity changed")
+	}
+	if err := removeServer("active", stop); err != nil {
+		t.Fatal(err)
+	}
+	if stops != 1 {
+		t.Fatal("active removal did not stop VPN")
+	}
+	if _, e := os.Stat(configPath()); !os.IsNotExist(e) {
+		t.Fatal("private tunnel file remained")
+	}
+	if _, e := readResumeProfile(); !os.IsNotExist(e) {
+		t.Fatal("automatic resume remained after removal")
+	}
+	c, _ = readCollection()
+	if len(c.Servers) != 0 {
+		t.Fatal("server remained")
+	}
+}
+
 func TestConcurrentServiceAndEnrollmentKeepEveryProfile(t *testing.T) {
 	oldDir := clientDataDirectory
 	dir := t.TempDir()

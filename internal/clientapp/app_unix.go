@@ -109,10 +109,13 @@ func (a *app) connect(id string, internet *bool) error {
 	}
 	a.collection.Put(p)
 	a.collection.Selected = id
+	a.collection.Active = id
 	if e = a.store.Save(a.collection); e != nil {
 		return e
 	}
-	mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS())
+	if e := mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS()); e != nil {
+		return errors.New("Không theo dõi được mạng vật lý để mở VPN")
+	}
 	a.session, e = mobile.Connect(p.Address, p.Identity)
 	if e != nil {
 		return errors.New("Không mở được đường Tailcat. Kiểm tra Internet và quyền thiết bị trên Server.")
@@ -163,7 +166,9 @@ func (a *app) enroll(raw, name string) error {
 	}
 	identity := mobile.NewIdentity()
 	if a.active == "" {
-		mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS())
+		if e := mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS()); e != nil {
+			return errors.New("Không theo dõi được mạng vật lý để ghép Server")
+		}
 	}
 	response, e := mobile.Enroll(raw, k.PublicKey().String(), identity)
 	if e != nil {
@@ -215,6 +220,28 @@ func (a *app) action(r request) error {
 	case "select":
 		next := a.collection
 		if e := next.Select(r.ID); e != nil {
+			return e
+		}
+		if e := a.store.Save(next); e != nil {
+			return e
+		}
+		a.collection = next
+		return nil
+	case "remove":
+		if _, e := a.collection.Find(r.ID); e != nil {
+			return e
+		}
+		if a.active == r.ID {
+			a.prefs.Wanted = false
+			if e := a.savePrefs(); e != nil {
+				return e
+			}
+			if e := a.closeTunnel(); e != nil {
+				return e
+			}
+		}
+		next := a.collection
+		if e := next.Remove(r.ID); e != nil {
 			return e
 		}
 		if e := a.store.Save(next); e != nil {
@@ -378,9 +405,7 @@ func serve(version string) error {
 			return errors.New("invalid preferences")
 		}
 	}
-	if !a.prefs.Auto {
-		a.prefs.Wanted = false
-	}
+	a.prefs.Wanted = a.prefs.Auto && c.LastConnected != ""
 	tokenBytes := make([]byte, 32)
 	if _, e = rand.Read(tokenBytes); e != nil {
 		return e
@@ -487,7 +512,7 @@ func openUI() error {
 }
 func Main(args []string, version string) error {
 	if len(args) == 0 || args[0] == "help" {
-		fmt.Println("VPN20 Client: serve | ui | status | pair <invite.json> [name] | select <id> | connect [id] [--internet=true|false] | disconnect | autostart true|false | version")
+		fmt.Println("VPN20 Client: serve | ui | status | pair <invite.json> [name] | select <id> | remove <id> | connect [id] [--internet=true|false] | disconnect | autostart true|false | version")
 		return nil
 	}
 	if args[0] == "version" {
@@ -506,6 +531,11 @@ func Main(args []string, version string) error {
 		return call(nil)
 	case "disconnect":
 		return call(&request{Action: "disconnect"})
+	case "remove":
+		if len(args) != 2 {
+			return errors.New("remove <server-id>")
+		}
+		return call(&request{Action: "remove", ID: args[1]})
 	case "pair":
 		if len(args) < 2 || len(args) > 3 {
 			return errors.New("pair <invite.json> [name]")

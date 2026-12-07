@@ -235,7 +235,7 @@ func updateStartupServices(enabled bool) (err error) {
 			next := old
 			next.StartType = mgr.StartManual
 			next.DelayedAutoStart = false
-			if enabled {
+			if enabled && entry.name == serviceName {
 				next.StartType = mgr.StartAutomatic
 				next.DelayedAutoStart = entry.name == serviceName
 			}

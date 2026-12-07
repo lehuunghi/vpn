@@ -161,6 +161,28 @@ class VPN20Service : VpnService() {
         val requestID = requests.incrementAndGet()
         val systemAlwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
         ConnectionState.alwaysOn = systemAlwaysOn
+        if (intent?.action == "remove") {
+            val id = intent.getStringExtra("serverId") ?: ""
+            worker.execute {
+                if (destroyed || requestID != requests.get()) return@execute
+                try {
+                    val active = profile?.optString("id") == id
+                    if (active && systemAlwaysOn) {
+                        status = "Tắt VPN luôn bật trong cài đặt Android trước khi xóa Server đang dùng."
+                        return@execute
+                    }
+                    if (active) {
+                        wanted = false; BackgroundPrefs(this).wanted = false; releaseWakeLease()
+                        shutdownTunnel(); profile = null
+                        ConnectionState.routes = ""; ConnectionState.internetViaServer = false
+                    }
+                    Vault(this).remove(id, active)
+                    ConnectionState.paired = Vault(this).list().isNotEmpty()
+                    if (!wanted) { status = "Đã xóa Server."; stopSelfResult(startId) }
+                } catch (_: Exception) { status = "Chưa xóa được Server. Hãy ngắt VPN và thử lại." }
+            }
+            return if (wanted) START_STICKY else START_NOT_STICKY
+        }
         if (intent?.action == "disconnect") {
             if (systemAlwaysOn) {
                 wanted = true; BackgroundPrefs(this).wanted = true; renewWakeLease()
@@ -188,9 +210,8 @@ class VPN20Service : VpnService() {
         val enrollOnly = intent?.getBooleanExtra("enrollOnly", false) == true
         val requestedServer = try { intent?.getStringExtra("serverId")
             ?: if (intent == null || intent.action == "resume") Vault(this).resumeId() else Vault(this).selectedId() } catch (_: Exception) { "" }
-        val localRoutes = intent?.getStringExtra("lanRoutes")
         val internet = if (intent?.hasExtra("internetViaServer") == true) intent.getBooleanExtra("internetViaServer", false) else null
-        val reconnect = intent?.action == "connect" && invite == null && localRoutes == null
+        val reconnect = intent?.action == "connect" && invite == null
         worker.execute {
             try {
                 if (invite != null) {
@@ -221,9 +242,8 @@ class VPN20Service : VpnService() {
                 if (profile?.optString("id") != next.optString("id")) shutdownTunnel()
                 profile = next
                 ConnectionState.activeServerId = next.getString("id")
-                if (localRoutes != null || internet != null && internet != profile!!.optBoolean("internetViaServer", false)) {
+                if (internet != null && internet != profile!!.optBoolean("internetViaServer", false)) {
                     val updated = JSONObject(profile.toString())
-                    if (localRoutes != null) updated.put("localLanRoutes", LANRoutes.normalize(localRoutes))
                     if (internet != null) updated.put("internetViaServer", internet)
                     ProfileConfig.effective(updated)
                     Vault(this).save(updated.toString())

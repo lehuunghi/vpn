@@ -154,10 +154,7 @@ func readActiveProfile() (profile, error) {
 	}
 	id := c.Active
 	if id == "" {
-		id = c.LastConnected
-	}
-	if id == "" {
-		id = c.Selected
+		return profile{}, os.ErrNotExist
 	}
 	return c.Find(id)
 }
@@ -168,12 +165,49 @@ func readResumeProfile() (profile, error) {
 	}
 	id := c.LastConnected
 	if id == "" {
-		id = c.Active
-	}
-	if id == "" {
-		id = c.Selected
+		return profile{}, os.ErrNotExist
 	}
 	return c.Find(id)
+}
+
+func removeServer(id string, stop func() error) error {
+	c, err := readCollection()
+	if err != nil {
+		return err
+	}
+	if _, err := c.Find(id); err != nil {
+		return err
+	}
+	active := c.Active == id
+	if active {
+		if err := stop(); err != nil {
+			return err
+		}
+	}
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	c, err = readCollection()
+	if err != nil {
+		return err
+	}
+	if err = c.Remove(id); err != nil {
+		return err
+	}
+	if err = writeCollection(c); err != nil {
+		return err
+	}
+	if active {
+		if err := os.Remove(configPath()); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := os.Remove(filepath.Join(dataDir(), "device-v1-backup.dpapi")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 func markConnected(expectedID string) {
 	unlock, err := lockProfiles()

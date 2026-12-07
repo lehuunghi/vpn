@@ -251,9 +251,6 @@ func connectWithOptions(options connectOptions) error {
 	if options.internet != nil {
 		p.Internet = *options.internet
 	}
-	if options.lan != nil {
-		p.LocalLAN = *options.lan
-	}
 	p.LocalLAN, err = normalizeLAN(p.LocalLAN)
 	if err != nil {
 		return err
@@ -325,9 +322,8 @@ func startTunnelService(auto bool) error {
 		return err
 	}
 	cfg.StartType = mgr.StartManual
-	if auto {
-		cfg.StartType = mgr.StartAutomatic
-	}
+	// Only the bridge starts at boot; it selects a remembered server before
+	// starting WireGuard. A deleted server must never start from a stale file.
 	if err = wg.UpdateConfig(cfg); err != nil {
 		return err
 	}
@@ -406,9 +402,6 @@ func disconnect() error {
 		return err
 	}
 	cfg.StartType = mgr.StartManual
-	if startupEnabled() {
-		cfg.StartType = mgr.StartAutomatic
-	}
 	return s.UpdateConfig(cfg)
 }
 
@@ -456,7 +449,6 @@ func printStatus() error {
 	if p, err := readProfile(); err == nil {
 		result["paired"] = true
 		result["internetViaServer"] = p.Internet
-		result["localLanRoutes"] = p.LocalLAN
 		if active, e := effectiveConfig(p); e == nil {
 			routes := []string{}
 			for _, peer := range active.Peers {

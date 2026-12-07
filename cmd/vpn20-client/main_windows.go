@@ -194,7 +194,9 @@ func (clientService) Execute(arguments []string, requests <-chan svc.ChangeReque
 		boot := len(arguments) == 1 && startupEnabled()
 		bootAttempts := 0
 		if boot {
-			_ = os.Remove(filepath.Join(dataDir(), "paused"))
+			if _, e := readResumeProfile(); e == nil {
+				_ = os.Remove(filepath.Join(dataDir(), "paused"))
+			}
 		}
 		for {
 			_, paused := os.Stat(filepath.Join(dataDir(), "paused"))
@@ -284,6 +286,12 @@ func main() {
 			err = errors.New("select <server-id>")
 		} else {
 			err = selectServer(os.Args[2])
+		}
+	case "remove":
+		if len(os.Args) != 3 {
+			err = errors.New("remove <server-id>")
+		} else {
+			err = removeServer(os.Args[2], disconnect)
 		}
 	case "install":
 		err = install()

@@ -105,3 +105,32 @@ func (c *Collection) Select(id string) error {
 	c.Selected = id
 	return nil
 }
+
+// Remove forgets one local server without changing any other server's keys.
+// Removing the active server clears automatic resume instead of switching VPNs.
+func (c *Collection) Remove(id string) error {
+	if _, err := c.Find(id); err != nil {
+		return err
+	}
+	remaining := make([]Profile, 0, len(c.Servers)-1)
+	for _, p := range c.Servers {
+		if p.ID != id {
+			remaining = append(remaining, p)
+		}
+	}
+	c.Servers = remaining
+	if c.Active == id {
+		c.Active = ""
+		c.LastConnected = ""
+	}
+	if c.LastConnected == id {
+		c.LastConnected = ""
+	}
+	if c.Selected == id {
+		c.Selected = c.Active
+		if c.Selected == "" && len(c.Servers) > 0 {
+			c.Selected = c.Servers[0].ID
+		}
+	}
+	return nil
+}

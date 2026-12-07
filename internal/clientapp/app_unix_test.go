@@ -50,3 +50,34 @@ func TestManagementAPIOriginAuthenticationAndSecretRedaction(t *testing.T) {
 		t.Fatal("status leaked private profile")
 	}
 }
+
+func TestRemoveInactiveAndActiveServer(t *testing.T) {
+	s, e := clientprofile.Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	c := clientprofile.Empty()
+	c.Put(clientprofile.Profile{ID: "a", Address: "a", Identity: "key-a"})
+	c.Put(clientprofile.Profile{ID: "b", Address: "b", Identity: "key-b"})
+	c.Active = "a"
+	c.LastConnected = "a"
+	c.Selected = "b"
+	a := &app{store: s, collection: c, network: &clientnet.Network{Dir: s.Dir}, active: "a", prefs: preferences{Wanted: true, Auto: true}}
+	if e = a.action(request{Action: "remove", ID: "b"}); e != nil {
+		t.Fatal(e)
+	}
+	if a.active != "a" || !a.prefs.Wanted || a.collection.Selected != "a" {
+		t.Fatal("inactive removal changed session")
+	}
+	if e = a.action(request{Action: "remove", ID: "a"}); e != nil {
+		t.Fatal(e)
+	}
+	if a.active != "" || a.prefs.Wanted || a.collection.LastConnected != "" {
+		t.Fatal("active removal left resume enabled")
+	}
+	restored, e := s.Load()
+	if e != nil || len(restored.Servers) != 0 {
+		t.Fatal("deletion not persisted")
+	}
+}

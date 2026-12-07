@@ -120,7 +120,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	// Exercise the installed pair command rather than hand-writing its files.
 	// Registration has its own Tailcat identity, just as production does.
 	enroll := &tailcat.Server{Key: key.NewNode(), PresharedKey: tailcat.NewPresharedKey(), Region: dm.Regions[1], Logf: func(string, ...any) {}}
-	tokens := map[string]bool{"first": true, "replacement": true}
+	tokens := map[string]bool{"first": true, "replacement": true, "third": true}
 	enroll.OnTCP = func(port uint16) func(net.Conn) {
 		if port != 51822 {
 			return nil
@@ -154,7 +154,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 				return
 			}
 			authorized[node] = true
-			conf := fmt.Sprintf("[Interface]\nAddress = %s/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientIP, serverKey.PublicKey().String())
+			conf := fmt.Sprintf("[Interface]\nAddress = %s/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32,192.168.203.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientIP, serverKey.PublicKey().String())
 			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf, "dns": "198.18.203.53"})
 		}
 	}
@@ -287,9 +287,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	assertTraffic("10.254.248.1:39841")
 	// Edit an existing profile rather than requiring another enrollment for LAN.
 	remembered(current.ID)
-	if err = run("connect", "--lan=192.168.203.0/24"); err != nil {
-		t.Fatal("LAN edit failed", err)
-	}
+	// The server supplies LAN routes; there is no client --lan editor.
 	assertTraffic("192.168.203.77:39841")
 	base, err := readProfile()
 	if err != nil {
@@ -351,6 +349,18 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		}
 		exchange()
 	}
+	if err = run("pair", invite("third")); err != nil {
+		t.Fatal(err)
+	}
+	third, err := readProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exchange()
+	if err = run("remove", third.ID); err != nil {
+		t.Fatal("remove inactive server", err)
+	}
+	exchange()
 	keep.Close()
 	if err = run("select", old.ID); err != nil {
 		t.Fatal(err)
@@ -384,6 +394,39 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	assertTraffic("192.168.203.77:39841")
 	if err = powershell(`$route=Find-NetRoute -RemoteIPAddress 1.1.1.1 | Where-Object {$_.DestinationPrefix}; if($route.InterfaceAlias -eq 'VPN20Client'){throw 'Internet route left behind after split mode'}`); err != nil {
 		t.Fatal("full routes survived split mode", err)
+	}
+	if err = run("remove", base.ID); err != nil {
+		t.Fatal("remove active server", err)
+	}
+	if _, err = os.Stat(configPath()); !os.IsNotExist(err) {
+		t.Fatal("deleted server left a tunnel config")
+	}
+	if _, err = readResumeProfile(); !os.IsNotExist(err) {
+		t.Fatal("deleted server left automatic resume enabled")
+	}
+	manager, err := mgr.Connect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := manager.OpenService(serviceName)
+	if err != nil {
+		manager.Disconnect()
+		t.Fatal(err)
+	}
+	err = service.Start()
+	service.Close()
+	manager.Disconnect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Second)
+	output, err := exec.CommandContext(ctx, exe, "status").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var afterRemoval map[string]any
+	if json.Unmarshal(output, &afterRemoval) != nil || afterRemoval["wireguardRunning"] != false || afterRemoval["connected"] != false {
+		t.Fatal("removal reconnected another server at boot")
 	}
 	if err = run("autostart", "false"); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MultiServerTest {
+    @Test fun confirmedRemovalPreservesOtherServerAndClearsResume() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val vault = Vault(context)
+        assertTrue("Requires a fresh test installation", vault.list().isEmpty())
+        try {
+            val first = vault.add(JSONObject().put("identity", "private-first").put("internetViaServer", true), "First")
+            vault.connected(first)
+            val second = vault.add(JSONObject().put("identity", "private-second"), "Second")
+            vault.select(first)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity -> views(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == "Xóa" }.performClick() }
+                val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                val device = androidx.test.uiautomator.UiDevice.getInstance(instrumentation)
+                device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res("android", "button2")), 5000).click()
+                assertEquals("Cancel deleted a server", 2, vault.list().size)
+                scenario.onActivity { activity -> views(activity.window.decorView).filterIsInstance<Button>().first { it.text.toString() == "Xóa" }.performClick() }
+                device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res("android", "button1")), 5000).click()
+                assertNull(vault.load(first))
+                assertEquals(second, vault.selectedId())
+                assertEquals("Deleted server left automatic resume enabled", "", vault.resumeId())
+                assertTrue("Remaining private key changed", JSONObject(vault.load(second)!!).getString("identity") == "private-second")
+                assertFalse(context.getSharedPreferences("vpn20", 0).contains("profile-v1-backup"))
+            }
+            vault.remove(second)
+            assertTrue(vault.list().isEmpty())
+        } finally { context.getSharedPreferences("vpn20", 0).edit().clear().commit() }
+    }
     @Test fun independentServersAndResumeSelection() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val vault = Vault(context)

@@ -185,13 +185,9 @@ class StartupTest {
                 }
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 val before = org.json.JSONObject(Vault(context).load()!!)
-                assertFalse("fixture must omit LAN initially", LANRoutes.covers(ProfileConfig.routes(before), "192.168.200.1"))
-                scenario.onActivity { it.setLANRoutes("192.168.200.1/32") }
-                val updated = System.currentTimeMillis() + 90000
-                while (System.currentTimeMillis() < updated && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
-                assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
+                assertTrue("Server enrollment did not supply LAN", LANRoutes.covers(ProfileConfig.routes(before), "192.168.200.1"))
                 val after = org.json.JSONObject(Vault(context).load()!!)
-                assertTrue("LAN edit changed identity", before.getString("identity") == after.getString("identity"))
+                assertTrue("Connection changed identity", before.getString("identity") == after.getString("identity"))
                 assertTrue("LAN route not saved", LANRoutes.covers(ProfileConfig.routes(after), "192.168.200.1"))
                 assertLAN("initial")
                 val http = LANCheck.run(context, "192.168.200.1", 18991, true)
@@ -286,6 +282,15 @@ class StartupTest {
                 assertFalse(splitProfile.getBoolean("internetViaServer"))
                 assertPlatformInternetMode(false)
                 assertFalse(ProfileConfig.effective(splitProfile).peers.single().allowedIps.any {it.mask==0})
+                val activeServer = Vault(context).selectedId()
+                val inactiveServer = Vault(context).add(org.json.JSONObject().put("identity", "unused-test-identity"), "Inactive test")
+                scenario.onActivity { it.removeServer(inactiveServer) }
+                val removalDeadline = System.currentTimeMillis() + 15000
+                while (System.currentTimeMillis() < removalDeadline && Vault(context).load(inactiveServer) != null) Thread.sleep(100)
+                assertNull("Inactive server was not removed", Vault(context).load(inactiveServer))
+                assertEquals(activeServer, ConnectionState.activeServerId)
+                assertTrue("Inactive removal stopped requested VPN", BackgroundPrefs(context).wanted)
+                assertLAN("after inactive removal")
                 assertEquals(after.getString("config"),splitProfile.getString("config"))
                 assertLAN("split-restored")
                 assertOtherAppLAN("split-restored")
@@ -301,6 +306,13 @@ class StartupTest {
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 assertTrue("Latest Connect lost reconnect preference", BackgroundPrefs(context).wanted)
                 assertLAN("reconnected")
+                scenario.onActivity { it.removeServer(activeServer) }
+                val activeRemovalDeadline = System.currentTimeMillis() + 15000
+                while (System.currentTimeMillis() < activeRemovalDeadline && (Vault(context).load(activeServer) != null || ConnectionState.serviceRunning)) Thread.sleep(100)
+                assertNull("Active server was not removed", Vault(context).load(activeServer))
+                assertFalse("Active removal kept reconnect enabled", BackgroundPrefs(context).wanted)
+                assertEquals("", Vault(context).resumeId())
+                assertFalse("Removal leaked CPU wake lock", ConnectionState.backgroundLockHeld)
             } finally {
                 shell("svc wifi enable")
                 shell("dumpsys deviceidle unforce")

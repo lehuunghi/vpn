@@ -25,10 +25,12 @@ class Vault(context: Context) {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    private fun write(value: String) {
+    private fun write(value: String, clearBackup: Boolean = false) {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val bytes = c.doFinal(value.toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("profile", Base64.encodeToString(c.iv + bytes, Base64.NO_WRAP)).commit())
+        val edit = prefs.edit().putString("profile", Base64.encodeToString(c.iv + bytes, Base64.NO_WRAP))
+        if (clearBackup) edit.remove("profile-v1-backup")
+        check(edit.commit())
     }
     private fun read(): String? {
         val encoded = prefs.getString("profile", null) ?: return null
@@ -59,7 +61,7 @@ class Vault(context: Context) {
             JSONObject().put("id", p.getString("id")).put("name", p.optString("name", "Server")) }
     }
     fun selectedId(): String = synchronized(lock) { collection().optString("selected") }
-    fun resumeId(): String = synchronized(lock) { val c = collection(); c.optString("lastConnected").ifBlank { c.optString("selected") } }
+    fun resumeId(): String = synchronized(lock) { collection().optString("lastConnected") }
     fun select(id: String) = synchronized(lock) {
         val c = collection(); require(find(c, id) != null) { "Server không tồn tại." }
         c.put("selected", id); write(c.toString())
@@ -90,5 +92,18 @@ class Vault(context: Context) {
     fun connected(id: String) = synchronized(lock) {
         val c = collection()
         if (find(c, id) != null && c.optString("lastConnected") != id) { c.put("lastConnected", id); write(c.toString()) }
+    }
+    fun remove(id: String, wasActive: Boolean = false) = synchronized(lock) {
+        val c = collection()
+        require(find(c, id) != null) { "Server không tồn tại." }
+        val all = c.getJSONArray("servers")
+        val remaining = JSONArray()
+        for (i in 0 until all.length()) if (all.getJSONObject(i).optString("id") != id) remaining.put(all.getJSONObject(i))
+        c.put("servers", remaining)
+        if (wasActive || c.optString("lastConnected") == id) c.put("lastConnected", "")
+        if (c.optString("selected") == id) c.put("selected", c.optString("lastConnected").ifBlank {
+            if (remaining.length() > 0) remaining.getJSONObject(0).getString("id") else ""
+        })
+        write(c.toString(), clearBackup = true)
     }
 }

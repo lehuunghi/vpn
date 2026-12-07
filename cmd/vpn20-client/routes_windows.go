@@ -17,7 +17,6 @@ import (
 
 type connectOptions struct {
 	internet *bool
-	lan      *string
 }
 
 func preferTunnelDNS(full bool) error {
@@ -64,17 +63,13 @@ func parseConnectOptions(args []string) (connectOptions, error) {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	internet := fs.Bool("internet", false, "Use the server's Internet connection")
-	lan := fs.String("lan", "", "Additional private LAN prefixes")
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
-		return connectOptions{}, errors.New("Dùng connect [--internet=true|false] [--lan=192.168.88.0/24]")
+		return connectOptions{}, errors.New("Dùng connect [--internet=true|false]. Cấu hình LAN trên Server.")
 	}
 	var result connectOptions
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "internet" {
 			result.internet = internet
-		}
-		if f.Name == "lan" {
-			result.lan = lan
 		}
 	})
 	return result, nil
