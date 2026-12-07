@@ -222,6 +222,9 @@ func (ui *clientUI) run() error {
 	if ui.trayTesting {
 		setTimer.Call(ui.window, 3, 350, 0)
 	} else if ui.testing {
+		// An empty server picker returns CB_ERR. Exercise its notification in
+		// the real installed GUI so it cannot become an out-of-range panic.
+		sendMessage.Call(ui.window, 0x0111, uintptr(1<<16|1007), ui.serverPicker)
 		setTimer.Call(ui.window, 2, 2000, 0)
 	} else {
 		setTimer.Call(ui.window, 1, 3000, 0)
@@ -298,7 +301,7 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			case 1007:
 				if wparam>>16 == 1 {
 					index, _, _ := sendMessage.Call(ui.serverPicker, 0x147, 0, 0)
-					if int(index) < len(ui.serverIDs) {
+					if index < uintptr(len(ui.serverIDs)) {
 						ui.optionsDirty = false
 						ui.optionsLoaded = false
 						ui.request("select", ui.serverIDs[index])
