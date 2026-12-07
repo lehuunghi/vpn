@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/lehuunghi/vpn/internal/clientprofile"
 	"os"
 	"os/exec"
@@ -29,7 +30,7 @@ func Run(name string, args ...string) (string, error) {
 	defer cancel()
 	out, e := exec.CommandContext(ctx, name, args...).Output()
 	if e != nil {
-		return "", errors.New("network command failed: " + name)
+		return "", fmt.Errorf("network command failed: %s: %w", name, e)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -47,6 +48,16 @@ func (n *Network) Apply(name string, args []string, undo Command) error {
 		return e
 	}
 	_, e := Run(name, args...)
+	var exit *exec.ExitError
+	if errors.As(e, &exit) {
+		// A rejected atomic command (for example EEXIST from route add)
+		// did not create a resource that this daemon owns. Never run its
+		// undo against a pre-existing route belonging to another program.
+		n.undo = n.undo[:len(n.undo)-1]
+		if saveErr := n.save(); saveErr != nil {
+			return errors.Join(e, saveErr)
+		}
+	}
 	return e
 }
 func (n *Network) Recover() error {

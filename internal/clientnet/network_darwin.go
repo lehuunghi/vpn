@@ -45,13 +45,21 @@ func parseDarwinDNS(out string) []string {
 	return servers
 }
 func ignorableCleanup(c Command) bool {
-	if c.Name == "route" && len(c.Args) > 0 {
+	if c.Name == "route" && len(c.Args) >= 2 && c.Args[len(c.Args)-2] == "-interface" && strings.HasPrefix(c.Args[len(c.Args)-1], "utun") {
 		_, e := Run("ifconfig", c.Args[len(c.Args)-1])
 		return e != nil
 	}
 	return false
 }
 func (n *Network) Configure(iface string, c clientprofile.TunnelConfig) error {
+	for _, prefix := range c.Routes {
+		if prefix.Bits() == 0 {
+			if err := n.ensurePhysicalScopes(); err != nil {
+				return err
+			}
+			break
+		}
+	}
 	for _, a := range c.Addresses {
 		args := []string{iface, "inet", a.Addr().String(), a.Addr().String(), "alias"}
 		if a.Addr().Is6() {
@@ -118,6 +126,45 @@ func (n *Network) Configure(iface string, c clientprofile.TunnelConfig) error {
 			if e = n.Apply("networksetup", args, Command{"networksetup", old}); e != nil {
 				return e
 			}
+		}
+	}
+	return nil
+}
+
+// Darwin IP_BOUND_IF needs an explicit physical scoped default when the
+// unscoped /1 routes carry application traffic into utun. Existing scoped
+// defaults are left intact; only newly added routes enter our undo journal.
+func (n *Network) ensurePhysicalScopes() error {
+	for _, family := range []string{"-inet", "-inet6"} {
+		out, err := Run("route", "-n", "get", family, "default")
+		if err != nil {
+			continue
+		} // No uplink in this address family.
+		gateway, iface := "", ""
+		for _, line := range strings.Split(out, "\n") {
+			key, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+			if !ok {
+				continue
+			}
+			value = strings.TrimSpace(value)
+			if key == "gateway" {
+				gateway = value
+			}
+			if key == "interface" {
+				iface = value
+			}
+		}
+		if _, err := netip.ParseAddr(gateway); err != nil || iface == "" || strings.HasPrefix(iface, "utun") || strings.HasPrefix(iface, "lo") {
+			continue
+		}
+		scoped, err := Run("route", "-n", "get", family, "-ifscope", iface, "default")
+		if err == nil && strings.Contains(scoped, "IFSCOPE") {
+			continue
+		}
+		args := []string{"-n", "add", family, "-ifscope", iface, "default", gateway}
+		undo := Command{"route", []string{"-n", "delete", family, "-ifscope", iface, "default", gateway}}
+		if err := n.Apply("route", args, undo); err != nil {
+			return err
 		}
 	}
 	return nil

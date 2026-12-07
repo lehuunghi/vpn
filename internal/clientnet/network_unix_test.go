@@ -10,6 +10,19 @@ import (
 	"testing"
 )
 
+func TestRejectedCommandDoesNotUndoExistingResource(t *testing.T) {
+	n := &Network{Dir: t.TempDir()}
+	if err := n.Apply("false", nil, Command{"must-not-run", nil}); err == nil {
+		t.Fatal("expected rejection")
+	}
+	if len(n.undo) != 0 {
+		t.Fatal("rejected command left destructive undo")
+	}
+	if err := n.Recover(); err != nil {
+		t.Fatal("recovery attempted rejected command undo", err)
+	}
+}
+
 func TestNativeRoutesAndCleanup(t *testing.T) {
 	if os.Getenv("VPN20_CLIENT_NETWORK_INTEGRATION") != "1" {
 		t.Skip("set VPN20_CLIENT_NETWORK_INTEGRATION=1 on a disposable Linux/macOS runner as root")
