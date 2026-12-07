@@ -1,0 +1,42 @@
+name: Multi-server desktop checks
+on:
+  push:
+    paths: ['cmd/**', 'internal/**', 'mobile/**', 'packaging/**', 'go.*', '.github/workflows/multi-platform.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15-intel, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Test profiles and platform client
+        run: go test -count=1 ./internal/clientprofile ./cmd/vpn20-client
+      - name: Test Unix management API and network journal
+        if: runner.os != 'Windows'
+        run: go test -count=1 ./internal/clientapp ./internal/clientnet
+      - name: Build client and server
+        run: |
+          go build ./cmd/vpn20-client
+          go build ./cmd/vpn20
+      - name: Verify native TUN routes and cleanup
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then sudo mkdir -p /dev/net; [[ -e /dev/net/tun ]] || sudo mknod /dev/net/tun c 10 200; fi
+          go test -c -o "$RUNNER_TEMP/clientnet.test" ./internal/clientnet
+          sudo env VPN20_CLIENT_NETWORK_INTEGRATION=1 "$RUNNER_TEMP/clientnet.test" -test.v -test.run '^TestNativeRoutesAndCleanup$'
+      - name: Verify macOS encrypted forwarding with host adapter
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          go test -c -o "$RUNNER_TEMP/wg.test" ./internal/wg
+          sudo "$RUNNER_TEMP/wg.test" -test.v -test.run '^TestRelayEncryptedTraffic$'

@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /usr/bin/osascript -e 'do shell script "/usr/local/bin/vpn20-client ui" with administrator privileges'

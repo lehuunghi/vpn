@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 // Package netcfg owns everything around the WireGuard interface that is not
 // WireGuard itself: IP forwarding, the nftables ruleset that NATs peers to the

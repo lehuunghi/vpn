@@ -142,6 +142,10 @@ func FromEnv() (*Config, error) {
 	if runtime.GOOS == "windows" {
 		dataDefault = filepath.Join(env("ProgramData", `C:\ProgramData`), "VPN20")
 	}
+	if runtime.GOOS == "darwin" {
+		dataDefault = "/Library/Application Support/VPN20"
+		httpDefault = "127.0.0.1:51821"
+	}
 	c.DataDir = env("VPN20_DATA_DIR", dataDefault)
 	c.DBPath = env("VPN20_DB", filepath.Join(c.DataDir, "vpn20.db"))
 	c.Backend = strings.ToLower(env("VPN20_BACKEND", "auto"))

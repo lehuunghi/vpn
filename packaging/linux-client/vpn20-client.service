@@ -1,0 +1,19 @@
+[Unit]
+Description=VPN20 Client background VPN service
+After=network-online.target systemd-resolved.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/vpn20-client serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+UMask=0077
+LimitNOFILE=65536
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

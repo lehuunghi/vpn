@@ -1,0 +1,46 @@
+'use strict';
+const el=id=>document.getElementById(id);
+let token=location.hash.slice(1)||sessionStorage.getItem('vpn20-token')||'';
+if(token){sessionStorage.setItem('vpn20-token',token);history.replaceState(null,'',location.pathname);}
+let state=null,busy=false,dirty=false,stream=null,scanFrame=0;
+async function api(payload){
+ const response=await fetch('/api',{method:payload?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:payload?JSON.stringify(payload):undefined});
+ if(response.status===401)throw Error('Mở lại VPN20 Client từ menu ứng dụng bằng quyền quản trị.');
+ const next=await response.json();if(!response.ok)throw Error(next.error||'Không thực hiện được.');state=next;render();
+}
+function render(){
+ if(!state)return;
+ const selected=state.servers.find(s=>s.id===state.selected);
+ el('servers').replaceChildren();
+ for(const server of state.servers){const button=document.createElement('button');button.className='server';button.setAttribute('aria-pressed',String(server.id===state.selected));const label=document.createElement('span');label.textContent=server.name;button.append(label);if(server.id===state.active){const badge=document.createElement('small');badge.textContent='Đang dùng';button.append(badge);}button.disabled=busy;button.onclick=()=>act({action:'select',id:server.id},true);el('servers').append(button);}
+ if(!state.servers.length)el('servers').textContent='Chưa có server. Thêm bằng QR hoặc gói mời.';
+ el('current').textContent=selected?.name||'Chưa có server';
+ const activeName=state.servers.find(s=>s.id===state.active)?.name;
+ el('status').textContent=state.connected?'Đã kết nối'+(state.active!==state.selected?': '+activeName:'')+' · '+(state.path==='direct'?'Trực tiếp':'Qua relay'):state.active?'Đang kết nối lại: '+activeName:'Chưa kết nối';
+ if(!dirty)el('internet').checked=selected?.internet||false;
+ el('auto').checked=state.auto;
+ const switching=state.active&&state.active!==state.selected;
+ el('connect').textContent=busy?'Đang thực hiện…':switching?'Chuyển và kết nối':'Kết nối';
+ el('connect').disabled=busy||!selected;el('disconnect').hidden=!state.active;el('disconnect').disabled=busy;
+ el('internet').disabled=busy||!selected;el('auto').disabled=busy;el('add').disabled=busy;
+ el('mode').textContent=switching?'Bấm Kết nối để chuyển server.':el('internet').checked?'Internet và mạng riêng qua server.':'Internet dùng mạng hiện tại.';
+ if(state.error)el('feedback').textContent=state.error;
+}
+async function act(payload,reset=false){if(busy)return false;busy=true;render();el('feedback').textContent='';try{if(reset)dirty=false;await api(payload);el('feedback').textContent=payload.action==='pair'?'Đã thêm server. Chọn Kết nối để sử dụng.':'';return true;}catch(error){el('feedback').textContent=error.message;return false;}finally{busy=false;render();}}
+el('internet').onchange=()=>{dirty=true;render();};
+el('auto').onchange=()=>act({action:'autostart',auto:el('auto').checked});
+el('connect').onclick=()=>act({action:'connect',id:state.selected,internet:el('internet').checked},true);
+el('disconnect').onclick=()=>act({action:'disconnect'});
+el('add').onclick=()=>{el('enroll').hidden=false;el('name').focus();};
+function stopCamera(){cancelAnimationFrame(scanFrame);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;el('camera').srcObject=null;el('camera').hidden=true;}
+el('cancel').onclick=()=>{stopCamera();el('enroll').hidden=true;el('invite').value='';el('file').value='';};
+el('file').onchange=async()=>{const file=el('file').files[0];if(!file)return;if(file.size>8192){el('feedback').textContent='Gói mời quá lớn.';return;}el('invite').value=await file.text();};
+el('enroll').onsubmit=async event=>{event.preventDefault();stopCamera();if(!el('invite').value.trim()){el('feedback').textContent='Chọn gói mời, quét QR hoặc dán nội dung mã mời.';return;}if(await act({action:'pair',name:el('name').value,invite:el('invite').value},true)){el('invite').value='';el('file').value='';el('enroll').hidden=true;}};
+el('scan').onclick=async()=>{
+ if(!globalThis.BarcodeDetector){el('feedback').textContent='Trình duyệt chưa hỗ trợ quét QR. Dùng Chrome/Edge hoặc chọn gói mời JSON.';return;}
+ try{stopCamera();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});el('camera').srcObject=stream;el('camera').hidden=false;await el('camera').play();const detector=new BarcodeDetector({formats:['qr_code']});
+ const scan=async()=>{if(!stream)return;try{const codes=await detector.detect(el('camera'));if(codes.length){const raw=codes[0].rawValue;if(raw.length>8192)throw Error('QR quá lớn');el('invite').value=raw;stopCamera();el('feedback').textContent='Đã đọc QR. Bấm Thêm server.';return;}}catch{}scanFrame=requestAnimationFrame(scan);};scan();
+ }catch{stopCamera();el('feedback').textContent='Không mở được camera. Cho phép camera hoặc dùng gói mời JSON.';}
+};
+async function refresh(){if(!busy){try{await api();}catch(error){el('feedback').textContent=error.message;}}}
+refresh();setInterval(refresh,5000);window.addEventListener('pagehide',stopCamera);

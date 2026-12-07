@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VPN20 Client
+Comment=Connect to your VPN20 servers
+Exec=pkexec /usr/local/bin/vpn20-client ui
+Icon=network-vpn
+Terminal=false
+Categories=Network;
