@@ -81,6 +81,9 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 		t.Helper()
 		b, e := exec.CommandContext(ctx, binary, args...).Output()
 		if e != nil {
+			if exit, ok := e.(*exec.ExitError); ok {
+				t.Fatalf("Client command %s failed: %s", args[0], bytes.TrimSpace(exit.Stderr))
+			}
 			t.Fatalf("Client command %s failed", args[0])
 		}
 		return b

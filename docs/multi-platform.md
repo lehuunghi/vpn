@@ -101,6 +101,19 @@ Cần systemd, root/sudo, /dev/net/tun, iproute2. Internet qua Server cần
 systemd-resolved đang chạy và resolvectl. Menu desktop cần pkexec, xdg-open
 và trình duyệt; máy không có desktop dùng CLI.
 
+Ví dụ Ubuntu/Debian có systemd:
+
+```sh
+sudo apt update
+sudo apt install iproute2 systemd-resolved pkexec xdg-utils
+sudo systemctl enable --now systemd-resolved
+```
+
+Nếu bản phân phối dùng tên gói polkit khác, cài gói cung cấp lệnh pkexec.
+Tham khảo [gói pkexec của Debian](https://packages.debian.org/trixie/pkexec).
+Máy không dùng systemd nên dùng Client trên hệ điều hành khác; bộ cài này
+không thay trình quản lý dịch vụ của hệ thống.
+
 ```sh
 mkdir vpn20-client
 # ARM64 thay amd64 bằng arm64
@@ -134,6 +147,11 @@ Gỡ bằng sudo bash uninstall.sh trong gói đã giải nén; dữ liệu đư
 
 Cần systemd, nftables, wireguard-tools, python3 và WireGuard kernel; nếu
 kernel không hỗ trợ cần wireguard-go. Bộ cài và service nằm trong gói Server:
+
+```sh
+sudo apt update
+sudo apt install nftables wireguard-tools python3 curl ca-certificates
+```
 
 ```sh
 mkdir vpn20-server

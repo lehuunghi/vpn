@@ -280,14 +280,24 @@ func (a *app) action(r request) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		if _, e := net.DefaultResolver.LookupHost(ctx, "tailcat.dev"); e != nil {
+			return errors.New("Không phân giải được DNS Tailcat qua mạng vật lý")
+		}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.DisableKeepAlives = true
+		defer transport.CloseIdleConnections()
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://tailcat.dev/derpmap.json", nil)
-		response, e := http.DefaultClient.Do(req)
+		response, e := (&http.Client{Transport: transport}).Do(req)
 		if e != nil {
+			var op *net.OpError
+			if errors.As(e, &op) {
+				return fmt.Errorf("Không mở được HTTPS Tailcat qua mạng vật lý (%s/%s)", op.Op, op.Net)
+			}
 			return errors.New("Không truy cập được DNS/HTTPS của Tailcat qua mạng vật lý")
 		}
 		defer response.Body.Close()
 		if response.StatusCode != 200 {
-			return errors.New("Tailcat chưa phản hồi; hãy kiểm tra Internet mạng hiện tại")
+			return fmt.Errorf("Tailcat HTTPS trả mã %d; kiểm tra Internet mạng hiện tại", response.StatusCode)
 		}
 		_, e = io.Copy(io.Discard, io.LimitReader(response.Body, 1<<20))
 		return e
