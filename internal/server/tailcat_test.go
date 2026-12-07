@@ -156,14 +156,37 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 			t.Fatalf("UDP roaming dial %d failed", rotation)
 		}
 		defer conn.Close()
-		conn.SetDeadline(time.Now().Add(5 * time.Second))
 		f = tailtransport.NewFramer(conn)
-		if err = f.WritePacket([]byte(want)); err != nil {
-			t.Fatalf("UDP roaming send %d failed", rotation)
+		payload := fmt.Sprintf("roam-%d:%s", rotation, want)
+		delivered := false
+		// UDP is best-effort, and the outer WG handshake can drop a first
+		// packet while changing paths. Retransmit as an inner WG handshake
+		// would; do not require lossless delivery during roaming.
+		until := time.Now().Add(10 * time.Second)
+		for time.Now().Before(until) {
+			conn.SetDeadline(time.Now().Add(500 * time.Millisecond))
+			if err = f.WritePacket([]byte(payload)); err != nil {
+				t.Fatalf("UDP roaming send %d failed", rotation)
+			}
+			got, err = f.ReadPacket()
+			if err == nil && string(got) == payload {
+				delivered = true
+				break
+			}
+			if err != nil {
+				if timeout, ok := err.(net.Error); !ok || !timeout.Timeout() {
+					t.Fatalf("UDP roaming receive %d failed", rotation)
+				}
+			}
 		}
-		got, err = f.ReadPacket()
-		if err != nil || string(got) != want {
-			t.Fatalf("UDP roaming reply %d failed: %v", rotation, err)
+		if !delivered {
+			t.Fatalf("UDP roaming reply %d did not recover", rotation)
+		}
+		s.tailcat.mu.Lock()
+		flows := len(s.tailcat.flows[nk.Public()])
+		s.tailcat.mu.Unlock()
+		if flows != 1 {
+			t.Fatalf("roaming retained %d flows", flows)
 		}
 	}
 	if _, err = eng.SetEnabled(ctx, result.PeerID, false); err != nil {
