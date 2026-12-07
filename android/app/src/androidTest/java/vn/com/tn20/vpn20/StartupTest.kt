@@ -355,6 +355,21 @@ class StartupTest {
         }
     }
 
+    @Test fun malformedSavedProfileDoesNotCrash() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertNull("Requires a fresh test installation", Vault(context).load())
+        val prefs = context.getSharedPreferences("vpn20", 0)
+        try {
+            assertTrue(prefs.edit().putString("profile", "invalid-ciphertext").commit())
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    assertFalse(activity.isFinishing)
+                    assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Cần ghép lại thiết bị." })
+                }
+            }
+        } finally { prefs.edit().clear().commit() }
+    }
+
     @Test fun packagedNativeLibrariesAndEncryptedStorage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(Mobile.newIdentity().isNotBlank())
