@@ -110,8 +110,11 @@ class StartupTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 descendants(activity.window.decorView).filterIsInstance<Button>()
-                    .single { it.text.toString() == "Quét QR để ghép thiết bị" }.performClick()
+                    .single { it.text.toString() == "+ Thêm server" }.performClick()
             }
+            val scan = device.wait(Until.findObject(By.res("android", "button1")), 10000)
+            assertNotNull("Add server did not offer QR enrollment", scan)
+            scan.click()
             if (instrumentation.targetContext.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 val permission = device.wait(Until.findObject(By.res(Pattern.compile(".*:id/permission_allow_(foreground_only_)?button"))), 15000)
                 assertNotNull("Camera permission dialog was not shown", permission)
@@ -159,6 +162,12 @@ class StartupTest {
             try {
                 scenario.onActivity { it.acceptInvite(invite) }
                 acceptConsent()
+                val pairedDeadline = System.currentTimeMillis() + 90000
+                while (System.currentTimeMillis() < pairedDeadline && Vault(context).list().isEmpty()) Thread.sleep(300)
+                assertEquals("Enrollment did not save a server", 1, Vault(context).list().size)
+                // Adding a server saves it without opening a VPN. Connecting is
+                // a separate user action in the multi-server interface.
+                scenario.onActivity { it.authorize() }
                 val deadline = System.currentTimeMillis() + 90000
                 while (System.currentTimeMillis() < deadline && !ConnectionState.message.startsWith("Đã kết nối")) {
                     if (ConnectionState.message.startsWith("Không ghép/kết nối")) break
@@ -311,7 +320,7 @@ class StartupTest {
                 val views = descendants(activity.window.decorView)
                 assertTrue(views.filterIsInstance<TextView>().any { it.text.toString().startsWith("VPN20 Client") })
                 val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
-                assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "Quét QR để ghép thiết bị", "Cho phép chạy nền")))
+                assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "+ Thêm server", "Cho phép chạy nền")))
                 assertTrue("Application icon missing", activity.applicationInfo.icon != 0)
                 val service = activity.packageManager.getServiceInfo(android.content.ComponentName(activity, VPN20Service::class.java), PackageManager.GET_META_DATA)
                 assertTrue("Always-on VPN was opted out", service.metaData.getBoolean("android.net.VpnService.SUPPORTS_ALWAYS_ON"))
@@ -345,9 +354,39 @@ class StartupTest {
         val existing = vault.load()
         // This is a fresh disposable emulator: never replace a real device profile.
         assertNull(existing)
-        vault.save("{\"instrumentation\":true}")
-        assertEquals("{\"instrumentation\":true}", Vault(context).load())
-        context.getSharedPreferences("vpn20", 0).edit().clear().commit()
+        val prefs = context.getSharedPreferences("vpn20", 0)
+        try {
+            // Write a genuine v1 ciphertext under the existing Keystore alias,
+            // then migrate it through the same entry point used on upgrade.
+            vault.save("{\"instrumentation\":true}") // initializes the Keystore key
+            val old = org.json.JSONObject().put("identity", Mobile.newIdentity())
+                .put("config", "existing-private-config").put("localLanRoutes", "192.168.88.0/24")
+                .put("internetViaServer", true)
+            val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(javax.crypto.Cipher.ENCRYPT_MODE, ks.getKey("vpn20-profile", null))
+            }
+            val ciphertext = android.util.Base64.encodeToString(cipher.iv + cipher.doFinal(old.toString().toByteArray()), android.util.Base64.NO_WRAP)
+            assertTrue(prefs.edit().putString("profile", ciphertext).commit())
+            val migrated = org.json.JSONObject(Vault(context).load()!!)
+            assertEquals(old.getString("identity"), migrated.getString("identity"))
+            assertEquals(old.getString("config"), migrated.getString("config"))
+            assertEquals("192.168.88.0/24", migrated.getString("localLanRoutes"))
+            assertTrue(migrated.getBoolean("internetViaServer"))
+            assertEquals(ciphertext, prefs.getString("profile-v1-backup", null))
+            val first = migrated.getString("id")
+            val second = vault.add(org.json.JSONObject().put("identity", "second-identity").put("internetViaServer", false), "Second")
+            assertEquals(2, Vault(context).list().size)
+            assertEquals(second, vault.selectedId())
+            assertEquals("Selecting a server changed the last successful connection", first, vault.resumeId())
+            assertFalse(org.json.JSONObject(vault.load()!!).getBoolean("internetViaServer"))
+            vault.select(first)
+            assertTrue(org.json.JSONObject(vault.load()!!).getBoolean("internetViaServer"))
+            vault.connected(second)
+            assertEquals(second, Vault(context).resumeId())
+            assertEquals(first, vault.selectedId())
+            assertFalse("Plaintext profile was stored in preferences", prefs.getString("profile", "")!!.contains("second-identity"))
+        } finally { prefs.edit().clear().commit() }
     }
 
     @Test fun vpnConsentAndUnpairedServiceDoNotCrash() {

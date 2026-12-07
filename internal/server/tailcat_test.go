@@ -194,8 +194,16 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 	}
 	conn.SetDeadline(time.Now().Add(500 * time.Millisecond))
 	f.WritePacket([]byte("revoked"))
-	if _, err = f.ReadPacket(); err == nil {
-		t.Fatal("revoked established flow forwarded traffic")
+	for {
+		packet, readErr := f.ReadPacket()
+		if readErr != nil {
+			break
+		}
+		// Roaming retries may leave earlier replies queued. Only a reply to
+		// a packet sent after revocation would violate authorization.
+		if string(packet) == "revoked" {
+			t.Fatal("revoked established flow forwarded new traffic")
+		}
 	}
 	if _, err = eng.SetEnabled(ctx, result.PeerID, true); err != nil {
 		t.Fatal(err)
@@ -243,7 +251,7 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 		defer c.Close()
 		io.Copy(c, c)
 	}()
-	session, err := mobile.Connect(result.Address, identity)
+	session, err := mobile.ConnectOnPort(result.Address, identity, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +263,7 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 	clientWG := device.NewDevice(clientTun, &testPortableBind{wgconn.NewDefaultBind()}, device.NewLogger(device.LogLevelSilent, ""))
 	defer clientWG.Close()
 	serverPublic := serverKey.PublicKey()
-	if err = clientWG.IpcSet(fmt.Sprintf("private_key=%x\npublic_key=%x\npreshared_key=%x\nendpoint=127.0.0.1:51830\nallowed_ip=10.8.0.0/24\nallowed_ip=192.168.200.0/24\npersistent_keepalive_interval=1\n", priv[:], serverPublic[:], psk[:])); err != nil {
+	if err = clientWG.IpcSet(fmt.Sprintf("private_key=%x\npublic_key=%x\npreshared_key=%x\nendpoint=127.0.0.1:%d\nallowed_ip=10.8.0.0/24\nallowed_ip=192.168.200.0/24\npersistent_keepalive_interval=1\n", priv[:], serverPublic[:], psk[:], session.LocalPort())); err != nil {
 		t.Fatal(err)
 	}
 	if err = clientWG.Up(); err != nil {

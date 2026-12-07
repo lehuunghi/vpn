@@ -262,6 +262,11 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err != nil || current.Identity == old.Identity {
 		t.Fatal("re-pair did not replace identity")
 	}
+	collection, err := readCollection()
+	if err != nil || len(collection.Servers) != 2 || collection.Active != old.ID {
+		t.Fatal("adding a server changed the active identity", err)
+	}
+	assertTraffic("10.254.248.1:39841")
 	if err = run("connect"); err != nil {
 		t.Fatal("reconnect after re-pair failed", err)
 	}

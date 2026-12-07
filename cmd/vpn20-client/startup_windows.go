@@ -285,9 +285,9 @@ func prepareBootTunnel(p profile) error {
 		if err != nil {
 			return err
 		}
-		if err = atomicPrivateFile(configPath(), []byte(text)); err != nil {
-			return err
-		}
+	}
+	if err = saveConnectionProfile(p, text); err != nil {
+		return err
 	}
 	return startTunnelService(true)
 }

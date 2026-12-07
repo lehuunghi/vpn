@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"github.com/lehuunghi/vpn/internal/clientprofile"
 	"os"
 	"path/filepath"
 )
@@ -32,7 +33,20 @@ func atomicPrivateFile(path string, contents []byte) error {
 }
 
 func saveProfile(p profile) error {
-	b, err := json.Marshal(p)
+	c, err := readCollection()
+	if os.IsNotExist(err) {
+		c = clientprofile.Empty()
+	} else if err != nil {
+		return err
+	}
+	if p.ID == "" {
+		p.ID = c.Selected
+	}
+	c.Put(p)
+	return writeCollection(c)
+}
+func writeCollection(c clientprofile.Collection) error {
+	b, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
@@ -41,6 +55,107 @@ func saveProfile(p profile) error {
 		return err
 	}
 	return atomicPrivateFile(filepath.Join(dataDir(), "device.dpapi"), encrypted)
+}
+
+func readCollection() (clientprofile.Collection, error) {
+	b, err := os.ReadFile(filepath.Join(dataDir(), "device.dpapi"))
+	if err != nil {
+		return clientprofile.Collection{}, err
+	}
+	clear, err := crypt(b, true)
+	if err != nil {
+		return clientprofile.Collection{}, err
+	}
+	c, err := clientprofile.Decode(clear)
+	if err != nil {
+		return c, err
+	}
+	var header struct {
+		Version int `json:"version"`
+	}
+	_ = json.Unmarshal(clear, &header)
+	if header.Version != 2 {
+		if len(c.Servers) > 0 && c.Servers[0].Config == "" {
+			if old, e := os.ReadFile(configPath()); e == nil {
+				c.Servers[0].Config = string(old)
+			}
+		}
+		backup := filepath.Join(dataDir(), "device-v1-backup.dpapi")
+		if f, e := os.OpenFile(backup, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600); e == nil {
+			_, e = f.Write(b)
+			closeErr := f.Close()
+			if e != nil {
+				return c, e
+			}
+			if closeErr != nil {
+				return c, closeErr
+			}
+		} else if !os.IsExist(e) {
+			return c, e
+		}
+		if err = writeCollection(c); err != nil {
+			return c, err
+		}
+	}
+	return c, nil
+}
+func addPairedDevice(p profile) error {
+	c, err := readCollection()
+	if os.IsNotExist(err) {
+		c = clientprofile.Empty()
+	} else if err != nil {
+		return err
+	}
+	p.ID = clientprofile.NewID()
+	p = c.Put(p)
+	c.Selected = p.ID
+	// Enrollment never stops the active session or rewrites its tunnel file.
+	return writeCollection(c)
+}
+func selectServer(id string) error {
+	c, err := readCollection()
+	if err != nil {
+		return err
+	}
+	if err = c.Select(id); err != nil {
+		return err
+	}
+	return writeCollection(c)
+}
+func readActiveProfile() (profile, error) {
+	c, err := readCollection()
+	if err != nil {
+		return profile{}, err
+	}
+	id := c.Active
+	if id == "" {
+		id = c.LastConnected
+	}
+	if id == "" {
+		id = c.Selected
+	}
+	return c.Find(id)
+}
+func readResumeProfile() (profile, error) {
+	c, err := readCollection()
+	if err != nil {
+		return profile{}, err
+	}
+	id := c.LastConnected
+	if id == "" {
+		id = c.Active
+	}
+	if id == "" {
+		id = c.Selected
+	}
+	return c.Find(id)
+}
+func markConnected() {
+	c, err := readCollection()
+	if err == nil && c.Active != "" && c.LastConnected != c.Active {
+		c.LastConnected = c.Active
+		_ = writeCollection(c)
+	}
 }
 
 // The encrypted record is authoritative. Writing the tunnel file first and
@@ -86,7 +201,13 @@ func saveConnectionProfile(next profile, active string) error {
 	if err := atomicPrivateFile(configPath(), []byte(active)); err != nil {
 		return errors.New("Không lưu được cấu hình tunnel.")
 	}
-	if err := saveProfile(next); err != nil {
+	c, err := readCollection()
+	if err != nil {
+		return err
+	}
+	c.Put(next)
+	c.Active = next.ID
+	if err := writeCollection(c); err != nil {
 		if readErr == nil {
 			_ = atomicPrivateFile(configPath(), previous)
 		}

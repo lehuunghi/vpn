@@ -185,6 +185,9 @@ class VPN20Service : VpnService() {
         wanted = true
         renewWakeLease()
         val invite = intent?.getStringExtra("invite")
+        val enrollOnly = intent?.getBooleanExtra("enrollOnly", false) == true
+        val requestedServer = try { intent?.getStringExtra("serverId")
+            ?: if (intent == null || intent.action == "resume") Vault(this).resumeId() else Vault(this).selectedId() } catch (_: Exception) { "" }
         val localRoutes = intent?.getStringExtra("lanRoutes")
         val internet = if (intent?.hasExtra("internetViaServer") == true) intent.getBooleanExtra("internetViaServer", false) else null
         val reconnect = intent?.action == "connect" && invite == null && localRoutes == null
@@ -199,16 +202,25 @@ class VPN20Service : VpnService() {
                     response.put("config", config).put("identity", identity)
                     // Validate before persisting; a malformed server response never
                     // overwrites a working profile.
-                    val previous = try { Vault(this).load()?.let { JSONObject(it) } } catch (_: Exception) { null }
-                    response.put("localLanRoutes", previous?.optString("localLanRoutes") ?: "")
-                    response.put("internetViaServer", internet ?: previous?.optBoolean("internetViaServer", false) ?: false)
+                    response.put("localLanRoutes", "")
+                    response.put("internetViaServer", false)
                     ProfileConfig.effective(response)
                     if (destroyed || requestID != requests.get()) return@execute
-                    Vault(this).save(response.toString())
+                    Vault(this).add(response, intent?.getStringExtra("serverName") ?: "Server mới")
+                    if (enrollOnly) {
+                        wanted = previousWanted; BackgroundPrefs(this).wanted = previousWanted
+                        status = "Đã thêm server. Chọn server và bấm Kết nối."
+                        if (!previousWanted) { releaseWakeLease(); stopSelfResult(startId) }
+                        return@execute
+                    }
                     shutdownTunnel()
                 }
-                profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
+                val next = JSONObject(Vault(this).load(if (invite != null) null else requestedServer) ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
+                // A server change must release the old TUN, routes and DNS.
+                if (profile?.optString("id") != next.optString("id")) shutdownTunnel()
+                profile = next
+                ConnectionState.activeServerId = next.getString("id")
                 if (localRoutes != null || internet != null && internet != profile!!.optBoolean("internetViaServer", false)) {
                     val updated = JSONObject(profile.toString())
                     if (localRoutes != null) updated.put("localLanRoutes", LANRoutes.normalize(localRoutes))
@@ -222,6 +234,7 @@ class VPN20Service : VpnService() {
                 ConnectionState.paired = true
                 ConnectionState.routes = ProfileConfig.routes(profile!!).joinToString(", ")
                 ConnectionState.internetViaServer = profile!!.optBoolean("internetViaServer", false)
+                ConnectionState.activeServerId = profile!!.getString("id")
                 BackgroundPrefs(this).wanted = true
                 wanted = true; maintain(requestID)
             } catch (_: Exception) {
@@ -245,6 +258,7 @@ class VPN20Service : VpnService() {
             renewWakeLease()
             ConnectionState.alwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
             val saved = profile ?: return
+            ConnectionState.activeServerId = saved.getString("id")
             updateUnderlyingNetwork()
             if (underlyingNetwork == null) {
                 ConnectionState.path = "offline"
@@ -323,6 +337,7 @@ class VPN20Service : VpnService() {
                     shutdownTunnel(keepInterface = routeReady)
                 }
             }
+            if (handshake && routeReady && (path == "direct" || path == "relay")) Vault(this).connected(saved.getString("id"))
             status = if (!handshake) "Đang chờ WireGuard bắt tay. Kiểm tra máy chủ và quyền thiết bị."
                 else if (!routeReady) "Đang chờ Android áp dụng tuyến VPN…"
                 else when (path) {
@@ -357,6 +372,7 @@ class VPN20Service : VpnService() {
             tunnelUp = false
             ConnectionState.routesReady = false
             if (!keepInterface) {
+                ConnectionState.activeServerId = ""
                 vpnInterface?.close(); vpnInterface = null
                 interfacePredecessors = emptySet()
                 ConnectionState.vpnNetwork = null

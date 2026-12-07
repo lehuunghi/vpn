@@ -92,31 +92,40 @@ type Session struct {
 }
 
 func Connect(address, identity string) (*Session, error) {
+	return ConnectOnPort(address, identity, 51830)
+}
+
+// ConnectOnPort reserves the IPv4 loopback endpoint before starting Tailcat,
+// so an outer transport socket cannot take its port. A port of zero selects
+// an ephemeral port for isolated embedders/tests; clients use Connect's default.
+func ConnectOnPort(address, identity string, port int) (*Session, error) {
+	if port < 0 || port > 65535 {
+		return nil, errors.New("invalid loopback port")
+	}
 	c, err := newClient(address, identity)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	remote, err := c.DialUDPPort(ctx, 51820)
+	local, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
 	if err != nil {
-		c.Close()
-		return nil, errors.New("không mở được đường VPN; kiểm tra thiết bị còn được cấp quyền")
-	}
-	local, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 51830})
-	if err != nil {
-		remote.Close()
 		c.Close()
 		return nil, errors.New("cổng UDP 51830 đang được sử dụng")
 	}
 	if err = configureLocalSocket(local); err != nil {
 		local.Close()
-		remote.Close()
 		c.Close()
 		return nil, errors.New("không bảo vệ được cầu UDP nội bộ")
 	}
 	_ = local.SetReadBuffer(1 << 20)
 	_ = local.SetWriteBuffer(1 << 20)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	remote, err := c.DialUDPPort(ctx, 51820)
+	if err != nil {
+		local.Close()
+		c.Close()
+		return nil, errors.New("không mở được đường VPN; kiểm tra thiết bị còn được cấp quyền")
+	}
 	s := &Session{c: c, local: local, remote: remote, closed: make(chan struct{})}
 	f := tailtransport.NewFramer(remote)
 	go func() {
@@ -173,6 +182,8 @@ func (s *Session) Stats() string {
 // LastReceivedMillis is UDP data-plane evidence, independent of disco pings.
 // The Tailcat peer is authenticated; this timestamp contains no peer identity.
 func (s *Session) LastReceivedMillis() int64 { return s.lastReceived.Load() }
+
+func (s *Session) LocalPort() int { return s.local.LocalAddr().(*net.UDPAddr).Port }
 
 func (s *Session) Close() {
 	s.once.Do(func() { close(s.closed); s.local.Close(); s.remote.Close(); s.c.Close() })

@@ -2,6 +2,7 @@ package vn.com.tn20.vpn20
 
 /** UI state has no dependency on native VPN classes at application launch. */
 object ConnectionState {
+    @Volatile var activeServerId = ""
     @Volatile var serviceRunning = false
     @Volatile var paired = false
     @Volatile var backgroundLockHeld = false

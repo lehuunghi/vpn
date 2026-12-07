@@ -42,6 +42,12 @@ func appTitle() string {
 }
 
 type clientStatus struct {
+	Servers []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"servers"`
+	SelectedServer   string   `json:"selectedServer"`
+	ActiveServer     string   `json:"activeServer"`
 	Paired           bool     `json:"paired"`
 	Connected        bool     `json:"connected"`
 	BridgeRunning    bool     `json:"bridgeRunning"`
@@ -64,6 +70,9 @@ type queuedCommand struct {
 	arguments []string
 }
 type clientUI struct {
+	serverPicker                      uintptr
+	serverIDs                         []string
+	serverSignature                   string
 	window, state, detail             uintptr
 	buttons, fonts                    []uintptr
 	cli                               string
@@ -181,8 +190,9 @@ func (ui *clientUI) run() error {
 	sendMessage.Call(title, 0x30, ui.fonts[1], 1)
 	ui.control("STATIC", "Kết nối an toàn vào mạng VPN và LAN của bạn.", 30, 78, 520, 40, 0, 0)
 	ui.state = ui.control("STATIC", "Đang kiểm tra trạng thái…", 30, 132, 520, 42, 0, 0)
-	ui.detail = ui.control("STATIC", "Chọn gói mời mới của VPN20. Có thể ghép lại để thay cấu hình cũ.", 30, 184, 520, 70, 0, 0)
-	for index, caption := range []string{"Ghép thiết bị", "Kết nối", "Ngắt kết nối"} {
+	ui.detail = ui.control("STATIC", "Thêm server bằng gói mời; giữ nguyên các server đã ghép.", 30, 184, 520, 46, 0, 0)
+	ui.serverPicker = ui.control("COMBOBOX", "", 30, 232, 520, 220, 1007, 0x00210003)
+	for index, caption := range []string{"Thêm server", "Kết nối", "Ngắt kết nối"} {
 		ui.buttons = append(ui.buttons, ui.control("BUTTON", caption, 30+175*index, 270, 155, 42, uintptr(1001+index), 0x10000))
 	}
 	ui.internetCheck = ui.control("BUTTON", "Dùng Internet qua Server", 30, 333, 520, 30, 1004, 0x10003 /* tab stop + auto checkbox */)
@@ -285,6 +295,15 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			case 1006:
 				checked, _, _ := sendMessage.Call(ui.startupCheck, 0xf0, 0, 0)
 				ui.request("autostart", strconv.FormatBool(checked == 1))
+			case 1007:
+				if wparam>>16 == 1 {
+					index, _, _ := sendMessage.Call(ui.serverPicker, 0x147, 0, 0)
+					if int(index) < len(ui.serverIDs) {
+						ui.optionsDirty = false
+						ui.optionsLoaded = false
+						ui.request("select", ui.serverIDs[index])
+					}
+				}
 			}
 			return 0
 		case wmTimer:
@@ -367,6 +386,9 @@ func (ui *clientUI) enableControls(on bool) {
 	for _, button := range ui.buttons {
 		enableWindow.Call(button, value)
 	}
+	if ui.serverPicker != 0 {
+		enableWindow.Call(ui.serverPicker, value)
+	}
 	if ui.internetCheck != 0 {
 		enableWindow.Call(ui.internetCheck, value)
 	}
@@ -405,7 +427,9 @@ func (ui *clientUI) complete(r result) {
 		return
 	}
 	if r.action == "pair" {
-		ui.requestConnect()
+		ui.optionsDirty = false
+		ui.optionsLoaded = false
+		ui.request("status")
 		return
 	}
 	if r.action != "status" {
@@ -416,6 +440,20 @@ func (ui *clientUI) complete(r result) {
 	if json.Unmarshal(r.output, &status) != nil {
 		setText.Call(ui.state, ptr("Không đọc được trạng thái"))
 		return
+	}
+	signatureBytes, _ := json.Marshal(status.Servers)
+	signature := string(signatureBytes) + status.SelectedServer
+	if signature != ui.serverSignature {
+		ui.serverSignature = signature
+		ui.serverIDs = nil
+		sendMessage.Call(ui.serverPicker, 0x14b, 0, 0)
+		for i, p := range status.Servers {
+			ui.serverIDs = append(ui.serverIDs, p.ID)
+			sendMessage.Call(ui.serverPicker, 0x143, 0, ptr(p.Name))
+			if p.ID == status.SelectedServer {
+				sendMessage.Call(ui.serverPicker, 0x14e, uintptr(i), 0)
+			}
+		}
 	}
 	var startupChecked uintptr
 	if status.AutoStart {
@@ -433,6 +471,9 @@ func (ui *clientUI) complete(r result) {
 		ui.optionsDirty = false
 	}
 	title, detail := statusText(status)
+	if status.ActiveServer != "" && status.SelectedServer != status.ActiveServer && status.BridgeRunning {
+		detail = "Bấm Kết nối để chuyển sang server đã chọn. Phiên đang chạy được giữ đến khi bạn kết nối."
+	}
 	ui.trayStatus = title
 	ui.ensureTray()
 	setText.Call(ui.state, ptr(title))

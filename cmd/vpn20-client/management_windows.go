@@ -444,6 +444,15 @@ func printStatus() error {
 	_, pauseErr := os.Stat(filepath.Join(dataDir(), "paused"))
 	result["paused"] = pauseErr == nil
 	result["autoStart"] = startupEnabled()
+	if c, e := readCollection(); e == nil {
+		servers := []map[string]any{}
+		for _, p := range c.Servers {
+			servers = append(servers, map[string]any{"id": p.ID, "name": p.Name})
+		}
+		result["servers"] = servers
+		result["selectedServer"] = c.Selected
+		result["activeServer"] = c.Active
+	}
 	if p, err := readProfile(); err == nil {
 		result["paired"] = true
 		result["internetViaServer"] = p.Internet
@@ -499,6 +508,9 @@ func printStatus() error {
 	}
 	if result["wireguardRunning"] == true && result["connected"] != true && (result["path"] == "direct" || result["path"] == "relay") {
 		result["errorCode"] = "wireguard_handshake"
+	}
+	if result["connected"] == true {
+		markConnected()
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
 }

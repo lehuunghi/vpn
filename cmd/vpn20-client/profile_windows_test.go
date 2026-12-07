@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"os"
@@ -17,7 +18,12 @@ func TestRePairPreservesOldProfileOnFailure(t *testing.T) {
 	clientDataDirectory = func() string { return dir }
 	defer func() { clientDataDirectory = oldDir }()
 	old := profile{Address: "old-server", Identity: "old-identity"}
-	if err := saveProfile(old); err != nil {
+	clear, _ := json.Marshal(old)
+	encrypted, err := crypt(clear, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "device.dpapi"), encrypted, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(configPath(), []byte("old-config"), 0600); err != nil {

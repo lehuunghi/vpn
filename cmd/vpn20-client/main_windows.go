@@ -15,6 +15,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/lehuunghi/vpn/internal/clientprofile"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"github.com/lehuunghi/vpn/mobile"
 	"golang.org/x/sys/windows"
@@ -23,14 +24,7 @@ import (
 
 const serviceName = "VPN20Client"
 
-type profile struct {
-	Address  string `json:"address"`
-	Identity string `json:"identity"`
-	Config   string `json:"config,omitempty"`
-	LocalLAN string `json:"localLanRoutes,omitempty"`
-	Internet bool   `json:"internetViaServer,omitempty"`
-	DNS      string `json:"dns,omitempty"`
-}
+type profile = clientprofile.Profile
 
 var clientDataDirectory = func() string { return filepath.Join(os.Getenv("ProgramData"), "VPN20Client") }
 
@@ -67,7 +61,8 @@ func crypt(data []byte, decrypt bool) ([]byte, error) {
 	return append([]byte(nil), unsafe.Slice(out.Data, int(out.Size))...), nil
 }
 
-func pair(invitePath string) error {
+func pair(invitePath string) error { return pairNamed(invitePath, "") }
+func pairNamed(invitePath, name string) error {
 	b, err := os.ReadFile(invitePath)
 	if err != nil {
 		return err
@@ -108,7 +103,7 @@ func pair(invitePath string) error {
 		return err
 	}
 	config := strings.Replace(result.Config, "[Interface]\n", "[Interface]\nPrivateKey = "+private.String()+"\n", 1)
-	if err = savePairedDevice(profile{Address: result.Address, Identity: identity, Config: config, DNS: result.DNS}, func() error { return manageServices(false) }); err != nil {
+	if err = addPairedDevice(profile{Name: name, Address: result.Address, Identity: identity, Config: config, DNS: result.DNS}); err != nil {
 		return err
 	}
 	fmt.Println("Đã ghép thiết bị. Bấm Kết nối để bật VPN.")
@@ -116,20 +111,11 @@ func pair(invitePath string) error {
 }
 
 func readProfile() (profile, error) {
-	var p profile
-	b, err := os.ReadFile(filepath.Join(dataDir(), "device.dpapi"))
+	c, err := readCollection()
 	if err != nil {
-		return p, err
+		return profile{}, err
 	}
-	clear, err := crypt(b, true)
-	if err != nil {
-		return p, err
-	}
-	err = json.Unmarshal(clear, &p)
-	if p.Address == "" || p.Identity == "" {
-		return p, errors.New("invalid saved profile")
-	}
-	return p, err
+	return c.Find(c.Selected)
 }
 
 func bridgeLoop(ctx context.Context, p profile) {
@@ -209,7 +195,10 @@ func (clientService) Execute(arguments []string, requests <-chan svc.ChangeReque
 		}
 		for {
 			_, paused := os.Stat(filepath.Join(dataDir(), "paused"))
-			p, err := readProfile()
+			p, err := readActiveProfile()
+			if boot {
+				p, err = readResumeProfile()
+			}
 			if err == nil && os.IsNotExist(paused) {
 				if boot {
 					if err = prepareBootTunnel(p); err != nil {
@@ -278,10 +267,20 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "pair":
-		if len(os.Args) != 3 {
+		if len(os.Args) != 3 && len(os.Args) != 4 {
 			err = errors.New("provide invitation JSON file")
 		} else {
-			err = pair(os.Args[2])
+			name := ""
+			if len(os.Args) == 4 {
+				name = os.Args[3]
+			}
+			err = pairNamed(os.Args[2], name)
+		}
+	case "select":
+		if len(os.Args) != 3 {
+			err = errors.New("select <server-id>")
+		} else {
+			err = selectServer(os.Args[2])
 		}
 	case "install":
 		err = install()
