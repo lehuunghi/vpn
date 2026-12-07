@@ -116,9 +116,19 @@ class StartupTest {
             assertNotNull("Add server did not offer QR enrollment", scan)
             scan.click()
             if (instrumentation.targetContext.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                val permission = device.wait(Until.findObject(By.res(Pattern.compile(".*:id/permission_allow_(foreground_only_)?button"))), 15000)
+                val selector = By.res(Pattern.compile(".*:id/permission_allow_(foreground_only_)?button"))
+                var permission = device.wait(Until.findObject(selector), 15000)
                 assertNotNull("Camera permission dialog was not shown", permission)
-                permission.click()
+                // On a busy emulator the dialog can move between finding and
+                // tapping it. Verify the real grant instead of assuming one
+                // injected tap succeeded; never bypass the permission dialog.
+                val grantDeadline = System.currentTimeMillis() + 15000
+                while (instrumentation.targetContext.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED && System.currentTimeMillis() < grantDeadline) {
+                    try { permission?.click() } catch (_: androidx.test.uiautomator.StaleObjectException) {}
+                    Thread.sleep(300)
+                    permission = device.findObject(selector)
+                }
+                assertEquals("Android did not grant camera permission", PackageManager.PERMISSION_GRANTED, instrumentation.targetContext.checkSelfPermission(Manifest.permission.CAMERA))
             }
             var preview = false
             val deadline = System.currentTimeMillis() + 30000
