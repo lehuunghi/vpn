@@ -33,6 +33,11 @@ func atomicPrivateFile(path string, contents []byte) error {
 }
 
 func saveProfile(p profile) error {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	c, err := readCollection()
 	if os.IsNotExist(err) {
 		c = clientprofile.Empty()
@@ -46,6 +51,11 @@ func saveProfile(p profile) error {
 	return writeCollection(c)
 }
 func writeCollection(c clientprofile.Collection) error {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -58,6 +68,11 @@ func writeCollection(c clientprofile.Collection) error {
 }
 
 func readCollection() (clientprofile.Collection, error) {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return clientprofile.Collection{}, err
+	}
+	defer unlock()
 	b, err := os.ReadFile(filepath.Join(dataDir(), "device.dpapi"))
 	if err != nil {
 		return clientprofile.Collection{}, err
@@ -100,6 +115,11 @@ func readCollection() (clientprofile.Collection, error) {
 	return c, nil
 }
 func addPairedDevice(p profile) error {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	c, err := readCollection()
 	if os.IsNotExist(err) {
 		c = clientprofile.Empty()
@@ -113,6 +133,11 @@ func addPairedDevice(p profile) error {
 	return writeCollection(c)
 }
 func selectServer(id string) error {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	c, err := readCollection()
 	if err != nil {
 		return err
@@ -150,9 +175,14 @@ func readResumeProfile() (profile, error) {
 	}
 	return c.Find(id)
 }
-func markConnected() {
+func markConnected(expectedID string) {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return
+	}
+	defer unlock()
 	c, err := readCollection()
-	if err == nil && c.Active != "" && c.LastConnected != c.Active {
+	if err == nil && c.Active == expectedID && expectedID != "" && c.LastConnected != expectedID {
 		c.LastConnected = c.Active
 		_ = writeCollection(c)
 	}
@@ -194,6 +224,11 @@ func savePairedDevice(next profile, stop func() error) error {
 }
 
 func saveConnectionProfile(next profile, active string) error {
+	unlock, err := lockProfiles()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	previous, readErr := os.ReadFile(configPath())
 	if readErr != nil && !os.IsNotExist(readErr) {
 		return errors.New("Không đọc được cấu hình tunnel cũ.")

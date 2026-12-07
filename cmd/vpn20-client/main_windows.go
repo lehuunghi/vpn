@@ -152,6 +152,9 @@ func bridgeLoop(ctx context.Context, p profile) {
 			if path == "direct" || path == "relay" {
 				lastError = ""
 				attempts = 0
+				if ctx.Err() == nil && recentTunnelHandshake() {
+					markConnected(p.ID)
+				}
 			}
 			reportedError := lastError
 			if err := preferTunnelDNS(p.Internet); err != nil {

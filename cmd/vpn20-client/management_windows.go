@@ -510,7 +510,36 @@ func printStatus() error {
 		result["errorCode"] = "wireguard_handshake"
 	}
 	if result["connected"] == true {
-		markConnected()
+		if id, ok := result["activeServer"].(string); ok {
+			markConnected(id)
+		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
+}
+
+// The service records successful connections even when the GUI is closed.
+// Only a fresh WireGuard handshake qualifies; Tailcat reachability alone does not.
+func recentTunnelHandshake() bool {
+	exe, err := wireguardPath()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	output, err := hiddenCommand(ctx, filepath.Join(filepath.Dir(exe), "wg.exe"), "show", tunnelName, "latest-handshakes").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) != 2 {
+			continue
+		}
+		at, err := strconv.ParseInt(parts[1], 10, 64)
+		age := time.Since(time.Unix(at, 0))
+		if err == nil && at > 0 && age >= 0 && age < 180*time.Second {
+			return true
+		}
+	}
+	return false
 }

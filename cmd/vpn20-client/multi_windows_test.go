@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"testing"
 )
@@ -57,5 +58,45 @@ func TestAddServerKeepsRunningTunnelAndIndependentPreferences(t *testing.T) {
 	resumed, e := readResumeProfile()
 	if e != nil || resumed.ID != first {
 		t.Fatal("boot did not restore last successful server")
+	}
+}
+
+func TestConcurrentServiceAndEnrollmentKeepEveryProfile(t *testing.T) {
+	oldDir := clientDataDirectory
+	dir := t.TempDir()
+	clientDataDirectory = func() string { return dir }
+	defer func() { clientDataDirectory = oldDir }()
+	if err := saveProfile(profile{Address: "first", Identity: "first-key", Config: "first-config"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := readCollection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := c.Selected
+	c.Active = first
+	if err := writeCollection(c); err != nil {
+		t.Fatal(err)
+	}
+	markConnected("stale-service")
+	c, _ = readCollection()
+	if c.LastConnected != "" {
+		t.Fatal("stale service changed successful server")
+	}
+	errors := make(chan error, 11)
+	for i := 0; i < 10; i++ {
+		go func(i int) {
+			errors <- addPairedDevice(profile{Address: fmt.Sprintf("server-%d", i), Identity: fmt.Sprintf("identity-%d", i), Config: "private-config"})
+		}(i)
+	}
+	go func() { markConnected(first); errors <- nil }()
+	for i := 0; i < 11; i++ {
+		if err := <-errors; err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err = readCollection()
+	if err != nil || len(c.Servers) != 11 || c.Active != first || c.LastConnected != first {
+		t.Fatal("concurrent writers lost server data", err)
 	}
 }

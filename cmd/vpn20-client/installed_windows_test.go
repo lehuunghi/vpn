@@ -55,6 +55,16 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	run := func(verb string, args ...string) error {
 		return exec.CommandContext(ctx, exe, append([]string{verb}, args...)...).Run()
 	}
+	remembered := func(id string) {
+		deadline := time.Now().Add(12 * time.Second)
+		for time.Now().Before(deadline) {
+			if c, e := readCollection(); e == nil && c.LastConnected == id {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatal("background service did not remember successful server without GUI/status polling")
+	}
 	t.Cleanup(func() { _ = exec.Command(exe, "disconnect").Run() })
 	envknob.Setenv("IN_TS_TEST", "true")
 	dm := integration.RunDERPAndSTUN(t, func(string, ...any) {}, "127.0.0.1")
@@ -251,6 +261,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	remembered(old.ID)
 	if run("pair", firstInvite) == nil {
 		t.Fatal("reused invitation accepted")
 	}
@@ -275,6 +286,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	}
 	assertTraffic("10.254.248.1:39841")
 	// Edit an existing profile rather than requiring another enrollment for LAN.
+	remembered(current.ID)
 	if err = run("connect", "--lan=192.168.203.0/24"); err != nil {
 		t.Fatal("LAN edit failed", err)
 	}
@@ -340,6 +352,9 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		exchange()
 	}
 	keep.Close()
+	if err = run("select", old.ID); err != nil {
+		t.Fatal(err)
+	}
 	// A real SCM start with no extra arguments simulates the boot entry.
 	if err = run("disconnect"); err != nil {
 		t.Fatal(err)
@@ -360,6 +375,9 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 		t.Fatal("SCM boot start failed", err)
 	}
 	assertTraffic("198.18.203.77:39841")
+	if err = run("select", base.ID); err != nil {
+		t.Fatal(err)
+	}
 	if err = run("connect", "--internet=false"); err != nil {
 		t.Fatal("return to split tunnel failed", err)
 	}
