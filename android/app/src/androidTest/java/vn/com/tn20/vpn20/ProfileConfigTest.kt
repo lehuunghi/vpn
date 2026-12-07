@@ -6,6 +6,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileConfigTest {
+    @Test fun internetToggleKeepsIdentityAndRestoresSplitRoutesAndDNS() {
+        val client=KeyPair(); val server=KeyPair()
+        val text="[Interface]\nPrivateKey = ${client.privateKey.toBase64()}\nAddress = 10.8.0.2/32\nMTU = 1280\n\n[Peer]\nPublicKey = ${server.publicKey.toBase64()}\nAllowedIPs = 10.8.0.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 25\n"
+        val saved=JSONObject().put("config",text).put("identity","kept").put("localLanRoutes","192.168.88.0/24").put("dns","198.18.200.53")
+        val before=ProfileConfig.effective(saved)
+        saved.put("internetViaServer",true)
+        val full=ProfileConfig.effective(saved)
+        assertTrue(full.peers.single().allowedIps.any {it.toString()=="0.0.0.0/0"})
+        assertTrue(full.peers.single().allowedIps.any {it.toString()=="::/0"})
+        assertEquals("198.18.200.53",full.`interface`.dnsServers.single().hostAddress)
+        assertTrue(full.`interface`.addresses.any {it.address is java.net.Inet6Address})
+        assertEquals(before.`interface`.keyPair.privateKey,full.`interface`.keyPair.privateKey)
+        assertEquals(text,saved.getString("config")); assertEquals("kept",saved.getString("identity"))
+        saved.put("internetViaServer",false)
+        val split=ProfileConfig.effective(saved)
+        assertEquals(before.toWgUserspaceString(),split.toWgUserspaceString())
+        assertTrue(split.`interface`.dnsServers.isEmpty())
+        assertFalse(split.`interface`.addresses.any {it.address is java.net.Inet6Address})
+    }
+    @Test fun fullTunnelRejectsInvalidDNSAndUsesIPv4FallbackForOldProfiles() {
+        val text="[Interface]\nPrivateKey = ${KeyPair().privateKey.toBase64()}\nAddress = 10.8.0.2/32\n\n[Peer]\nPublicKey = ${KeyPair().publicKey.toBase64()}\nAllowedIPs = 10.8.0.0/24\nEndpoint = 127.0.0.1:51830\n"
+        val saved=JSONObject().put("config",text).put("internetViaServer",true)
+        assertEquals(setOf("1.1.1.1","1.0.0.1"),ProfileConfig.effective(saved).`interface`.dnsServers.map {it.hostAddress}.toSet())
+        for(dns in listOf("127.0.0.1","0.0.0.0","224.0.0.1","fe80::1","::1","not-an-ip")) {
+            saved.put("dns",dns)
+            try {ProfileConfig.effective(saved);fail("invalid DNS accepted")} catch(_:Exception) { }
+            assertEquals(text,saved.getString("config"))
+        }
+    }
     @Test fun localLANUpdatesBothRouteLayersAndKeepsKeys() {
         val client = KeyPair(); val server = KeyPair()
         val text = "[Interface]\nPrivateKey = ${client.privateKey.toBase64()}\nAddress = 10.8.0.2/32\nMTU = 1280\n\n[Peer]\nPublicKey = ${server.publicKey.toBase64()}\nAllowedIPs = 10.8.0.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 25\n"

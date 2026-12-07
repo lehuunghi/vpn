@@ -122,6 +122,10 @@ class VPN20Service : VpnService() {
         ConnectionState.serviceRunning = true
         ConnectionState.message = "Đang khôi phục kết nối…"
         Mobile.setProtector(object : Protector {
+            override fun resolve(host: String): String = try {
+                underlyingNetwork?.getAllByName(host)?.mapNotNull { it.hostAddress }?.joinToString(",") ?: ""
+            } catch (_: Exception) { "" }
+            override fun protectLocal(fd: Long): Boolean = this@VPN20Service.protect(fd.toInt())
             override fun protect(fd: Long): Boolean {
                 if (!this@VPN20Service.protect(fd.toInt())) return false
                 return try {
@@ -182,6 +186,7 @@ class VPN20Service : VpnService() {
         renewWakeLease()
         val invite = intent?.getStringExtra("invite")
         val localRoutes = intent?.getStringExtra("lanRoutes")
+        val internet = if (intent?.hasExtra("internetViaServer") == true) intent.getBooleanExtra("internetViaServer", false) else null
         val reconnect = intent?.action == "connect" && invite == null && localRoutes == null
         worker.execute {
             try {
@@ -194,24 +199,29 @@ class VPN20Service : VpnService() {
                     response.put("config", config).put("identity", identity)
                     // Validate before persisting; a malformed server response never
                     // overwrites a working profile.
-                    Config.parse(ByteArrayInputStream(config.toByteArray()))
+                    val previous = try { Vault(this).load()?.let { JSONObject(it) } } catch (_: Exception) { null }
+                    response.put("localLanRoutes", previous?.optString("localLanRoutes") ?: "")
+                    response.put("internetViaServer", internet ?: previous?.optBoolean("internetViaServer", false) ?: false)
+                    ProfileConfig.effective(response)
                     if (destroyed || requestID != requests.get()) return@execute
                     Vault(this).save(response.toString())
                     shutdownTunnel()
                 }
                 profile = JSONObject(Vault(this).load() ?: error("Quét QR để ghép thiết bị trước."))
                 if (destroyed || requestID != requests.get()) return@execute
-                if (reconnect) shutdownTunnel(keepInterface = true)
-                if (localRoutes != null) {
-                    val updated = JSONObject(profile.toString()).put("localLanRoutes", LANRoutes.normalize(localRoutes))
+                if (localRoutes != null || internet != null && internet != profile!!.optBoolean("internetViaServer", false)) {
+                    val updated = JSONObject(profile.toString())
+                    if (localRoutes != null) updated.put("localLanRoutes", LANRoutes.normalize(localRoutes))
+                    if (internet != null) updated.put("internetViaServer", internet)
                     ProfileConfig.effective(updated)
                     Vault(this).save(updated.toString())
                     shutdownTunnel()
                     profile = updated
-                }
+                } else if (reconnect) shutdownTunnel(keepInterface = true)
                 if (destroyed || requestID != requests.get()) return@execute
                 ConnectionState.paired = true
                 ConnectionState.routes = ProfileConfig.routes(profile!!).joinToString(", ")
+                ConnectionState.internetViaServer = profile!!.optBoolean("internetViaServer", false)
                 BackgroundPrefs(this).wanted = true
                 wanted = true; maintain(requestID)
             } catch (_: Exception) {

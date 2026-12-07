@@ -50,7 +50,7 @@ func StartTunnel(fd int, uapi string) (*Tunnel, error) {
 		return nil, errors.New("cannot open Android VPN interface")
 	}
 	meter := &wg.MeteredTUN{Device: tunDevice}
-	d := device.NewDevice(meter, wg.NewLoopbackBind(), device.NewLogger(device.LogLevelSilent, ""))
+	d := device.NewDevice(meter, wg.NewLoopbackBindWithControl(configureLocalSocket), device.NewLogger(device.LogLevelSilent, ""))
 	if err = d.IpcSet(uapi); err == nil {
 		err = d.Up()
 	}

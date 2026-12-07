@@ -12,6 +12,7 @@ object ConnectionState {
     @Volatile var physicalNetwork = "none"
     @Volatile var path = "disconnected"
     @Volatile var routesReady = false
+    @Volatile var internetViaServer = false
     @Volatile var snapshotAt = 0L
     @Volatile var sessionRestarts = 0
     @Volatile var lastRestart = "none"

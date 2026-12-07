@@ -1,15 +1,15 @@
-# VPN20 1.6.0 — Windows Server và Client
+# VPN20 1.6.1 — Windows Server và Client
 
 Dành cho Windows 10/11 và Windows Server Intel/AMD 64 bit. Chỉ dùng Tailcat;
 không cần tài khoản Tailscale, mở cổng router hoặc tự cài WireGuard.
 
 ## Tải bộ cài
 
-- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Server-1.6.0-windows-x64-setup.exe)
-- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-windows-x64-setup.exe)
-- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.6.0)
+- [VPN20 Server x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Server-1.6.1-windows-x64-setup.exe)
+- [VPN20 Client x64](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-windows-x64-setup.exe)
+- [Trang phát hành, mã nguồn và checksum](https://github.com/lehuunghi/vpn/releases/tag/v1.6.1)
 
-File `VPN20-1.6.0-windows-x64-setup.exe` trên trang phát hành là bản sao
+File `VPN20-1.6.1-windows-x64-setup.exe` trên trang phát hành là bản sao
 nguyên byte của bộ cài Server, giữ tương thích trình cập nhật bản cũ.
 Máy khách dùng file có tên `VPN20-Client`.
 
@@ -68,7 +68,7 @@ thiết bị trên Server trước khi xóa hẳn dữ liệu. Không sao chép 
 
 - Mã mời hết hạn/đã dùng: tạo mã mới.
 - Đang kết nối lại: kiểm tra Internet hai đầu, Server và quyền thiết bị.
-  Bản 1.6.0 hiển thị giai đoạn lỗi và cho ghép lại bằng mã mới;
+  Bản 1.6.1 hiển thị giai đoạn lỗi và cho ghép lại bằng mã mới;
   [hướng dẫn phục hồi và khay hệ thống](windows-client-recovery.md).
 - LAN không truy cập được: kiểm tra tuyến LAN và firewall dịch vụ đích; tránh trùng subnet.
 - Server không khởi động: xem `%ProgramData%\VPN20\install-error.txt` và `vpn20.log`.

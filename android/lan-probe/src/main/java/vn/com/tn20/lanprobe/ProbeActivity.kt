@@ -16,7 +16,8 @@ class ProbeActivity : Activity() {
         Thread {
             val text = try {
                 Socket().use { socket ->
-                    socket.connect(InetSocketAddress("192.168.200.1", 18991), 15000)
+                    val host = if (intent.getStringExtra("mode") == "internet") "vpn20-fixture.test" else "192.168.200.1"
+                    socket.connect(InetSocketAddress(host, 18991), 15000)
                     socket.soTimeout = 15000
                     socket.getOutputStream().write("GET / HTTP/1.0\r\nHost: 192.168.200.1\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                     val response = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readText()

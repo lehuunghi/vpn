@@ -116,15 +116,16 @@ func (s *Server) startTailcat(ctx context.Context) error {
 				return
 			}
 			t.mu.Lock()
-			if len(t.flows[k]) >= 4 {
-				t.mu.Unlock()
-				return
-			}
-			if t.flows[k] == nil {
-				t.flows[k] = make(map[net.Conn]bool)
-			}
-			t.flows[k][c] = true
+			previous := t.flows[k]
+			// One authenticated Tailcat identity belongs to one WG peer/device.
+			// UDP Close has no FIN: stale flows otherwise survive for two minutes
+			// and exhaust admission while a phone switches networks. Roaming must
+			// replace the carrier immediately, without replacing keys or the peer.
+			t.flows[k] = map[net.Conn]bool{c: true}
 			t.mu.Unlock()
+			for old := range previous {
+				_ = old.Close()
+			}
 			defer func() {
 				t.mu.Lock()
 				delete(t.flows[k], c)

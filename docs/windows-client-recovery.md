@@ -1,6 +1,6 @@
-# Windows Client 1.6.0: ghép lại và khay hệ thống
+# Windows Client 1.6.1: ghép lại và khay hệ thống
 
-Cài [Windows Client x64 1.6.0](https://github.com/lehuunghi/vpn/releases/download/v1.6.0/VPN20-Client-1.6.0-windows-x64-setup.exe)
+Cài [Windows Client x64 1.6.1](https://github.com/lehuunghi/vpn/releases/download/v1.6.1/VPN20-Client-1.6.1-windows-x64-setup.exe)
 đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
 Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
@@ -100,7 +100,7 @@ giữ VPN. Icon tự đăng ký lại khi Explorer tạo lại taskbar. Nếu sh
 sẵn sàng, cửa sổ vẫn có trên taskbar để mở lại.
 
 Kết quả kiểm thử GUI, dịch vụ, cài/nâng cấp và truyền LAN:
-[Báo cáo 1.6.0](lan-test-results-1.6.0.md). Bộ cài VPN20 chưa ký Authenticode;
+[Báo cáo 1.6.1](lan-test-results-1.6.1.md). Bộ cài VPN20 chưa ký Authenticode;
 runtime/driver giữ chữ ký chính thức. Đối chiếu SHA-256 trên trang release.
 Script `packaging/windows-client/build-offline-test.ps1` chỉ dành cho bản
 TEST phát triển. Không chạy kiểm thử driver/cài đặt trên máy đang dùng VPN.

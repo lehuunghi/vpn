@@ -141,6 +141,31 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 	if err != nil || string(got) != want {
 		t.Fatal("Tailcat UDP roundtrip failed", err)
 	}
+	// A phone can create several UDP flows before the server's two-minute idle
+	// expiry while changing Wi-Fi/cellular or updating its IP/DNS. Each new
+	// authenticated instance must replace its stale carrier, not hit a quota.
+	for rotation := 0; rotation < 6; rotation++ {
+		conn.Close()
+		c.Close()
+		c = &tailcat.Client{Server: tailcat.Addr(result.Address), Key: nk, Logf: func(string, ...any) {}}
+		defer c.Close()
+		rotateCtx, rotateCancel := context.WithTimeout(ctx, 10*time.Second)
+		conn, err = c.DialUDPPort(rotateCtx, tailcatVPNPort)
+		rotateCancel()
+		if err != nil {
+			t.Fatalf("UDP roaming dial %d failed", rotation)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		f = tailtransport.NewFramer(conn)
+		if err = f.WritePacket([]byte(want)); err != nil {
+			t.Fatalf("UDP roaming send %d failed", rotation)
+		}
+		got, err = f.ReadPacket()
+		if err != nil || string(got) != want {
+			t.Fatalf("UDP roaming reply %d failed: %v", rotation, err)
+		}
+	}
 	if _, err = eng.SetEnabled(ctx, result.PeerID, false); err != nil {
 		t.Fatal(err)
 	}

@@ -109,6 +109,12 @@ func Connect(address, identity string) (*Session, error) {
 		c.Close()
 		return nil, errors.New("cổng UDP 51830 đang được sử dụng")
 	}
+	if err = configureLocalSocket(local); err != nil {
+		local.Close()
+		remote.Close()
+		c.Close()
+		return nil, errors.New("không bảo vệ được cầu UDP nội bộ")
+	}
 	_ = local.SetReadBuffer(1 << 20)
 	_ = local.SetWriteBuffer(1 << 20)
 	s := &Session{c: c, local: local, remote: remote, closed: make(chan struct{})}

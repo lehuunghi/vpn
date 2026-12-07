@@ -57,3 +57,18 @@ func TestInternalBindRejectsExternalEndpointsAndClosesReads(t *testing.T) {
 		t.Fatal("Close did not interrupt receive")
 	}
 }
+
+func TestLoopbackProtectionRunsBeforeUseAndClosesOnFailure(t *testing.T) {
+	var opened *net.UDPConn
+	refused := errors.New("protection refused")
+	b := NewLoopbackBindWithControl(func(socket *net.UDPConn) error { opened = socket; return refused })
+	if _, _, err := b.Open(0); !errors.Is(err, refused) {
+		t.Fatal("protection failure ignored")
+	}
+	if opened == nil {
+		t.Fatal("protection not called")
+	}
+	if _, err := opened.WriteToUDP([]byte("blocked"), &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}); !errors.Is(err, net.ErrClosed) {
+		t.Fatal("refused socket left open")
+	}
+}

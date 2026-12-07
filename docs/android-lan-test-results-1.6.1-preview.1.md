@@ -2,9 +2,8 @@
 
 Ngày 07/12/2026 (Asia/Bangkok). Người dùng xác nhận Windows Client 1.6.0
 đã dùng tốt; Android 1.6.0 có tuyến `192.168.88.0/24` nhưng không mở được
-LAN và vẫn rớt kết nối. Chưa có chẩn đoán từ điện thoại để xác định điểm
-mất gói thực tế. Bản này là APK thử nghiệm, không tuyên bố đã giải quyết
-được lỗi trên máy người dùng.
+LAN và vẫn rớt kết nối. Người dùng sau đó xác nhận APK thử nghiệm chạy tốt
+và yêu cầu thêm tùy chọn Internet qua Server trong bản hoàn chỉnh 1.6.1.
 
 ## Thay đổi đã kiểm tra trong mã
 
@@ -41,12 +40,12 @@ commit APK. Các commit sau chỉ bổ sung báo cáo/hướng dẫn.
 
 | Cấu hình | Kết quả |
 | --- | --- |
-| API 35 / 4 KB / kernel | Qua ở mã Android giống nhau `40cffe9`; lượt harness mới đang chờ |
-| API 35 / 16 KB / kernel | Đang kiểm tra |
-| API 36 / 4 KB / kernel | Đang kiểm tra |
-| API 37.0 / 4 KB / kernel | Đang kiểm tra |
-| API 37.2 / 16 KB / kernel | Đang kiểm tra |
-| API 35 / 4 KB / router dùng trên Windows, ép DERP | Đang kiểm tra |
+| API 35 / 4 KB / kernel | Qua |
+| API 35 / 16 KB / kernel | Qua ở `40cffe9`; lượt c9ec8da lỗi system_server khi cài app thử, trước bài LAN |
+| API 36 / 4 KB / kernel | Qua |
+| API 37.0 / 4 KB / kernel | Qua |
+| API 37.2 / 16 KB / kernel | Qua |
+| API 35 / 4 KB / router dùng trên Windows, ép DERP | LAN và chuyển sang cellular qua; quay về Wi-Fi không bắt tay lại trong 90 giây |
 
 [Lượt mã Android trước](https://github.com/lehuunghi/vpn/actions/runs/47715726961)
 API 35/4 KB đã qua bài đầu cuối 217,301 giây, gồm app UID khác, số đếm TUN,

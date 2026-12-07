@@ -7,7 +7,7 @@ evidence="$PWD/artifacts"
 root="$PWD"
 work="$RUNNER_TEMP/vpn20-android-fixture"
 mkdir -p "$work"; chmod 700 "$work"
-server_pid=''; echo_pid=''; alias_added=false
+server_pid=''; echo_pid=''; fixture_aliases=()
 collect() {
   timeout 10s adb exec-out cat /data/local/tmp/vpn20-ui.png > "$evidence/android-ui.png" 2>/dev/null || true
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
@@ -38,8 +38,11 @@ PY
   fi
   if [[ -f "$work/server.pid" ]]; then server_pid=$(cat "$work/server.pid"); fi
   if [[ "$server_pid" =~ ^[0-9]+$ && "$server_pid" -gt 1 ]] && [[ "$(sudo readlink "/proc/$server_pid/exe" 2>/dev/null || true)" == "$RUNNER_TEMP/vpn20-android-server" ]]; then sudo kill -TERM "$server_pid" 2>/dev/null || true; fi
-  if [[ -n "$echo_pid" ]]; then kill "$echo_pid" 2>/dev/null || true; echo_pid=''; fi
-  if [[ "$alias_added" == true ]]; then sudo ip address del 192.168.200.1/32 dev lo || true; alias_added=false; fi
+  if [[ -f "$work/echo.pid" ]]; then
+    echo_pid=$(cat "$work/echo.pid")
+    if [[ "$echo_pid" =~ ^[0-9]+$ && "$echo_pid" -gt 1 ]] && [[ "$(sudo readlink "/proc/$echo_pid/cwd" 2>/dev/null || true)" == "$root" ]] && sudo ps -p "$echo_pid" -o args= | grep -q '^python3 packaging/android/echo-fixture.py$'; then sudo kill -TERM "$echo_pid" 2>/dev/null || true; fi
+  fi
+  for address in "${fixture_aliases[@]}"; do sudo ip address del "$address/32" dev lo || true; done
 }
 trap collect EXIT
 pages=$(adb shell getconf PAGE_SIZE | tr -d '\r')
@@ -52,10 +55,11 @@ cd "$root/android"
 bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=androidx.test.filters.LargeTest connectedDebugAndroidTest
 cp -R app/build/reports/androidTests "$evidence/android-startup-reports"
 cd "$root"
-if ip -4 address show dev lo | grep -q '192.168.200.1/'; then echo 'Fixture address already exists' >&2; exit 1; fi
-sudo ip address add 192.168.200.1/32 dev lo
-alias_added=true
-python3 packaging/android/echo-fixture.py &
+for address in 192.168.200.1 198.18.200.1 198.18.200.53; do
+  if ip -4 address show dev lo | grep -q "$address/"; then echo 'Fixture address already exists' >&2; exit 1; fi
+done
+for address in 192.168.200.1 198.18.200.1 198.18.200.53; do sudo ip address add "$address/32" dev lo; fixture_aliases+=("$address"); done
+sudo sh -c 'echo $$ > "$1"; shift; exec env "$@"' _ "$work/echo.pid" PATH="$PATH" GITHUB_ACTIONS=true VPN20_ANDROID_SERVER_BACKEND="${VPN20_ANDROID_SERVER_BACKEND:-kernel}" VPN20_DNS_COUNTER_FILE="$evidence/server-dns-counters.txt" python3 packaging/android/echo-fixture.py > "$evidence/lan-fixture.txt" 2>&1 &
 echo_pid=$!
 sudo sh -c 'echo $$ > "$1"; shift; exec env "$@"' _ "$work/server.pid" \
   PATH="$RUNNER_TEMP:$PATH" \
@@ -77,7 +81,7 @@ curl -fsS -c "$work/cookies" -H 'Content-Type: application/json' -d '{"username"
 curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/settings > "$work/settings.json"
 python3 - "$work" <<'PY'
 import json,pathlib,sys
-d=pathlib.Path(sys.argv[1]);s=json.loads((d/'settings.json').read_text());s['clientRoutes']='10.254.248.0/24';s['dns']='';(d/'settings.json').write_text(json.dumps(s))
+d=pathlib.Path(sys.argv[1]);s=json.loads((d/'settings.json').read_text());s['clientRoutes']='10.254.248.0/24';s['dns']='198.18.200.53';(d/'settings.json').write_text(json.dumps(s))
 PY
 curl -fsS -b "$work/cookies" -X PUT -H 'Content-Type: application/json' --data-binary "@$work/settings.json" http://127.0.0.1:51821/api/settings > /dev/null
 curl -fsS -b "$work/cookies" -H 'Content-Type: application/json' -d '{"name":"Android runtime"}' http://127.0.0.1:51821/api/tailcat/invites > "$work/invitation.json"
@@ -88,7 +92,13 @@ PY
 adb push "$work/invite.json" /data/local/tmp/vpn20-invite.json > /dev/null
 cd android
 adb install -r lan-probe/build/outputs/apk/debug/lan-probe-debug.apk >/dev/null
+adb shell settings put global private_dns_mode off
 bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 "-Pandroid.testInstrumentationRunnerArguments.serverBackend=${VPN20_ANDROID_SERVER_BACKEND:-kernel}" '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' :app:connectedDebugAndroidTest
+python3 - "$evidence/server-dns-counters.txt" <<'PY'
+import json,sys
+assert json.load(open(sys.argv[1]))['fixtureQueries'] >= 1, 'Default application DNS bypassed the VPN DNS fixture'
+print('Verified application DNS through VPN/server')
+PY
 for attempt in {1..20}; do
   curl -fsS -b "$work/cookies" http://127.0.0.1:51821/api/peers > "$work/peers.json"
   if python3 - "$work/peers.json" <<'PY'

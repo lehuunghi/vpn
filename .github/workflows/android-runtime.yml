@@ -92,4 +92,6 @@ jobs:
             artifacts/android-ui.png
             artifacts/server-startup.txt
             artifacts/server-peer-counters.txt
+            artifacts/server-dns-counters.txt
+            artifacts/lan-fixture.txt
             artifacts/android-startup-reports/

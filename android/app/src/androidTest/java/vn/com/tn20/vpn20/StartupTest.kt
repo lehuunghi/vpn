@@ -77,11 +77,11 @@ class StartupTest {
         throw AssertionError("LAN $stage failed: ${ConnectionState.message}; ${ConnectionState.transportStats}; activeVPN=$activeVPN", failure)
       }
     }
-    private fun assertOtherAppLAN(stage: String) {
+    private fun assertOtherAppLAN(stage: String, internet: Boolean = false) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val before = org.json.JSONObject(Mobile.tunnelPackets())
         shell("am force-stop vn.com.tn20.lanprobe")
-        shell("am start -W -n vn.com.tn20.lanprobe/.ProbeActivity")
+        shell("am start -W -n vn.com.tn20.lanprobe/.ProbeActivity --es mode ${if (internet) "internet" else "lan"}")
         val device = UiDevice.getInstance(instrumentation)
         assertTrue("Other app LAN $stage failed", device.wait(Until.hasObject(By.text("VPN20_PROBE_OK")), 25000))
         val after = org.json.JSONObject(Mobile.tunnelPackets())
@@ -177,6 +177,20 @@ class StartupTest {
                 assertFalse(diagnostic.contains(after.getString("identity")))
                 assertFalse(diagnostic.contains(after.getString("address")))
                 assertFalse(diagnostic.contains("private_key="))
+                scenario.onActivity { it.setInternetEnabled(true) }
+                val fullDeadline=System.currentTimeMillis()+90000
+                while(System.currentTimeMillis()<fullDeadline && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
+                assertTrue(ConnectionState.message,ConnectionState.message.startsWith("Đã kết nối"))
+                val fullProfile=org.json.JSONObject(Vault(context).load()!!)
+                assertTrue(fullProfile.getBoolean("internetViaServer"))
+                assertEquals(after.getString("config"),fullProfile.getString("config"))
+                assertEquals(after.getString("identity"),fullProfile.getString("identity"))
+                assertTrue("Full tunnel bootstrap DNS/HTTPS failed",Mobile.checkBootstrap())
+                assertTrue("Loopback sockets were not protected",Mobile.protectedLocalSockets()>=2)
+                assertTrue("Bootstrap did not use physical Network resolver",Mobile.protectedDNSQueries()>0)
+                assertLAN("full-mode")
+                assertOtherAppLAN("internet-and-DNS",true)
+                foreground(scenario)
                 if (InstrumentationRegistry.getArguments().getString("serverBackend") == "relay") {
                     assertTrue("Windows router fixture must force DERP", ConnectionState.message.contains("Qua relay"))
                     shell("svc data enable")
@@ -223,6 +237,7 @@ class StartupTest {
                 UiDevice.getInstance(instrumentation).wakeUp()
                 foreground(scenario)
                 assertOtherAppLAN("after-doze")
+                assertOtherAppLAN("internet-after-doze",true)
                 foreground(scenario)
                 val networkBefore = context.getSystemService(ConnectivityManager::class.java).activeNetwork
                 scenario.onActivity { it.authorize() }
@@ -231,6 +246,20 @@ class StartupTest {
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 assertEquals("Native reconnect replaced Android VPN network", networkBefore, context.getSystemService(ConnectivityManager::class.java).activeNetwork)
                 assertLAN("explicit-reconnect")
+                assertTrue("Full-mode native reconnect broke physical bootstrap",Mobile.checkBootstrap())
+                assertOtherAppLAN("internet-after-reconnect",true)
+                foreground(scenario)
+                scenario.onActivity {it.setInternetEnabled(false)}
+                val splitDeadline=System.currentTimeMillis()+90000
+                while(System.currentTimeMillis()<splitDeadline && !ConnectionState.message.startsWith("Đã kết nối")) Thread.sleep(300)
+                assertTrue(ConnectionState.message,ConnectionState.message.startsWith("Đã kết nối"))
+                val splitProfile=org.json.JSONObject(Vault(context).load()!!)
+                assertFalse(splitProfile.getBoolean("internetViaServer"))
+                assertFalse(ProfileConfig.effective(splitProfile).peers.single().allowedIps.any {it.mask==0})
+                assertEquals(after.getString("config"),splitProfile.getString("config"))
+                assertLAN("split-restored")
+                assertOtherAppLAN("split-restored")
+                foreground(scenario)
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->
                     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>()

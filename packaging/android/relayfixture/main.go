@@ -30,6 +30,10 @@ func run() error {
 	}
 	cfg.ManageFirewall = false
 	cfg.ManageSysctl = false
+	// Force relayed host sockets to the fixture LAN source. A direct emulator
+	// shortcut to the synthetic Internet/DNS aliases then has a different
+	// source and is rejected by the fixture endpoint.
+	cfg.Egress = "lo"
 	st, err := store.Open(cfg.DBPath)
 	if err != nil {
 		return err

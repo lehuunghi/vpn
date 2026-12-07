@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private var profileError = false
     private var invite: String? = null
     private var pendingLanRoutes: String? = null
+    private var pendingInternet: Boolean? = null
+    private lateinit var internetOption: CheckBox
     private lateinit var lanRoutesInput: EditText
     private lateinit var lanSummary: TextView
     private lateinit var lanResult: TextView
@@ -73,6 +75,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         invite = state?.getString("pendingInvite")
         pendingLanRoutes = state?.getString("pendingLanRoutes")
+        pendingInternet = if (state?.containsKey("internetViaServer") == true) state.getBoolean("internetViaServer") else null
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         window.statusBarColor = Color.rgb(243, 247, 250)
         window.navigationBarColor = Color.rgb(243, 247, 250)
@@ -90,7 +93,14 @@ class MainActivity : Activity() {
         card(layout, navy).apply {
             addView(label("KẾT NỐI VPN", 12f, teal, true)); space(this, 14)
             status = label(ConnectionState.message, 22f, Color.WHITE, true); addView(status)
-            space(this, 10); addView(label("Truy cập mạng VPN và LAN. Internet tiếp tục dùng mạng hiện tại.", 14f, Color.rgb(192, 211, 220)))
+            space(this, 10); addView(label("Truy cập VPN/LAN và lựa chọn đường Internet của bạn.", 14f, Color.rgb(192, 211, 220)))
+            internetOption = CheckBox(this@MainActivity).apply {
+                text = "Dùng Internet qua Server"; setTextColor(Color.WHITE); textSize = 16f
+                buttonTintList = android.content.res.ColorStateList.valueOf(teal)
+                isChecked = pendingInternet ?: false
+                setOnCheckedChangeListener { _, checked -> pendingInternet = checked }
+            }; addView(internetOption)
+            addView(label("Tích rồi bấm Kết nối để dùng Internet của Server. Bỏ tích rồi Kết nối để chỉ VPN/LAN, Internet dùng mạng hiện tại.", 13f, Color.rgb(192, 211, 220)))
             connectButton = button("Ghép thiết bị", true) { invite = null; if (ConnectionState.paired) authorize() else scan() }
             addView(connectButton)
             disconnectButton = button("Ngắt kết nối") {
@@ -170,6 +180,7 @@ class MainActivity : Activity() {
         try { pendingLanRoutes = LANRoutes.normalize(value); invite = null; authorize() }
         catch (e: IllegalArgumentException) { lanResult.text = e.message ?: "Tuyến LAN không hợp lệ." }
     }
+    internal fun setInternetEnabled(value: Boolean) { internetOption.isChecked = value; invite = null; authorize() }
     private fun scan() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 22)
         else openScanner()
@@ -218,6 +229,7 @@ class MainActivity : Activity() {
     private fun startVPN() {
         ConnectionState.message = "Đang kết nối…"
         val request = Intent(this, VPN20Service::class.java).setAction("connect")
+        request.putExtra("internetViaServer", internetOption.isChecked)
         invite?.let { request.putExtra("invite", it) }; invite = null
         pendingLanRoutes?.let { request.putExtra("lanRoutes", it) }; pendingLanRoutes = null
         try { startForegroundService(request) } catch (_: Exception) { ConnectionState.message = "Không khởi động được VPN. Kiểm tra quyền VPN và chạy nền." }
@@ -246,13 +258,17 @@ class MainActivity : Activity() {
             invite = contents; authorize()
         } catch (_: Exception) { ConnectionState.message = "QR không phải mã mời VPN20 hợp lệ." }
     }
-    override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; pendingLanRoutes?.let { state.putString("pendingLanRoutes", it) }; super.onSaveInstanceState(state) }
+    override fun onSaveInstanceState(state: Bundle) { invite?.let { state.putString("pendingInvite", it) }; pendingLanRoutes?.let { state.putString("pendingLanRoutes", it) }; state.putBoolean("internetViaServer", internetOption.isChecked); super.onSaveInstanceState(state) }
     override fun onResume() {
         super.onResume(); handler.post(refresh)
         try {
             val saved = Vault(this).load()?.let { JSONObject(it) }
             ConnectionState.paired = saved != null; profileError = false
-            if (saved != null) { ConnectionState.routes = ProfileConfig.routes(saved).joinToString(", "); lanRoutesInput.setText(saved.optString("localLanRoutes")) }
+            if (saved != null) {
+                ConnectionState.routes = ProfileConfig.routes(saved).joinToString(", "); lanRoutesInput.setText(saved.optString("localLanRoutes"))
+                ConnectionState.internetViaServer = saved.optBoolean("internetViaServer", false)
+                if (pendingInternet == null) internetOption.isChecked = ConnectionState.internetViaServer
+            }
         }
         catch (_: Exception) { ConnectionState.paired = false; profileError = true }
         updateConnectionControls()
