@@ -340,6 +340,7 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 	if s["active"] != "" || s["connected"] != false {
 		t.Fatal("deleted server caused auto-switch on restart")
 	}
+	run("check") // physical default route and DNS must survive teardown/recovery.
 	run("autostart", "false")
 	t.Log("PASS: installed Unix service, encrypted LAN, Internet/DNS, physical HTTPS bootstrap, profile switching/deletion, restart without auto-switch")
 }
