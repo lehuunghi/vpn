@@ -93,6 +93,15 @@ class StartupTest {
         while (System.currentTimeMillis()<deadline && (!ConnectionState.physicalNetwork.startsWith(kind) || !ConnectionState.message.startsWith("Đã kết nối"))) Thread.sleep(300)
         assertTrue("Did not restore $kind: ${ConnectionState.message}; ${ConnectionState.physicalNetwork}", ConnectionState.physicalNetwork.startsWith(kind) && ConnectionState.message.startsWith("Đã kết nối"))
     }
+    private fun assertPlatformInternetMode(full: Boolean) {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val manager=context.getSystemService(ConnectivityManager::class.java)
+        val properties=manager.getLinkProperties(manager.activeNetwork)!!
+        val defaults=properties.routes.filter {it.type==android.net.RouteInfo.RTN_UNICAST && it.destination.prefixLength==0}
+        assertEquals("Android IPv4 default route differs",full,defaults.any {it.destination.address is java.net.Inet4Address})
+        assertEquals("Android IPv6 default route differs",full,defaults.any {it.destination.address is java.net.Inet6Address})
+        assertEquals("Android VPN DNS was not applied/restored",full,properties.dnsServers.any {it.hostAddress=="198.18.200.53"})
+    }
     @Test fun qrCameraOpensAndReturns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
@@ -183,6 +192,7 @@ class StartupTest {
                 assertTrue(ConnectionState.message,ConnectionState.message.startsWith("Đã kết nối"))
                 val fullProfile=org.json.JSONObject(Vault(context).load()!!)
                 assertTrue(fullProfile.getBoolean("internetViaServer"))
+                assertPlatformInternetMode(true)
                 assertEquals(after.getString("config"),fullProfile.getString("config"))
                 assertEquals(after.getString("identity"),fullProfile.getString("identity"))
                 assertTrue("Full tunnel bootstrap DNS/HTTPS failed",Mobile.checkBootstrap())
@@ -255,6 +265,7 @@ class StartupTest {
                 assertTrue(ConnectionState.message,ConnectionState.message.startsWith("Đã kết nối"))
                 val splitProfile=org.json.JSONObject(Vault(context).load()!!)
                 assertFalse(splitProfile.getBoolean("internetViaServer"))
+                assertPlatformInternetMode(false)
                 assertFalse(ProfileConfig.effective(splitProfile).peers.single().allowedIps.any {it.mask==0})
                 assertEquals(after.getString("config"),splitProfile.getString("config"))
                 assertLAN("split-restored")
