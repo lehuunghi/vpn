@@ -45,7 +45,9 @@ class StartupTest {
     }
     private fun foreground(scenario: ActivityScenario<MainActivity>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        shell("am start -W -n ${context.packageName}/${MainActivity::class.java.name}")
+        // Match the launcher Intent tracked by ActivityScenario. The app now
+        // handles onNewIntent for APK update notifications and stores it.
+        shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${context.packageName}/${MainActivity::class.java.name}")
         scenario.moveToState(Lifecycle.State.RESUMED)
     }
     private fun assertLAN(stage: String) {
@@ -124,6 +126,7 @@ class StartupTest {
                     .put("echo_mbps", total * 8.0 / elapsed / 1000.0).put("path", ConnectionState.path)
                     .put("backend", InstrumentationRegistry.getArguments().getString("serverBackend"))
                 File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "ci-throughput.json").writeText(report.toString())
+                shell("run-as ${InstrumentationRegistry.getInstrumentation().targetContext.packageName} cat files/ci-throughput.json > /data/local/tmp/vpn20-throughput.json")
             } finally { socket.close(); writer.join(5000) }
             error.get()?.let { throw AssertionError("Bulk tunnel writer failed", it) }
             assertFalse("Bulk tunnel writer leaked", writer.isAlive)
