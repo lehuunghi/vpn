@@ -15,7 +15,7 @@ function render(){
  el('connection').dataset.state=state.connected?'connected':state.active?'connecting':'idle';
  const update=state.update||{};
  const maintenance=!!update.busy&&['installing','restarting','rolling_back'].includes(update.phase);
- el('auto-update').checked=update.enabled!==false;el('auto-update').disabled=busy;
+ if(!busy)el('auto-update').checked=update.enabled!==false;el('auto-update').disabled=busy;
  el('update-status').textContent=(state.version?'VPN20 '+state.version+' · ':'')+(update.message||'Tự kiểm tra phiên bản mới.');
  el('check-update').disabled=busy||!!update.busy;
  el('install-update').hidden=!update.latest||!!update.busy;el('install-update').disabled=busy;
@@ -27,7 +27,7 @@ function render(){
  const activeName=state.servers.find(s=>s.id===state.active)?.name;
  el('status').textContent=state.connected?'Đã kết nối'+(state.active!==state.selected?': '+activeName:'')+' · '+(state.path==='direct'?'Trực tiếp':'Qua relay'):state.active?'Đang kết nối lại: '+activeName:'Chưa kết nối';
  if(!dirty)el('internet').checked=selected?.internet||false;
- el('auto').checked=state.auto;
+ if(!busy)el('auto').checked=state.auto;
  const switching=state.active&&state.active!==state.selected;
  el('connect').textContent=busy?'Đang thực hiện…':switching?'Chuyển và kết nối':'Kết nối';
  el('connect').disabled=busy||maintenance||!selected;el('disconnect').hidden=!state.active;el('disconnect').disabled=busy;
