@@ -60,6 +60,7 @@ macOS dùng launchd, giao diện Client mở trong trình duyệt cục bộ.
 - [Kiến trúc Tailcat, build và ký APK](docs/tailcat.md)
 - [Phạm vi kiểm thử 1.8.0](docs/validation-1.8.0.md)
 - [Tự động cập nhật Client và quy trình ký phát hành](docs/client-updates.md)
+- [Chữ ký APK và ký nhà phát hành Windows](docs/signing.md)
 - [Thiết kế giao diện các nền tảng](docs/ui-design.md)
 
 Dữ liệu Server/Client được giữ qua nâng cấp và gỡ cài đặt trên desktop.

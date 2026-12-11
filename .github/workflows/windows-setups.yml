@@ -4,6 +4,11 @@ on:
     branches: [main, feat/tailcat-android, release/v1.6.1, release/v1.7.0, fix/client-lan-split]
     paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', 'third_party/**', 'VERSION', '.github/workflows/windows-setups.yml']
   workflow_dispatch:
+    inputs:
+      require_signing:
+        description: 'Require a trusted publisher certificate and timestamp for both installers'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -34,6 +39,10 @@ jobs:
           "VPN20_ISCC=$dest\ISCC.exe" >> $env:GITHUB_ENV
       - name: Build complete installers and test native WireGuard
         shell: pwsh
+        env:
+          VPN20_REQUIRE_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && 'true' || 'false' }}
+          VPN20_SIGN_PFX_BASE64: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && secrets.VPN20_WINDOWS_PFX_BASE64 || '' }}
+          VPN20_SIGN_PFX_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && secrets.VPN20_WINDOWS_PFX_PASSWORD || '' }}
         run: ./packaging/windows/build-setups.ps1
       - name: Test Server install and upgrade
         shell: pwsh

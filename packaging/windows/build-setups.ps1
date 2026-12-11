@@ -9,6 +9,7 @@ if($Version -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$'){throw 'Invalid vers
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 Push-Location $root
 try {
+ & "$PSScriptRoot/prepare-signing.ps1" -Required:($env:VPN20_REQUIRE_SIGNING -eq 'true')
  $stage=Join-Path $root 'dist/windows-setups';$out=Join-Path $root 'dist/release'
  $downloads=Join-Path $stage 'downloads';$server=Join-Path $stage 'server';$client=Join-Path $stage 'client'
  New-Item -ItemType Directory -Force $downloads,$server,$client,$out | Out-Null
@@ -96,15 +97,22 @@ try {
  # The native GUI has no PowerShell script dependency. Remove a stale staged
  # script from an earlier build rather than including it in the new installer.
  if(Test-Path -LiteralPath "$client/VPN20-Client.ps1"){Remove-Item -LiteralPath "$client/VPN20-Client.ps1" -Force}
- & "$PSScriptRoot/prepare-signing.ps1" -Required:($env:VPN20_REQUIRE_SIGNING -eq 'true')
  $serverArgs=@("/DVersion=$Version",'/DArchitecture=x64','/DTailcatBuild=1',"/DSourceDir=$server","/DOutputDir=$out")
  $clientArgs=@("/DVersion=$Version","/DSourceDir=$client","/DOutputDir=$out")
  if($env:VPN20_SIGN_CERTIFICATE_THUMBPRINT){
-  & "$PSScriptRoot/sign.ps1" -Path "$server/vpn20.exe";& "$PSScriptRoot/sign.ps1" -Path "$client/vpn20-client.exe"
+  foreach($binary in @("$server/vpn20.exe","$client/vpn20-client.exe","$client/vpn20-client-ui.exe")) {
+   & "$PSScriptRoot/sign.ps1" -Path $binary
+  }
   $sign='/Svpn20sign=powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $q'+"$PSScriptRoot/sign.ps1"+'$q -Path $f'
   $serverArgs+=@('/DSignedBuild=1',$sign);$clientArgs+=@('/DSignedBuild=1',$sign)
  }
  & $InnoCompiler @serverArgs "$PSScriptRoot/vpn20.iss";if($LASTEXITCODE){throw 'Server installer failed'}
  & $InnoCompiler @clientArgs "$root/packaging/windows-client/vpn20-client.iss";if($LASTEXITCODE){throw 'Client installer failed'}
+ if($env:VPN20_SIGN_CERTIFICATE_THUMBPRINT){
+  foreach($name in @("VPN20-Server-$Version-windows-x64-setup.exe","VPN20-Client-$Version-windows-x64-setup.exe")) {
+   $signature=Get-AuthenticodeSignature -LiteralPath (Join-Path $out $name)
+   if($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or $signature.SignerCertificate.Thumbprint -ne $env:VPN20_SIGN_CERTIFICATE_THUMBPRINT){throw "Installer publisher/timestamp verification failed: $name"}
+  }
+ }
  Get-ChildItem $out -Filter "*$Version*setup.exe" | ForEach-Object {Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256}
 }finally{Pop-Location}
