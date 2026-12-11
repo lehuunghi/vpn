@@ -45,7 +45,7 @@ jobs:
         run: |
           go test -c -o "$env:RUNNER_TEMP/clientupdate.test.exe" ./internal/clientupdate
           $env:VPN20_CLIENT_UPDATE_INTEGRATION='1'
-          try { & "$env:RUNNER_TEMP/clientupdate.test.exe" -test.v -test.run '^TestNativeWorkerSurvivesServiceBoundary$'; if($LASTEXITCODE){throw 'Native updater worker failed'} } finally {Remove-Item Env:\VPN20_CLIENT_UPDATE_INTEGRATION}
+          try { & "$env:RUNNER_TEMP/clientupdate.test.exe" '-test.v' '-test.run' '^TestNativeWorkerSurvivesServiceBoundary$'; if($LASTEXITCODE){throw 'Native updater worker failed'} } finally {Remove-Item Env:\VPN20_CLIENT_UPDATE_INTEGRATION}
       - name: Test Unix management API and network journal
         if: runner.os != 'Windows'
         run: go test -count=1 ./internal/clientapp ./internal/clientnet
