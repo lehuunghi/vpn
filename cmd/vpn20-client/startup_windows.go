@@ -10,8 +10,10 @@ import (
 	"encoding/xml"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf16"
 
@@ -21,6 +23,33 @@ import (
 )
 
 const startupTask = "VPN20 Client UI"
+
+func restoreUpdatedUI() error {
+	program, err := startupUIPath()
+	if err != nil {
+		return err
+	}
+	var session uint32
+	if err = windows.ProcessIdToSessionId(uint32(os.Getpid()), &session); err != nil {
+		return err
+	}
+	if session != 0 {
+		command := exec.Command(program, "--startup")
+		command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+		if err = command.Start(); err != nil {
+			return err
+		}
+		return command.Process.Release()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	contents, err := existingStartupTask(ctx, program)
+	if err != nil || contents == nil {
+		return err
+	}
+	_, err = scheduler(ctx, "/Run", "/TN", startupTask)
+	return err
+}
 
 type startupPreferences struct {
 	Enabled bool `json:"enabled"`

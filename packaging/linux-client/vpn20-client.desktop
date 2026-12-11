@@ -3,6 +3,6 @@ Type=Application
 Name=VPN20 Client
 Comment=Connect to your VPN20 servers
 Exec=/usr/local/bin/vpn20-client-open
-Icon=network-vpn
+Icon=/usr/local/share/icons/hicolor/scalable/apps/vpn20.svg
 Terminal=false
 Categories=Network;

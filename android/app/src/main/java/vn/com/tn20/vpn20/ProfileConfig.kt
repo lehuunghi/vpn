@@ -10,6 +10,13 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 object ProfileConfig {
+    fun sameNetwork(left: JSONObject, right: JSONObject): Boolean {
+        val a=effective(left);val b=effective(right)
+        return a.`interface`.addresses.toSet()==b.`interface`.addresses.toSet() &&
+            a.`interface`.dnsServers.toSet()==b.`interface`.dnsServers.toSet() &&
+            a.`interface`.dnsSearchDomains.toSet()==b.`interface`.dnsSearchDomains.toSet() &&
+            a.peers.single().allowedIps.toSet()==b.peers.single().allowedIps.toSet()
+    }
     fun withNetwork(saved: JSONObject, data: String): JSONObject {
         require(data.length <= 16384)
         val snapshot = JSONObject(data)
@@ -69,7 +76,6 @@ object ProfileConfig {
                 ip
             }.filter { it is Inet4Address || realIPv6 }
             require(dns.isNotEmpty()) { "Server chưa cấp IPv6; cần DNS IPv4 để dùng Internet." }
-            updated = Regex("^[\\t ]*DNS[\\t ]*=[^\\r\\n]*(?:\\r?\\n)?", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)).replace(updated, "")
             additions += "DNS = " + (dns.map { it.hostAddress } + base.`interface`.dnsSearchDomains).joinToString(", ") + "\n"
             if (!realIPv6) {
                 // Keep IPv6 inside the TUN, never on the physical Internet. The

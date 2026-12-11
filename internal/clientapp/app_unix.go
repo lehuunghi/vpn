@@ -4,10 +4,8 @@ package clientapp
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +25,7 @@ import (
 
 	"github.com/lehuunghi/vpn/internal/clientnet"
 	"github.com/lehuunghi/vpn/internal/clientprofile"
+	"github.com/lehuunghi/vpn/internal/clientupdate"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"github.com/lehuunghi/vpn/mobile"
 	"golang.zx2c4.com/wireguard/device"
@@ -56,12 +55,13 @@ type app struct {
 	version       string
 }
 type request struct {
-	Action   string `json:"action"`
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Invite   string `json:"invite"`
-	Internet *bool  `json:"internet"`
-	Auto     *bool  `json:"auto"`
+	Action     string `json:"action"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Invite     string `json:"invite"`
+	Internet   *bool  `json:"internet"`
+	Auto       *bool  `json:"auto"`
+	AutoUpdate *bool  `json:"autoUpdate"`
 }
 
 func dataDir() string {
@@ -223,9 +223,19 @@ func (a *app) status() map[string]any {
 			}
 		}
 	}
-	return map[string]any{"version": a.version, "servers": servers, "selected": a.collection.Selected, "lastConnected": a.collection.LastConnected, "active": a.active, "connected": connected, "path": a.path, "error": a.problem, "auto": a.prefs.Auto}
+	result := map[string]any{"version": a.version, "servers": servers, "selected": a.collection.Selected, "lastConnected": a.collection.LastConnected, "active": a.active, "connected": connected, "path": a.path, "error": a.problem, "auto": a.prefs.Auto}
+	if a.store != nil {
+		result["update"] = (clientupdate.Manager{Dir: a.store.Dir, Version: a.version}).Status()
+	}
+	return result
 }
 func (a *app) action(r request) error {
+	if a.store != nil && (clientupdate.Manager{Dir: a.store.Dir, Version: a.version}).Installing() {
+		switch r.Action {
+		case "pair", "select", "remove", "connect", "autostart":
+			return errors.New("Đang cài bản cập nhật. Chờ Client khởi động lại rồi thử lại.")
+		}
+	}
 	switch r.Action {
 	case "pair":
 		return a.enroll(r.Invite, r.Name)
@@ -284,6 +294,16 @@ func (a *app) action(r request) error {
 		}
 		a.prefs.Auto = *r.Auto
 		return a.savePrefs()
+	case "update-check":
+		_, err := (clientupdate.Manager{Dir: a.store.Dir, Version: a.version}).Check(context.Background())
+		return err
+	case "update-now":
+		return (clientupdate.Manager{Dir: a.store.Dir, Version: a.version}).Start(false)
+	case "auto-update":
+		if r.AutoUpdate == nil {
+			return errors.New("missing update preference")
+		}
+		return (clientupdate.Manager{Dir: a.store.Dir, Version: a.version}).SetAutomatic(*r.AutoUpdate)
 	case "check":
 		if a.active == "" {
 			if e := mobile.ConfigureBootstrapDNS(clientnet.BootstrapDNS()); e != nil {
@@ -449,12 +469,8 @@ func serve(version string) error {
 		}
 	}
 	a.prefs.Wanted = a.prefs.Auto && c.LastConnected != ""
-	tokenBytes := make([]byte, 32)
-	if _, e = rand.Read(tokenBytes); e != nil {
-		return e
-	}
-	token := hex.EncodeToString(tokenBytes)
-	if e = clientprofile.PrivateWrite(filepath.Join(s.Dir, "api.token"), []byte(token)); e != nil {
+	token, e := persistentAPIToken(s.Dir)
+	if e != nil {
 		return e
 	}
 	listener, e := net.Listen("tcp", address)
@@ -463,6 +479,7 @@ func serve(version string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	go (clientupdate.Manager{Dir: s.Dir, Version: version}).Run(ctx)
 	server := &http.Server{Handler: a.handler(token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 30 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
@@ -572,6 +589,22 @@ func Main(args []string, version string) error {
 		return errors.New("Dùng sudo/pkexec để quản lý VPN20 Client")
 	}
 	switch args[0] {
+	case "client-update-worker":
+		if len(args) != 2 {
+			return errors.New("invalid update worker")
+		}
+		return (clientupdate.Manager{Dir: dataDir(), Version: version}).Worker(args[1])
+	case "update-check", "update-now":
+		return call(&request{Action: args[0]})
+	case "auto-update":
+		if len(args) != 2 {
+			return errors.New("auto-update true|false")
+		}
+		value, err := strconv.ParseBool(args[1])
+		if err != nil {
+			return err
+		}
+		return call(&request{Action: "auto-update", AutoUpdate: &value})
 	case "serve":
 		return serve(version)
 	case "ui":

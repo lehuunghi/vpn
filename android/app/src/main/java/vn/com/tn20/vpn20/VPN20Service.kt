@@ -249,7 +249,7 @@ class VPN20Service : VpnService() {
                     Vault(this).save(updated.toString())
                     shutdownTunnel()
                     profile = updated
-                } else if (reconnect) shutdownTunnel()
+                } else if (reconnect) shutdownTunnel(keepInterface = true)
                 if (destroyed || requestID != requests.get()) return@execute
                 ConnectionState.paired = true
                 ConnectionState.routes = ProfileConfig.routes(profile!!).joinToString(", ")
@@ -300,6 +300,10 @@ class VPN20Service : VpnService() {
                     try {
                         val updated = ProfileConfig.withNetwork(saved, session!!.networkConfig())
                         if (destroyed || !wanted || expectedRequest != requests.get()) return
+                        if (vpnInterface != null && !ProfileConfig.sameNetwork(saved,updated)) synchronized(tunnelLock) {
+                            vpnInterface?.close();vpnInterface=null
+                            ConnectionState.routesReady=false
+                        }
                         Vault(this).save(updated.toString())
                         profile = updated; saved = updated
                     } catch (_: Exception) { }

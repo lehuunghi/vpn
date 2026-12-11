@@ -90,6 +90,7 @@ jobs:
             android/app/build/outputs/androidTest-results/
             artifacts/android-crash.txt
             artifacts/android-ui.png
+            artifacts/android-throughput.json
             artifacts/server-startup.txt
             artifacts/server-peer-counters.txt
             artifacts/server-dns-counters.txt

@@ -48,9 +48,13 @@ class MainActivity : Activity() {
     private var serverName = "Server mới"
     private var renderedServer = ""
     private val handler = Handler(Looper.getMainLooper())
-    private val navy = Color.rgb(21, 49, 67)
-    private val muted = Color.rgb(91, 113, 126)
-    private val teal = Color.rgb(56, 202, 190)
+    private val dark get() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    private val navy get() = Color.parseColor(if (dark) "#EDF2EF" else "#202725")
+    private val muted get() = Color.parseColor(if (dark) "#A8B8B0" else "#66726D")
+    private val teal get() = Color.parseColor(if (dark) "#62D6B7" else "#127A65")
+    private val canvas get() = Color.parseColor(if (dark) "#151918" else "#F6F7F5")
+    private val surface get() = Color.parseColor(if (dark) "#1D2421" else "#FFFFFF")
+    private val line get() = Color.parseColor(if (dark) "#343E38" else "#E3E8E5")
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun label(value: String, size: Float, color: Int = navy, bold: Boolean = false) = TextView(this).apply {
@@ -59,18 +63,18 @@ class MainActivity : Activity() {
     }
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     private fun space(parent: LinearLayout, height: Int) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height))) }
-    private fun card(parent: LinearLayout, color: Int = Color.WHITE): LinearLayout = column().apply {
-        background = shape(color); setPadding(dp(22), dp(22), dp(22), dp(22)); elevation = dp(2).toFloat()
-        parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+    private fun card(parent: LinearLayout, color: Int = surface): LinearLayout = column().apply {
+        background = shape(color, 22).apply { setStroke(dp(1), line) }; setPadding(dp(22), dp(22), dp(22), dp(22))
+        parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
     }
     private fun button(value: String, primary: Boolean = false, action: () -> Unit) = Button(this).apply {
-        text = value; isAllCaps = false; textSize = 16f; setTextColor(if (primary) navy else Color.WHITE)
-        background = shape(if (primary) teal else navy, 14); minHeight = dp(52)
+        text = value; isAllCaps = false; textSize = 15f; setTextColor(if (primary) (if (dark) Color.parseColor("#10271F") else Color.WHITE) else navy)
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#20000000")), shape(if (primary) teal else surface, 12).apply { if (!primary) setStroke(dp(1), line) }, null); minHeight = dp(50)
         setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
     }
     private val refresh = object : Runnable {
-        override fun run() { status.text = ConnectionState.message; refreshServers(); updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
+        override fun run() { if(status.text.toString()!=ConnectionState.message)status.text = ConnectionState.message; status.setTextColor(if (ConnectionState.message.startsWith("Đã kết nối")) teal else muted); refreshServers(); updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -79,21 +83,21 @@ class MainActivity : Activity() {
         pendingInternet = if (state?.containsKey("internetViaServer") == true) state.getBoolean("internetViaServer") else null
         optionServerId = state?.getString("optionServerId") ?: ""
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        window.statusBarColor = Color.rgb(243, 247, 250)
-        window.navigationBarColor = Color.rgb(243, 247, 250)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.rgb(243, 247, 250)) }
-        val layout = column().apply { setPadding(dp(22), dp(20), dp(22), dp(24)); isFocusableInTouchMode = true }
+        window.statusBarColor = canvas
+        window.navigationBarColor = canvas
+        window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(canvas) }
+        val layout = column().apply { setPadding(dp(20), dp(22), dp(20), dp(24)); isFocusableInTouchMode = true }
         scroll.addView(layout)
         scroll.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom); insets
         }
         val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        brand.addView(ImageView(this).apply { setImageResource(R.drawable.ic_vpn20); contentDescription = "Biểu tượng VPN20" }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        brand.addView(column().apply { addView(label(getString(R.string.app_name), 25f, bold = true)); addView(label("Mạng riêng của bạn", 14f, muted)) })
-        layout.addView(brand); space(layout, 24)
-        card(layout).apply {
-            addView(label("Server của bạn", 20f, bold = true))
+        brand.addView(ImageView(this).apply { setImageResource(R.drawable.ic_vpn20); contentDescription = "Biểu tượng VPN20" }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        brand.addView(column().apply { addView(label(getString(R.string.app_name), 22f, bold = true)); addView(label("Mạng riêng của bạn", 12f, muted)) })
+        layout.addView(brand); space(layout, 22)
+        val serverSection = card(layout).apply {
+            addView(label("Server của bạn", 18f, bold = true))
             serverList = column(); addView(serverList)
             addView(button("+ Thêm server") {
                 val name = EditText(this@MainActivity).apply { hint = "Tên server"; setText("Server mới"); isSingleLine = true }
@@ -105,18 +109,11 @@ class MainActivity : Activity() {
                     }.setNegativeButton("Hủy", null).show()
             })
         }
-        card(layout, navy).apply {
-            addView(label("KẾT NỐI VPN", 12f, teal, true)); space(this, 14)
-            status = label(ConnectionState.message, 22f, Color.WHITE, true); addView(status)
-            paired = label("", 16f, Color.WHITE); addView(paired)
-            space(this, 10); addView(label("Truy cập VPN/LAN và lựa chọn đường Internet của bạn.", 14f, Color.rgb(192, 211, 220)))
-            internetOption = CheckBox(this@MainActivity).apply {
-                text = "Dùng Internet qua Server"; setTextColor(Color.WHITE); textSize = 16f
-                buttonTintList = android.content.res.ColorStateList.valueOf(teal)
-                isChecked = pendingInternet ?: false
-                setOnCheckedChangeListener { _, checked -> pendingInternet = checked; optionServerId = renderedServer }
-            }; addView(internetOption)
-            addView(label("Tích rồi bấm Kết nối để dùng Internet của Server. Bỏ tích rồi Kết nối để chỉ VPN/LAN, Internet dùng mạng hiện tại.", 13f, Color.rgb(192, 211, 220)))
+        card(layout).apply {
+            addView(label("Kết nối của bạn", 12f, muted)); space(this, 14)
+            paired = label("", 26f, navy, true); addView(paired)
+            space(this, 8); status = label(ConnectionState.message, 14f, muted); status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; addView(status)
+            space(this, 20)
             connectButton = button("Ghép thiết bị", true) { invite = null; if (ConnectionState.paired) authorize() else scan() }
             addView(connectButton)
             disconnectButton = button("Ngắt kết nối") {
@@ -125,7 +122,16 @@ class MainActivity : Activity() {
                 else ConnectionState.message = "Đã ngắt kết nối"
             }
             addView(disconnectButton)
+            space(this, 20)
+            internetOption = CheckBox(this@MainActivity).apply {
+                text = "Dùng Internet qua Server"; setTextColor(navy); textSize = 15f; minHeight = dp(48)
+                buttonTintList = android.content.res.ColorStateList.valueOf(teal)
+                isChecked = pendingInternet ?: false
+                setOnCheckedChangeListener { _, checked -> pendingInternet = checked; optionServerId = renderedServer }
+            }; addView(internetOption)
+            addView(label("Bỏ tích để Internet dùng mạng hiện tại. LAN vẫn qua VPN. Áp dụng khi bấm Kết nối.", 12f, muted))
         }
+        layout.removeView(serverSection); layout.addView(serverSection, 3)
         card(layout).apply {
             val backgroundSettings = column().apply { visibility = View.GONE }
             addView(button("Kết nối nền · Thiết lập") { backgroundSettings.visibility = if (backgroundSettings.visibility == View.GONE) View.VISIBLE else View.GONE })
@@ -147,10 +153,16 @@ class MainActivity : Activity() {
             space(this, 10); addView(label("Nếu Android hoặc hãng điện thoại hạn chế chạy nền, hãy đặt Pin của VPN20 thành Không hạn chế. Buộc dừng ứng dụng sẽ dừng VPN.", 12f, muted))
         }
         }
-        layout.addView(label("Kết nối riêng tư · Cấu hình lưu an toàn trên thiết bị", 12f, muted).apply { gravity = Gravity.CENTER })
+        card(layout).apply {
+            addView(label("Phiên bản & cập nhật", 16f, bold = true))
+            addView(label("VPN20 ${packageManager.getPackageInfo(packageName, 0).versionName}", 12f, muted))
+            addView(button("Kiểm tra cập nhật") { ClientUpdates(this@MainActivity).show() })
+        }
+        layout.addView(label("Hồ sơ được lưu an toàn trên thiết bị của bạn", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
         layout.requestFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        ClientUpdates(this).apply { schedule();checkAsync();if(intent.action==ClientUpdates.INSTALL){intent.action=null;installReady()} }
     }
     private fun refreshServers() {
         try {
@@ -297,7 +309,9 @@ class MainActivity : Activity() {
         super.onResume(); handler.post(refresh)
         renderedServer = ""; refreshServers()
         updateConnectionControls()
+        ClientUpdates(this).resumeInstall()
     }
+    override fun onNewIntent(next: Intent) {super.onNewIntent(next);setIntent(next);if(next.action==ClientUpdates.INSTALL){next.action=null;ClientUpdates(this).installReady()}}
     override fun onPause() { handler.removeCallbacks(refresh); super.onPause() }
     override fun onDestroy() { super.onDestroy() }
 }

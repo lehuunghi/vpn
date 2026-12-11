@@ -115,7 +115,7 @@ func Parse(p Profile) (TunnelConfig, error) {
 			continue
 		}
 		a, e := netip.ParsePrefix(strings.TrimSpace(v))
-		if e != nil || !a.Addr().IsPrivate() || a.Bits() == 0 {
+		if e != nil || !privateLAN(a) {
 			return c, errors.New("invalid private LAN route")
 		}
 		c.Routes = append(c.Routes, a.Masked())
@@ -171,4 +171,15 @@ func Parse(p Profile) (TunnelConfig, error) {
 	}
 	c.UAPI = private + "replace_peers=true\n" + public + c.UAPI + "endpoint=127.0.0.1:51830\nreplace_allowed_ips=true\n" + routes.String()
 	return c, nil
+}
+
+func privateLAN(p netip.Prefix) bool {
+	p = p.Masked()
+	for _, network := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"} {
+		allowed := netip.MustParsePrefix(network)
+		if p.IsValid() && p.Bits() >= allowed.Bits() && allowed.Contains(p.Addr()) {
+			return true
+		}
+	}
+	return false
 }

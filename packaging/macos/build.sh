@@ -16,8 +16,17 @@ for role in client server; do
   CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X $symbol=$version" -o "$root/usr/local/bin/$binary" "./cmd/$binary"
   install -m 0644 "packaging/macos/com.tn20.vpn20.$role.plist" "$root/Library/LaunchDaemons/"
   install -m 0755 "packaging/macos/$role-launcher" "$root/Applications/$name.app/Contents/MacOS/VPN20"
+  resources="$root/Applications/$name.app/Contents/Resources"
+  icons="$stage/VPN20.iconset"
+  mkdir -p "$resources" "$icons"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" web/public/icon-512.png --out "$icons/icon_${size}x${size}.png" >/dev/null
+    double=$((size*2))
+    sips -z "$double" "$double" web/public/icon-512.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$icons" -o "$resources/VPN20.icns"
   cat > "$root/Applications/$name.app/Contents/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>VPN20</string><key>CFBundleIdentifier</key><string>com.tn20.vpn20.$role.launcher</string><key>CFBundleName</key><string>$name</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$version</string></dict></plist>
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>VPN20</string><key>CFBundleIconFile</key><string>VPN20.icns</string><key>CFBundleIdentifier</key><string>com.tn20.vpn20.$role.launcher</string><key>CFBundleName</key><string>$name</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$version</string></dict></plist>
 EOF
   cp LICENSE NOTICE docs/multi-platform.md "$root/usr/local/share/doc/vpn20-$role/"
   copy_vpn20_licenses "$root/usr/local/share/doc/vpn20-$role/licenses"

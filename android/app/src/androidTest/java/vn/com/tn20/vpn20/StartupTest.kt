@@ -98,6 +98,37 @@ class StartupTest {
         shell("am start -W -n vn.com.tn20.lanprobe/.ProbeActivity --es mode physical")
         assertTrue("Ordinary Internet/DNS $stage failed while LAN VPN is active", UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wait(Until.hasObject(By.text("VPN20_PROBE_OK")), 35000))
     }
+    private fun measureTunnelThroughput() {
+        val total = 2 * 1024 * 1024
+        val payload = ByteArray(65536) { (it and 255).toByte() }
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("192.168.200.1", 18990), 15000)
+            socket.soTimeout = 60000
+            val start = android.os.SystemClock.elapsedRealtime()
+            val error = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+            val writer = Thread {
+                try { repeat(total / payload.size) { socket.getOutputStream().write(payload) } }
+                catch (failure: Throwable) { error.set(failure); socket.close() }
+            }.apply { start() }
+            try {
+                var received = 0
+                val buffer = ByteArray(65536)
+                while (received < total) {
+                    val count = socket.getInputStream().read(buffer, 0, minOf(buffer.size, total - received))
+                    check(count > 0)
+                    for (index in 0 until count) check(buffer[index] == ((received + index) and 255).toByte())
+                    received += count
+                }
+                val elapsed = maxOf(1L, android.os.SystemClock.elapsedRealtime() - start)
+                val report = org.json.JSONObject().put("bytes_each_direction", total).put("elapsed_ms", elapsed)
+                    .put("echo_mbps", total * 8.0 / elapsed / 1000.0).put("path", ConnectionState.path)
+                    .put("backend", InstrumentationRegistry.getArguments().getString("serverBackend"))
+                File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "ci-throughput.json").writeText(report.toString())
+            } finally { socket.close(); writer.join(5000) }
+            error.get()?.let { throw AssertionError("Bulk tunnel writer failed", it) }
+            assertFalse("Bulk tunnel writer leaked", writer.isAlive)
+        }
+    }
     private fun assertPlatformInternetMode(full: Boolean) {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val manager=context.getSystemService(ConnectivityManager::class.java)
@@ -202,6 +233,7 @@ class StartupTest {
                 assertTrue("Connection changed identity", before.getString("identity") == after.getString("identity"))
                 assertTrue("LAN route not saved", LANRoutes.covers(ProfileConfig.routes(after), "192.168.200.1"))
                 assertLAN("initial")
+                measureTunnelThroughput()
                 val http = LANCheck.run(context, "192.168.200.1", 18991, true)
                 assertTrue("VPN-bound HTTP diagnostic did not receive service data: $http", http.startsWith("Đã nhận phản hồi HTTP"))
                 assertTrue("Tailcat UDP sockets bypassed VpnService.protect", Mobile.protectedUDPSockets() > 0)

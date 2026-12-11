@@ -9,6 +9,7 @@ work="$RUNNER_TEMP/vpn20-android-fixture"
 mkdir -p "$work"; chmod 700 "$work"
 server_pid=''; echo_pid=''; fixture_aliases=()
 collect() {
+  timeout 10s adb exec-out run-as vn.com.tn20.vpn20 cat files/ci-throughput.json > "$evidence/android-throughput.json" 2>/dev/null || true
   timeout 10s adb exec-out cat /data/local/tmp/vpn20-ui.png > "$evidence/android-ui.png" 2>/dev/null || true
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true

@@ -16,6 +16,7 @@ import (
 	"unsafe"
 
 	"github.com/lehuunghi/vpn/internal/clientprofile"
+	"github.com/lehuunghi/vpn/internal/clientupdate"
 	"github.com/lehuunghi/vpn/internal/wg"
 	"github.com/lehuunghi/vpn/mobile"
 	"golang.org/x/sys/windows"
@@ -186,6 +187,7 @@ func (clientService) Execute(arguments []string, requests <-chan svc.ChangeReque
 	status <- svc.Status{State: svc.StartPending}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	go (clientupdate.Manager{Dir: dataDir(), Version: version}).Run(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -251,6 +253,13 @@ func (clientService) Execute(arguments []string, requests <-chan svc.ChangeReque
 }
 
 func main() {
+	if len(os.Args) > 1 && (clientupdate.Manager{Dir: dataDir(), Version: version}).Installing() {
+		switch os.Args[1] {
+		case "pair", "select", "remove", "connect", "autostart":
+			fmt.Fprintln(os.Stderr, "Đang cài bản cập nhật. Chờ Client khởi động lại rồi thử lại.")
+			os.Exit(1)
+		}
+	}
 	isService, err := svc.IsWindowsService()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Cannot inspect Windows service context")
@@ -301,6 +310,38 @@ func main() {
 		err = disconnect()
 	case "status":
 		err = printStatus()
+	case "update-check":
+		_, err = (clientupdate.Manager{Dir: dataDir(), Version: version}).Check(context.Background())
+		if err == nil {
+			err = printStatus()
+		}
+	case "update-now":
+		err = (clientupdate.Manager{Dir: dataDir(), Version: version}).Start(false)
+	case "update-auto":
+		manager := clientupdate.Manager{Dir: dataDir(), Version: version}
+		if manager.Enabled() {
+			var state clientupdate.State
+			state, err = manager.Check(context.Background())
+			if err == nil && state.Latest != "" && state.Latest != state.BlockedVersion && !state.Busy {
+				err = manager.Start(true)
+			}
+		}
+	case "update-finish-ui":
+		err = restoreUpdatedUI()
+	case "auto-update":
+		if len(os.Args) != 3 {
+			err = errors.New("auto-update true|false")
+		} else if value, e := strconv.ParseBool(os.Args[2]); e != nil {
+			err = e
+		} else {
+			err = (clientupdate.Manager{Dir: dataDir(), Version: version}).SetAutomatic(value)
+		}
+	case "client-update-worker":
+		if len(os.Args) != 3 {
+			err = errors.New("invalid update worker")
+		} else {
+			err = (clientupdate.Manager{Dir: dataDir(), Version: version}).Worker(os.Args[2])
+		}
 	case "stop-services":
 		if len(os.Args) == 4 && os.Args[2] == "--program-dir" && filepath.IsAbs(os.Args[3]) {
 			err = manageServicesAt(false, filepath.Clean(os.Args[3]))

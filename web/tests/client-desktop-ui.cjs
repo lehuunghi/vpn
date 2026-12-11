@@ -5,7 +5,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const source = path.resolve(__dirname, '../../internal/clientapp/ui');
-const state = { servers: [{ id:'home', name:'Nhà riêng', internet:false }, { id:'office', name:'Văn phòng', internet:true }], selected:'home', active:'', connected:false, path:'disconnected', auto:true };
+const state = { version:'1.8.0', update:{enabled:true,phase:'current',message:'Bạn đang dùng bản mới nhất.',busy:false}, servers: [{ id:'home', name:'Nhà riêng', internet:false }, { id:'office', name:'Văn phòng', internet:true }], selected:'home', active:'', connected:false, path:'disconnected', auto:true };
 const server = http.createServer((req,res) => {
   if(req.url==='/api') {
     if(req.headers.authorization!=='Bearer test-token') { res.writeHead(401);res.end('{}');return; }
@@ -16,6 +16,9 @@ const server = http.createServer((req,res) => {
         if(r.action==='connect'){state.selected=r.id;state.active=r.id;state.connected=true;state.path='relay';state.servers.find(s=>s.id===r.id).internet=r.internet;}
         if(r.action==='disconnect'){state.active='';state.connected=false;state.path='disconnected';}
         if(r.action==='autostart')state.auto=r.auto;
+        if(r.action==='auto-update')state.update.enabled=r.autoUpdate;
+        if(r.action==='update-check'){state.update.latest='1.8.1';state.update.message='Có bản mới 1.8.1.';}
+        if(r.action==='update-now'){state.update.busy=true;state.update.phase='downloading';}
         if(r.action==='pair'){const id='new-'+state.servers.length;state.servers.push({id,name:r.name,internet:false});state.selected=id;}
         if(r.action==='remove'){state.servers=state.servers.filter(s=>s.id!==r.id);if(state.active===r.id){state.active='';state.connected=false;state.path='disconnected';}if(state.selected===r.id)state.selected=state.active||state.servers[0]?.id||'';}
       }
@@ -33,6 +36,10 @@ const server = http.createServer((req,res) => {
   const page=await browser.newPage({viewport:{width:1000,height:800}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/#test-token`);
   await page.getByRole('button',{name:'Nhà riêng',exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'');
+  await page.locator('#auto-update').uncheck();await page.waitForFunction(()=>!document.querySelector('#auto-update').disabled);assert.equal(state.update.enabled,false);
+  await page.locator('#check-update').click();await page.locator('#install-update').waitFor({state:'visible'});assert.equal(state.update.latest,'1.8.1');
+  await page.locator('#install-update').click();await page.waitForFunction(()=>document.querySelector('#install-update').hidden);assert.equal(state.update.phase,'downloading');
+  state.update={enabled:true,busy:false,phase:'current',message:'Bạn đang dùng bản mới nhất.'};
   await page.getByRole('button',{name:'Kết nối',exact:true}).click();await page.getByText('Đã kết nối · Qua relay',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Văn phòng',exact:true}).click();await page.getByRole('button',{name:'Chuyển và kết nối',exact:true}).waitFor();
   assert.equal(state.active,'home');assert.equal(await page.locator('#internet').isChecked(),true);

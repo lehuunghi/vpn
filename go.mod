@@ -3,16 +3,16 @@ module github.com/lehuunghi/vpn
 // Pinned upstream plus VPN20's opt-in protection for sockets outside the OS VPN.
 replace github.com/tailscale/tailcat => ./third_party/tailcat
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/tailscale/tailcat v0.8.1-0.20261202035541-1fde77416500
 	github.com/tailscale/wf v0.0.0-20240214030419-6fbb0a674ee6
 	github.com/vishvananda/netlink v1.3.1
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/mod v0.43.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 	golang.zx2c4.com/wireguard v0.0.0-20261006164505-2631ce99a06f

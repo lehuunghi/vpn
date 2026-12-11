@@ -1,4 +1,4 @@
-# VPN20 1.7.1 — cài đặt và sử dụng
+# VPN20 1.8.0 — cài đặt và sử dụng
 
 VPN20 dùng Tailcat để kết nối, WireGuard mã hóa bên trong ứng dụng. Không cần
 mở port router, tên miền, tài khoản hoặc ứng dụng Tailscale. Cài **Server**
@@ -6,18 +6,18 @@ trên máy có mạng cần chia sẻ; cài **Client** trên thiết bị truy c
 
 ## Chọn đúng tệp
 
-Tải từ [bản phát hành 1.7.1](https://github.com/lehuunghi/vpn/releases/tag/v1.7.1)
+Tải từ [bản phát hành 1.8.0](https://github.com/lehuunghi/vpn/releases/tag/v1.8.0)
 và đối chiếu SHA256SUMS.txt.
 
 | Thiết bị | Tệp |
 |---|---|
-| Android ARM64, Android 8 trở lên | VPN20-Client-1.7.1-android-arm64.apk |
-| Windows Intel/AMD x64 | VPN20-Server hoặc VPN20-Client-1.7.1-windows-x64-setup.exe |
-| Linux Intel/AMD x64 | Server: VPN20-1.7.1-linux-amd64.tar.gz; Client: VPN20-Client-1.7.1-linux-amd64.tar.gz |
+| Android ARM64, Android 8 trở lên | VPN20-Client-1.8.0-android-arm64.apk |
+| Windows Intel/AMD x64 | VPN20-Server hoặc VPN20-Client-1.8.0-windows-x64-setup.exe |
+| Linux Intel/AMD x64 | Server: VPN20-1.8.0-linux-amd64.tar.gz; Client: VPN20-Client-1.8.0-linux-amd64.tar.gz |
 | Linux ARM64 | Các gói tương ứng đuôi linux-arm64.tar.gz |
-| Mac Intel | VPN20-Server hoặc VPN20-Client-1.7.1-macos-intel.pkg |
+| Mac Intel | VPN20-Server hoặc VPN20-Client-1.8.0-macos-intel.pkg |
 | Mac Apple Silicon | Các gói tương ứng đuôi macos-arm64.pkg |
-| Docker Engine trên Linux | ghcr.io/lehuunghi/vpn20:1.7.1 |
+| Docker Engine trên Linux | ghcr.io/lehuunghi/vpn20:1.8.0 |
 
 APK dùng cùng chứng thư release với 1.6.1; versionCode 10 cho phép cài đè cả
 preview có versionCode 9. Setup Windows chưa ký Authenticode của VPN20; driver
@@ -46,7 +46,7 @@ hành thực sự đã kiểm thử nằm trong báo cáo kèm release.
 
 LAN chỉ chỉnh tại Server. Client không còn ô, nút hoặc lệnh LAN bổ sung.
 Các tuyến đã lưu ở bản cũ được giữ để nâng cấp không làm mất kết nối. Hồ sơ
-đã ghép cập nhật tuyến khi bấm **Kết nối** nếu cả hai đầu từ 1.7.1 trở lên.
+đã ghép cập nhật tuyến khi bấm **Kết nối** nếu cả hai đầu từ 1.8.0 trở lên.
 Sau khi sửa LAN trên Server, lưu rồi bấm Kết nối lại trên Client; giữ nguyên
 khóa, IP VPN và peer. Với Server cũ, tạo mã mời mới để nhận tuyến mới.
 
@@ -118,7 +118,7 @@ không thay trình quản lý dịch vụ của hệ thống.
 ```sh
 mkdir vpn20-client
 # ARM64 thay amd64 bằng arm64
-tar -xzf VPN20-Client-1.7.1-linux-amd64.tar.gz -C vpn20-client
+tar -xzf VPN20-Client-1.8.0-linux-amd64.tar.gz -C vpn20-client
 cd vpn20-client
 sudo bash install.sh
 ```
@@ -156,9 +156,9 @@ sudo apt install nftables wireguard-tools python3 curl ca-certificates
 
 ```sh
 mkdir vpn20-server
-tar -xzf VPN20-1.7.1-linux-amd64.tar.gz -C vpn20-server
+tar -xzf VPN20-1.8.0-linux-amd64.tar.gz -C vpn20-server
 cd vpn20-server
-sudo bash install.sh --archive /absolute/path/VPN20-1.7.1-linux-amd64.tar.gz
+sudo bash install.sh --archive /absolute/path/VPN20-1.8.0-linux-amd64.tar.gz
 sudo systemctl status vpn20
 ```
 
@@ -208,7 +208,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Hoặc dùng image ghcr.io/lehuunghi/vpn20:1.7.1 theo Compose của repo. Giữ volume
+Hoặc dùng image ghcr.io/lehuunghi/vpn20:1.8.0 theo Compose của repo. Giữ volume
 vpn20-data (/data), cấp NET_ADMIN. Dashboard chỉ publish trên 127.0.0.1:51821
 mặc định; đặt VPN20_ADMIN_BIND thành IP LAN nếu cần quản trị từ máy khác.
 Không publish UDP WireGuard. Docker Desktop trên Windows/macOS chạy qua VM;

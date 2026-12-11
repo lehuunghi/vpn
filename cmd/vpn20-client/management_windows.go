@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/lehuunghi/vpn/internal/clientprofile"
+	"github.com/lehuunghi/vpn/internal/clientupdate"
 	"github.com/lehuunghi/vpn/mobile"
 	"io"
 	"os"
@@ -25,7 +26,7 @@ import (
 const tunnelName = "VPN20Client"
 const tunnelService = "WireGuardTunnel$" + tunnelName
 
-var version = "1.7.1"
+var version = "1.8.0"
 
 func hiddenCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, name, args...)
@@ -448,6 +449,7 @@ func printStatus() error {
 	_, pauseErr := os.Stat(filepath.Join(dataDir(), "paused"))
 	result["paused"] = pauseErr == nil
 	result["autoStart"] = startupEnabled()
+	result["update"] = (clientupdate.Manager{Dir: dataDir(), Version: version}).Status()
 	if c, e := readCollection(); e == nil {
 		servers := []map[string]any{}
 		for _, p := range c.Servers {

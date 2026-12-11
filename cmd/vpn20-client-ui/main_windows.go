@@ -58,6 +58,14 @@ type clientStatus struct {
 	Internet         bool     `json:"internetViaServer"`
 	Routes           []string `json:"routes"`
 	AutoStart        bool     `json:"autoStart"`
+	Update           struct {
+		Enabled   bool      `json:"enabled"`
+		Phase     string    `json:"phase"`
+		Latest    string    `json:"latest"`
+		Message   string    `json:"message"`
+		Busy      bool      `json:"busy"`
+		CheckedAt time.Time `json:"checkedAt"`
+	} `json:"update"`
 }
 type result struct {
 	action string
@@ -69,28 +77,34 @@ type queuedCommand struct {
 	arguments []string
 }
 type clientUI struct {
-	serverPicker                      uintptr
-	serverIDs                         []string
-	serverSignature                   string
-	window, state, detail             uintptr
-	buttons, fonts                    []uintptr
-	cli                               string
-	busy, testing, failed             bool
-	busyAction                        string
-	pending                           *queuedCommand
-	results                           chan result
-	context                           context.Context
-	cancel                            context.CancelFunc
-	icon                              uintptr
-	ownedIcon, trayAdded, trayTesting bool
-	taskbarCreated                    uint32
-	trayStep                          int
-	trayStatus                        string
-	trayFallback                      bool
-	internetCheck, deleteServer       uintptr
-	optionsDirty, optionsLoaded       bool
-	startupCheck                      uintptr
-	startup                           bool
+	serverPicker                          uintptr
+	serverIDs                             []string
+	serverSignature                       string
+	window, state, detail                 uintptr
+	buttons, fonts                        []uintptr
+	cli                                   string
+	busy, testing, failed                 bool
+	busyAction                            string
+	pending                               *queuedCommand
+	results                               chan result
+	context                               context.Context
+	cancel                                context.CancelFunc
+	icon                                  uintptr
+	ownedIcon, trayAdded, trayTesting     bool
+	taskbarCreated                        uint32
+	trayStep                              int
+	trayStatus                            string
+	trayFallback                          bool
+	internetCheck, deleteServer           uintptr
+	optionsDirty, optionsLoaded           bool
+	startupCheck                          uintptr
+	startup                               bool
+	updateCheck, updateButton, updateInfo uintptr
+	updateAvailable                       bool
+	updateVersion                         string
+	nextAutoUpdateCheck                   time.Time
+	canvasBrush, panelBrush               uintptr
+	stateColor                            uintptr
 }
 
 func main() {
@@ -162,19 +176,28 @@ func main() {
 	}
 }
 func (ui *clientUI) run() error {
+	ui.stateColor = rgb(32, 39, 37)
 	instance, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	cursor, _, _ := loadCursor.Call(0, 32512)
-	class := windowClass{Instance: instance, Procedure: syscall.NewCallback(windowProcedure), Cursor: cursor, Background: 16, Name: text("VPN20ClientNative")}
+	ui.canvasBrush, _, _ = createSolidBrush.Call(rgb(246, 247, 245))
+	ui.panelBrush, _, _ = createSolidBrush.Call(rgb(255, 255, 255))
+	defer deleteObject.Call(ui.canvasBrush)
+	defer deleteObject.Call(ui.panelBrush)
+	class := windowClass{Instance: instance, Procedure: syscall.NewCallback(windowProcedure), Cursor: cursor, Background: ui.canvasBrush, Name: text("VPN20ClientNative")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if value, _, e := registerClass.Call(uintptr(unsafe.Pointer(&class))); value == 0 {
 		return fmt.Errorf("RegisterClass: %w", e)
 	}
 	var err error
-	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr(appTitle()), 0x00ca0000, 0x80000000, 0x80000000, 590, 610, 0, 0, instance, 0)
+	bounds := rect{Right: 618, Bottom: 641}
+	if ok, _, e := windows.NewLazySystemDLL("user32.dll").NewProc("AdjustWindowRectEx").Call(uintptr(unsafe.Pointer(&bounds)), 0x02ca0000, 0, 0); ok == 0 {
+		return fmt.Errorf("AdjustWindowRectEx: %w", e)
+	}
+	ui.window, _, err = createWindow.Call(0, uintptr(unsafe.Pointer(class.Name)), ptr(appTitle()), 0x02ca0000, 0x80000000, 0x80000000, uintptr(bounds.Right-bounds.Left), uintptr(bounds.Bottom-bounds.Top), 0, 0, instance, 0)
 	if ui.window == 0 {
 		return fmt.Errorf("CreateWindow: %w", err)
 	}
-	for _, spec := range []struct{ height, weight int32 }{{-18, 400}, {-28, 600}} {
+	for _, spec := range []struct{ height, weight int32 }{{-16, 400}, {-27, 600}, {-13, 400}} {
 		font, _, _ := createFont.Call(uintptr(spec.height), 0, 0, 0, uintptr(spec.weight), 0, 0, 0, 1, 0, 0, 5, 0, ptr("Segoe UI"))
 		ui.fonts = append(ui.fonts, font)
 	}
@@ -185,19 +208,26 @@ func (ui *clientUI) run() error {
 			}
 		}
 	}()
-	title := ui.control("STATIC", appTitle(), 28, 20, 520, 48, 0, 0)
+	title := ui.control("STATIC", appTitle(), 30, 24, 558, 36, 0, 0)
 	sendMessage.Call(title, 0x30, ui.fonts[1], 1)
-	ui.control("STATIC", "Kết nối an toàn vào mạng VPN và LAN của bạn.", 30, 78, 520, 40, 0, 0)
-	ui.state = ui.control("STATIC", "Đang kiểm tra trạng thái…", 30, 132, 520, 42, 0, 0)
-	ui.detail = ui.control("STATIC", "Thêm server bằng gói mời; giữ nguyên các server đã ghép.", 30, 184, 520, 46, 0, 0)
-	ui.serverPicker = ui.control("COMBOBOX", "", 30, 232, 350, 220, 1007, 0x00210003)
-	ui.deleteServer = ui.control("BUTTON", "Xóa server", 395, 232, 155, 30, 1008, 0x10000)
-	for index, caption := range []string{"Thêm server", "Kết nối", "Ngắt kết nối"} {
-		ui.buttons = append(ui.buttons, ui.control("BUTTON", caption, 30+175*index, 270, 155, 42, uintptr(1001+index), 0x10000))
-	}
-	ui.internetCheck = ui.control("BUTTON", "Dùng Internet qua Server", 30, 333, 520, 30, 1004, 0x10003 /* tab stop + auto checkbox */)
-	ui.startupCheck = ui.control("BUTTON", "Khởi động cùng Windows và tự kết nối", 30, 375, 520, 30, 1006, 0x10003)
-	ui.control("STATIC", "LAN được cấu hình trên Server. Tùy chọn Internet áp dụng khi bấm Kết nối. Khởi động Windows áp dụng ngay.", 30, 420, 520, 65, 0, 0)
+	ui.control("STATIC", "Mạng riêng của bạn, ngay trên thiết bị này.", 30, 65, 558, 24, 0, 0)
+	ui.state = ui.control("STATIC", "Đang kiểm tra trạng thái…", 44, 127, 530, 36, 0, 0)
+	sendMessage.Call(ui.state, 0x30, ui.fonts[1], 1)
+	ui.detail = ui.control("STATIC", "Thêm server bằng gói mời để bắt đầu.", 44, 174, 530, 46, 0, 0)
+	ui.control("STATIC", "Server của bạn", 30, 251, 558, 23, 0, 0)
+	ui.serverPicker = ui.control("COMBOBOX", "", 30, 280, 402, 220, 1007, 0x00210003)
+	ui.deleteServer = ui.control("BUTTON", "Xóa server", 444, 279, 144, 36, 1008, 0x1000b)
+	ui.buttons = append(ui.buttons, ui.control("BUTTON", "Thêm server", 290, 332, 144, 46, 1001, 0x1000b))
+	ui.buttons = append(ui.buttons, ui.control("BUTTON", "Kết nối", 30, 332, 248, 46, 1002, 0x1000b))
+	ui.buttons = append(ui.buttons, ui.control("BUTTON", "Ngắt kết nối", 446, 332, 142, 46, 1003, 0x1000b))
+	ui.internetCheck = ui.control("BUTTON", "Dùng Internet qua Server", 30, 402, 558, 28, 1004, 0x10003)
+	ui.control("STATIC", "Bỏ tích để Internet dùng mạng hiện tại. LAN vẫn qua VPN.\nÁp dụng khi bấm Kết nối.", 54, 432, 534, 40, 0, 0)
+	ui.startupCheck = ui.control("BUTTON", "Khởi động cùng Windows và tự kết nối", 30, 484, 558, 28, 1006, 0x10003)
+	ui.updateCheck = ui.control("BUTTON", "Tự động cập nhật phiên bản mới", 30, 530, 402, 28, 1010, 0x10003)
+	ui.updateButton = ui.control("BUTTON", "Kiểm tra", 454, 526, 134, 38, 1009, 0x1000b)
+	ui.updateInfo = ui.control("STATIC", "Tự kiểm tra và cập nhật bản ổn định mới.", 30, 565, 558, 24, 0, 0)
+	sendMessage.Call(ui.updateInfo, 0x30, ui.fonts[2], 1)
+	ui.control("STATIC", "Đóng cửa sổ để thu xuống khay hệ thống. VPN vẫn chạy nền.", 30, 604, 558, 24, 0, 0)
 	if !ui.startup {
 		showWindow.Call(ui.window, windows.SW_SHOWNORMAL)
 	}
@@ -223,6 +253,9 @@ func (ui *clientUI) run() error {
 		// An empty server picker returns CB_ERR. Exercise its notification in
 		// the real installed GUI so it cannot become an out-of-range panic.
 		sendMessage.Call(ui.window, 0x0111, uintptr(1<<16|1007), ui.serverPicker)
+		if os.Getenv("VPN20_UI_VISUAL_TEST") == "1" {
+			ui.complete(result{action: "status", output: []byte(`{"servers":[{"id":"sample-office","name":"Văn phòng"}],"selectedServer":"sample-office","activeServer":"sample-office","paired":true,"bridgeRunning":true,"wireguardRunning":true,"connected":true,"path":"relay","internetViaServer":false,"autoStart":true,"update":{"enabled":true,"phase":"current","message":"Tự động kiểm tra bản ổn định mới. Hồ sơ và khóa được giữ."}}`)})
+		}
 		setTimer.Call(ui.window, 2, 2000, 0)
 	} else {
 		setTimer.Call(ui.window, 1, 3000, 0)
@@ -236,6 +269,9 @@ func (ui *clientUI) run() error {
 		}
 		if value == 0 {
 			return nil
+		}
+		if handled, _, _ := user32.NewProc("IsDialogMessageW").Call(ui.window, uintptr(unsafe.Pointer(&msg))); handled != 0 {
+			continue
 		}
 		translateMessage.Call(uintptr(unsafe.Pointer(&msg)))
 		dispatchMessage.Call(uintptr(unsafe.Pointer(&msg)))
@@ -258,6 +294,15 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			return 0
 		}
 		switch msg {
+		case 0x14: // WM_ERASEBKGND
+			ui.paintBackground(wparam)
+			return 1
+		case 0x135, 0x138: // native checkboxes/static labels
+			return ui.colorControl(wparam, lparam)
+		case 0x2b: // WM_DRAWITEM, real native owner-drawn buttons
+			if ui.drawButton(lparam) {
+				return 1
+			}
 		case wmTray:
 			switch uint32(lparam) & 0xffff {
 			case 0x202, 0x203, 0x400, 0x401:
@@ -289,6 +334,15 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 				ui.request("disconnect")
 			case 1004:
 				ui.optionsDirty = true
+			case 1009:
+				if ui.updateAvailable {
+					ui.request("update-now")
+				} else {
+					ui.request("update-check")
+				}
+			case 1010:
+				checked, _, _ := sendMessage.Call(ui.updateCheck, 0xf0, 0, 0)
+				ui.request("auto-update", strconv.FormatBool(checked == 1))
 			case 1008:
 				index, _, _ := sendMessage.Call(ui.serverPicker, 0x147, 0, 0)
 				if index < uintptr(len(ui.serverIDs)) {
@@ -405,6 +459,11 @@ func (ui *clientUI) enableControls(on bool) {
 	if ui.startupCheck != 0 {
 		enableWindow.Call(ui.startupCheck, value)
 	}
+	for _, control := range []uintptr{ui.updateCheck, ui.updateButton} {
+		if control != 0 {
+			enableWindow.Call(control, value)
+		}
+	}
 }
 func (ui *clientUI) requestConnect() {
 	checked, _, _ := sendMessage.Call(ui.internetCheck, 0xf0 /* BM_GETCHECK */, 0, 0)
@@ -446,6 +505,18 @@ func (ui *clientUI) complete(r result) {
 		setText.Call(ui.state, ptr("Không đọc được trạng thái"))
 		return
 	}
+	// Keep updates available while the VPN service is paused. This process is
+	// independent of the interactive command queue, so Connect stays usable.
+	if !ui.testing && status.Update.Enabled && !status.Update.Busy && time.Since(status.Update.CheckedAt) > 6*time.Hour && time.Now().After(ui.nextAutoUpdateCheck) {
+		ui.nextAutoUpdateCheck = time.Now().Add(6 * time.Hour)
+		go func() {
+			ctx, cancel := context.WithTimeout(ui.context, 30*time.Second)
+			defer cancel()
+			command := exec.CommandContext(ctx, ui.cli, "update-auto")
+			command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+			_ = command.Run()
+		}()
+	}
 	signatureBytes, _ := json.Marshal(status.Servers)
 	signature := string(signatureBytes) + status.SelectedServer
 	if signature != ui.serverSignature {
@@ -479,6 +550,30 @@ func (ui *clientUI) complete(r result) {
 		detail = "Bấm Kết nối để chuyển sang server đã chọn. Phiên đang chạy được giữ đến khi bạn kết nối."
 	}
 	ui.trayStatus = title
+	ui.stateColor = rgb(32, 39, 37)
+	if status.Connected {
+		ui.stateColor = rgb(18, 122, 101)
+	}
+	if status.ErrorCode != "" {
+		ui.stateColor = rgb(172, 57, 57)
+	}
+	var autoUpdate uintptr
+	if status.Update.Enabled {
+		autoUpdate = 1
+	}
+	sendMessage.Call(ui.updateCheck, 0xf1, autoUpdate, 0)
+	ui.updateAvailable = status.Update.Latest != ""
+	updateTitle := "Kiểm tra"
+	if ui.updateAvailable {
+		updateTitle = "Cập nhật"
+	}
+	setText.Call(ui.updateButton, ptr(updateTitle))
+	setText.Call(ui.updateInfo, ptr(status.Update.Message))
+	font := ui.fonts[1]
+	if len([]rune(title)) > 34 {
+		font = ui.fonts[0]
+	}
+	sendMessage.Call(ui.state, 0x30, font, 1)
 	ui.ensureTray()
 	setText.Call(ui.state, ptr(title))
 	setText.Call(ui.detail, ptr(detail))

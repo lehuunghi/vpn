@@ -14,6 +14,8 @@ install -m 0755 "$root/vpn20-client-open" /usr/local/bin/vpn20-client-open
 install -m 0644 "$root/vpn20-client.service" /etc/systemd/system/vpn20-client.service
 install -d -m 0755 /usr/local/share/applications
 install -m 0644 "$root/vpn20-client.desktop" /usr/local/share/applications/vpn20-client.desktop
+install -d -m 0755 /usr/local/share/icons/hicolor/scalable/apps
+install -m 0644 "$root/vpn20.svg" /usr/local/share/icons/hicolor/scalable/apps/vpn20.svg
 systemctl daemon-reload
 systemctl enable --now vpn20-client.service
 for ((i=0;i<15;i++)); do

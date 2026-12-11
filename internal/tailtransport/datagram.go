@@ -15,18 +15,21 @@ const payloadSize = 1220
 const maxPacket = 65535
 
 type assembly struct {
-	parts [][]byte
-	total int
-	at    time.Time
+	data         []byte
+	seen         uint64
+	count, total int
+	at           time.Time
 }
 
 // Framer has one writer and one reader. Reassembly is bounded to 16 packets
 // and 5 seconds; malformed and duplicate frames never grow memory unboundedly.
 type Framer struct {
-	conn    net.Conn
-	writeMu sync.Mutex
-	seq     uint32
-	pending map[uint32]*assembly
+	conn        net.Conn
+	writeMu     sync.Mutex
+	seq         uint32
+	pending     map[uint32]*assembly
+	writeBuffer [1232]byte
+	readBuffer  [1233]byte
 }
 
 func NewFramer(c net.Conn) *Framer { return &Framer{conn: c, pending: make(map[uint32]*assembly)} }
@@ -41,7 +44,7 @@ func (f *Framer) WritePacket(p []byte) error {
 	n := (len(p) + payloadSize - 1) / payloadSize
 	for i := 0; i < n; i++ {
 		end := min((i+1)*payloadSize, len(p))
-		b := make([]byte, 12+end-i*payloadSize)
+		b := f.writeBuffer[:12+end-i*payloadSize]
 		copy(b, "V20\x01")
 		binary.BigEndian.PutUint32(b[4:8], f.seq)
 		binary.BigEndian.PutUint16(b[8:10], uint16(i))
@@ -57,7 +60,7 @@ func (f *Framer) WritePacket(p []byte) error {
 }
 
 func (f *Framer) ReadPacket() ([]byte, error) {
-	b := make([]byte, 1233)
+	b := f.readBuffer[:]
 	for {
 		n, err := f.conn.Read(b)
 		if err != nil {
@@ -97,34 +100,28 @@ func (f *Framer) ReadPacket() ([]byte, error) {
 				}
 				delete(f.pending, oldestID)
 			}
-			a = &assembly{parts: make([][]byte, count), at: time.Now()}
+			a = &assembly{data: make([]byte, min(count*payloadSize, maxPacket)), count: count, at: time.Now()}
 			f.pending[id] = a
 		}
-		if len(a.parts) != count || a.parts[i] != nil {
+		if a.count != count || a.seen&(uint64(1)<<i) != 0 {
 			continue
 		}
-		a.parts[i] = append([]byte(nil), b[12:n]...)
+		if i*payloadSize+n-12 > len(a.data) {
+			delete(f.pending, id)
+			continue
+		}
+		copy(a.data[i*payloadSize:], b[12:n])
+		a.seen |= uint64(1) << i
 		a.total += n - 12
 		if a.total > maxPacket {
 			delete(f.pending, id)
 			continue
 		}
-		complete := true
-		for _, p := range a.parts {
-			if p == nil {
-				complete = false
-				break
-			}
-		}
-		if !complete {
+		if a.seen != (uint64(1)<<count)-1 {
 			continue
 		}
-		out := make([]byte, 0, a.total)
-		for _, p := range a.parts {
-			out = append(out, p...)
-		}
 		delete(f.pending, id)
-		return out, nil
+		return a.data[:a.total], nil
 	}
 }
 

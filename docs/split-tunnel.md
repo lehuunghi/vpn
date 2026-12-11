@@ -1,6 +1,6 @@
 # Chỉ vào LAN qua VPN, Internet dùng mạng hiện tại
 
-1. Cài đè Server và Client 1.7.1. Giữ dữ liệu Server và hồ sơ Client.
+1. Cài đè Server và Client 1.8.0. Giữ dữ liệu Server và hồ sơ Client.
 2. Trong dashboard Server, mở **Cài đặt → Truy cập LAN → Tìm mạng LAN của
    Server**, chọn đúng card mạng rồi **Lưu cài đặt**. Mục **Mạng VPN và LAN**
    cần mạng VPN và LAN thật. Ví dụ: `10.8.0.0/24, 192.168.0.0/21`.
@@ -19,7 +19,7 @@ còn nằm trong hồ sơ cũ. Không chỉnh card mạng vật lý hay DNS củ
 Trên Windows, lệnh `vpn20-client.exe status` cần có `internetViaServer:false`
 và `routes` chứa cả mạng VPN lẫn LAN đích. Chỉ `connected:true` và
 `routes:["10.8.0.0/24"]` chưa đủ để truy cập LAN khác như `192.168.0.0/21`.
-Client 1.7.1 vẫn kết nối Server cũ bằng tuyến đã lưu; muốn tự cập nhật tuyến
+Client 1.8.0 vẫn kết nối Server cũ bằng tuyến đã lưu; muốn tự cập nhật tuyến
 phải nâng cấp Server. Máy đang kết nối cần bấm Kết nối lại sau khi sửa LAN.
 
 Trên Android, nếu bật VPN luôn bật, tắt **Chặn kết nối không qua VPN** để

@@ -23,7 +23,7 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
    Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
-3. Cập nhật cả Server và Client lên 1.7.1, lưu mạng trên Server rồi bấm
+3. Cập nhật cả Server và Client lên 1.8.0, lưu mạng trên Server rồi bấm
    **Kết nối** trên Android/Windows/Linux/macOS để tải tuyến mới. Khóa, IP
    VPN và peer đã ghép được giữ; không cần mã mời mới. Tuyến chỉ cập nhật
    khi mở kết nối, không thay đổi giữa phiên đang chạy. Client giữ cấu hình
@@ -135,7 +135,7 @@ cổng WireGuard ra router để sửa việc này.
 
 ## Đường LAN bị khựng hoặc rất chậm
 
-Cập nhật **cả Server và Client lên 1.7.1**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
+Cập nhật **cả Server và Client lên 1.8.0**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
 khi mất mảnh: trước đây 16 gói thiếu mảnh có thể làm rơi cả gói mới/ACK TCP
 trong tối đa 5 giây. Đồng thời bỏ SQLite khỏi đường xử lý từng gói và tăng
 buffer UDP loopback. Đã tái hiện bằng kiểm thử mất mảnh và truyền 5,6 MB.

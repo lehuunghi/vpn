@@ -9,6 +9,7 @@ stage="dist/linux-client-$arch"
 mkdir -p "$stage/licenses" dist/release
 CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=$version" -o "$stage/vpn20-client" ./cmd/vpn20-client
 cp LICENSE NOTICE "$stage/"
+cp web/public/favicon.svg "$stage/vpn20.svg"
 cp docs/multi-platform.md "$stage/INSTALL.md"
 cp packaging/linux-client/{install.sh,uninstall.sh,vpn20-client.service,vpn20-client.desktop,vpn20-client-open} "$stage/"
 chmod 0755 "$stage/vpn20-client" "$stage/install.sh" "$stage/uninstall.sh"
@@ -21,5 +22,5 @@ while IFS='|' read -r module directory; do
     mkdir -p "$target"; cp "$file" "$target/"
   done
 done < <(go list -m -f '{{.Path}}|{{.Dir}}' all)
-tar -C "$stage" --owner=0 --group=0 -czf "dist/release/VPN20-Client-$version-linux-$arch.tar.gz" vpn20-client vpn20-client-open install.sh uninstall.sh vpn20-client.service vpn20-client.desktop LICENSE NOTICE SOURCE.txt INSTALL.md licenses
+tar -C "$stage" --owner=0 --group=0 -czf "dist/release/VPN20-Client-$version-linux-$arch.tar.gz" vpn20-client vpn20-client-open install.sh uninstall.sh vpn20-client.service vpn20-client.desktop vpn20.svg LICENSE NOTICE SOURCE.txt INSTALL.md licenses
 sha256sum "dist/release/VPN20-Client-$version-linux-$arch.tar.gz"

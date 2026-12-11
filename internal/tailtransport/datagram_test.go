@@ -117,3 +117,35 @@ func TestFramerRejectsMalformedAndOversize(t *testing.T) {
 		t.Fatal("malformed packet polluted next datagram", err)
 	}
 }
+
+func TestReassemblyOrderDuplicatesAndReturnedOwnership(t *testing.T) {
+	for _, size := range []int{1, 1220, 1221, 1312, 9000, 65535} {
+		wire := &queuedDatagrams{}
+		writer := NewFramer(wire)
+		want := bytes.Repeat([]byte{42}, size)
+		if err := writer.WritePacket(want); err != nil {
+			t.Fatal(err)
+		}
+		// Reverse fragments and duplicate each one, including the final fragment.
+		frames := wire.packets
+		wire.packets = nil
+		for i := len(frames) - 1; i >= 0; i-- {
+			wire.packets = append(wire.packets, frames[i], frames[i])
+		}
+		reader := NewFramer(wire)
+		got, err := reader.ReadPacket()
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("reorder/duplicate at %d: %v", size, err)
+		}
+		wire.packets = nil
+		if err := writer.WritePacket([]byte("next packet")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := reader.ReadPacket(); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatalf("returned packet reused at %d", size)
+		}
+	}
+}
