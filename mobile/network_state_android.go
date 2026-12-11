@@ -4,9 +4,13 @@ package mobile
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
+	"net/netip"
 	"sync"
 	"sync/atomic"
+	"syscall"
+	"time"
 
 	"tailscale.com/net/netmon"
 )
@@ -34,6 +38,7 @@ func UpdateAndroidNetworkState(raw string) error {
 		return err // Leave the last valid snapshot intact.
 	}
 	ensureAndroidNetworkGetter()
+	prefixes = withPhysicalIPv4(prefixes, androidPhysicalIPv4)
 	interfaces := []netmon.Interface{}
 	if state.Name != "" {
 		addresses := make([]net.Addr, 0, len(prefixes))
@@ -52,6 +57,39 @@ func UpdateAndroidNetworkState(raw string) error {
 	androidPhysicalInterfaces.Store(&interfaces)
 	netmon.UpdateLastKnownDefaultRouteInterface(state.Name)
 	return nil
+}
+
+func androidPhysicalIPv4() (netip.Addr, bool) {
+	protectorState.RLock()
+	p := protectorState.value
+	protectorState.RUnlock()
+	if p == nil {
+		return netip.Addr{}, false
+	}
+	dialer := net.Dialer{Timeout: 2 * time.Second, Control: func(_, _ string, raw syscall.RawConn) error {
+		var controlErr error
+		if err := raw.Control(func(fd uintptr) {
+			if !p.Protect(int(fd)) {
+				controlErr = errors.New("physical IPv4 unavailable")
+			}
+		}); err != nil {
+			return err
+		}
+		return controlErr
+	}}
+	// UDP connect asks the kernel for a route/source; no packet is written.
+	// Protection + Network.bindSocket ensure /0 cannot select the VPN here.
+	connection, err := dialer.Dial("udp4", "8.8.8.8:53")
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	defer connection.Close()
+	address, ok := connection.LocalAddr().(*net.UDPAddr)
+	if !ok {
+		return netip.Addr{}, false
+	}
+	ip, ok := netip.AddrFromSlice(address.IP)
+	return ip.Unmap(), ok
 }
 
 // AndroidNetworkState exposes counts from netmon itself for tests/diagnostics.

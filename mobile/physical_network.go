@@ -43,3 +43,21 @@ func parsePhysicalNetwork(raw string) (physicalNetwork, []netip.Prefix, error) {
 	}
 	return state, prefixes, nil
 }
+
+// Android can expose an IPv6-only LinkProperties while providing IPv4 through
+// a stacked 464XLAT interface. Only a socket explicitly bound to that physical
+// Network may supply the missing IPv4 source; never use the process default.
+func withPhysicalIPv4(prefixes []netip.Prefix, discover func() (netip.Addr, bool)) []netip.Prefix {
+	if len(prefixes) == 0 {
+		return prefixes
+	}
+	for _, prefix := range prefixes {
+		if prefix.Addr().Is4() {
+			return prefixes
+		}
+	}
+	if address, ok := discover(); ok && address.Is4() && address.IsGlobalUnicast() {
+		return append(prefixes, netip.PrefixFrom(address, 32))
+	}
+	return prefixes
+}

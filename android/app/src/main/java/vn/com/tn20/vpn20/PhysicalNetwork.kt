@@ -13,6 +13,7 @@ object PhysicalNetwork {
             link.address.hostAddress?.substringBefore('%')?.let { "$it/${link.prefixLength}" }
         }?.distinct()?.sorted() ?: emptyList()
         return JSONObject().put("name", name).put("index", index.coerceAtLeast(0))
-            .put("mtu", properties?.mtu ?: 0).put("addresses", JSONArray(addresses)).toString()
+            .put("mtu", properties?.mtu ?: 0).put("addresses", JSONArray(addresses))
+            .put("revision", properties?.hashCode() ?: 0).toString()
     }
 }

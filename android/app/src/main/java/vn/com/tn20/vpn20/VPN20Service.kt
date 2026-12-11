@@ -103,6 +103,10 @@ class VPN20Service : VpnService() {
         // underlay addresses before a Tailcat engine/netcheck is constructed.
         if (chosen != null && properties?.interfaceName.isNullOrBlank()) return
         val physical = PhysicalNetwork.snapshot(properties)
+        val previousNetwork = underlyingNetwork
+        // A protected IPv4 source probe for 464XLAT must bind to the new
+        // physical Network, including during a Wi-Fi/cellular transition.
+        underlyingNetwork = chosen
         Mobile.updateAndroidNetworkState(physical)
         val signature = listOf(chosen?.networkHandle, physical, properties?.dnsServers?.sortedBy { it.hostAddress }).joinToString("|")
         val caps = chosen?.let { networks.getNetworkCapabilities(it) }
@@ -113,8 +117,7 @@ class VPN20Service : VpnService() {
             else -> "none"
         }
         ConnectionState.physicalNetwork = "$kind ipv4=${properties?.linkAddresses?.any { it.address is java.net.Inet4Address } == true} ipv6=${properties?.linkAddresses?.any { it.address is java.net.Inet6Address } == true}"
-        if (chosen != underlyingNetwork || signature != underlyingSignature) {
-            underlyingNetwork = chosen
+        if (chosen != previousNetwork || signature != underlyingSignature) {
             underlyingSignature = signature
             setUnderlyingNetworks(chosen?.let { arrayOf(it) })
             networkChanged = true
