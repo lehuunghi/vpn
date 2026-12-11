@@ -4,6 +4,11 @@ on:
     branches: [feat/tailcat-android, release/v1.6.1, release/v1.7.0, fix/client-lan-split]
     paths: ['android/**', 'mobile/**', 'internal/wg/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android-runtime.yml']
   workflow_dispatch:
+    inputs:
+      only_relay:
+        description: 'Run only the relay backend and Wi-Fi/cellular handoff fixture'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,28 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - api: 35
-            target: google_apis
-            pages: 4096
-          - api: 35
-            target: google_apis
-            pages: 4096
-            server: relay
-          - api: 35
-            target: google_apis_ps16k
-            pages: 16384
-          - api: 36
-            target: google_apis
-            pages: 4096
-          - api: '37.0'
-            target: google_apis
-            pages: 4096
-            ram: 4096M
-          - api: '37.2'
-            target: google_apis_ps16k
-            pages: 16384
-            ram: 4096M
+        include: ${{ fromJSON(inputs.only_relay && '[{"api":35,"target":"google_apis","pages":4096,"server":"relay"}]' || '[{"api":35,"target":"google_apis","pages":4096},{"api":35,"target":"google_apis","pages":4096,"server":"relay"},{"api":35,"target":"google_apis_ps16k","pages":16384},{"api":36,"target":"google_apis","pages":4096},{"api":"37.0","target":"google_apis","pages":4096,"ram":"4096M"},{"api":"37.2","target":"google_apis_ps16k","pages":16384,"ram":"4096M"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e

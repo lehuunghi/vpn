@@ -9,7 +9,17 @@ work="$RUNNER_TEMP/vpn20-android-fixture"
 mkdir -p "$work"; chmod 700 "$work"
 server_pid=''; echo_pid=''; fixture_aliases=()
 collect() {
-  timeout 10s adb exec-out cat /data/local/tmp/vpn20-throughput.json > "$evidence/android-throughput.json" 2>/dev/null || true
+  timeout 10s adb logcat -d -s VPN20Throughput:I '*:S' > "$work/throughput.log" 2>/dev/null || true
+  python3 - "$work/throughput.log" "$evidence/android-throughput.json" <<'PY'
+import json,pathlib,sys
+values=[]
+for line in pathlib.Path(sys.argv[1]).read_text(errors='replace').splitlines():
+    try:
+        value=json.loads(line[line.index('{'):])
+        if value.get('bytes_each_direction',0)>0 and value.get('elapsed_ms',0)>0: values.append(value)
+    except (ValueError,TypeError): pass
+pathlib.Path(sys.argv[2]).write_text(json.dumps(values[-1] if values else {'error':'measurement unavailable; inspect test results'}))
+PY
   timeout 10s adb exec-out cat /data/local/tmp/vpn20-ui.png > "$evidence/android-ui.png" 2>/dev/null || true
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true

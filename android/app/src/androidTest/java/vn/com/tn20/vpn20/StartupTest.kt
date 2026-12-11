@@ -126,7 +126,7 @@ class StartupTest {
                     .put("echo_mbps", total * 8.0 / elapsed / 1000.0).put("path", ConnectionState.path)
                     .put("backend", InstrumentationRegistry.getArguments().getString("serverBackend"))
                 File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "ci-throughput.json").writeText(report.toString())
-                shell("run-as ${InstrumentationRegistry.getInstrumentation().targetContext.packageName} cat files/ci-throughput.json > /data/local/tmp/vpn20-throughput.json")
+                android.util.Log.i("VPN20Throughput",report.toString())
             } finally { socket.close(); writer.join(5000) }
             error.get()?.let { throw AssertionError("Bulk tunnel writer failed", it) }
             assertFalse("Bulk tunnel writer leaked", writer.isAlive)
