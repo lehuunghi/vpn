@@ -1,4 +1,4 @@
-# Cài đặt VPN20 Server 1.7.0 — Tailcat duy nhất
+# Cài đặt VPN20 Server 1.7.1 — Tailcat duy nhất
 
 VPN20 Server và VPN20 Client kết nối qua Tailcat. WireGuard chỉ là lớp mã hóa
 nội bộ. Không mở UDP WireGuard, không có tệp cấu hình trực tiếp để phát cho
@@ -12,8 +12,8 @@ runtime/driver cần thiết. Dashboard quản trị mặc định ở cổng TC
 
 ## Linux
 
-Tải `VPN20-1.7.0-linux-amd64.tar.gz` hoặc `VPN20-1.7.0-linux-arm64.tar.gz` tại
-[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.7.0).
+Tải `VPN20-1.7.1-linux-amd64.tar.gz` hoặc `VPN20-1.7.1-linux-arm64.tar.gz` tại
+[trang phát hành](https://github.com/lehuunghi/vpn/releases/tag/v1.7.1).
 Cần systemd, root, nftables và hỗ trợ WireGuard trong kernel; nếu kernel không
 hỗ trợ, cài wireguard-go để dùng backend userspace.
 
@@ -21,9 +21,9 @@ Bộ cài được kèm trong archive:
 
 ```sh
 mkdir vpn20-server
-tar -xzf VPN20-1.7.0-linux-amd64.tar.gz -C vpn20-server
+tar -xzf VPN20-1.7.1-linux-amd64.tar.gz -C vpn20-server
 cd vpn20-server
-sudo bash install.sh --archive /duong-dan/VPN20-1.7.0-linux-amd64.tar.gz
+sudo bash install.sh --archive /duong-dan/VPN20-1.7.1-linux-amd64.tar.gz
 ```
 
 Dữ liệu trong `/var/lib/vpn20`, cấu hình dịch vụ trong `/etc/vpn20/vpn20.env`.
@@ -32,7 +32,7 @@ Quy tắc chặn WireGuard từ ngoài loopback là bắt buộc, kể cả khi 
 
 ## macOS và Linux Client
 
-Bản 1.7.0 có Server/Client macOS Intel và Apple Silicon dạng `.pkg`, cùng
+Bản 1.7.1 có Server/Client macOS Intel và Apple Silicon dạng `.pkg`, cùng
 Linux Client amd64/arm64 dạng archive kèm bộ cài systemd. Xem
 [hướng dẫn chi tiết](multi-platform.md) cho yêu cầu, cài, ghép, tự khởi động,
 gỡ cài đặt và vị trí dữ liệu. Gói macOS chưa ký Developer ID/notarized.
@@ -62,7 +62,7 @@ ra Internet. Docker cần `NET_ADMIN` và nftables trong image để giới hạ
 Split tunnel giữ Internet và DNS thông thường trên mạng hiện tại. Chọn subnet
 VPN/LAN không trùng mạng phía Client. MTU nội bộ cố định 1280.
 
-Android và Windows Client 1.7.0 có thể chọn **Dùng Internet qua Server**; mặc định vẫn
+Android và Windows Client 1.7.1 có thể chọn **Dùng Internet qua Server**; mặc định vẫn
 chỉ VPN/LAN. Có tùy chọn bật/tắt khởi động cùng Windows và tự kết nối,
 được giữ qua nâng cấp. Android có thể bật VPN luôn bật trong cài đặt Android;
 không bật chặn kết nối ngoài VPN nếu muốn Internet tiếp tục đi ngoài tunnel.
@@ -88,8 +88,8 @@ Xem [báo cáo kiểm thử](tailcat-test-results.md) để phân biệt kiểm 
 với kiểm thử trên thiết bị thật.
 
 Hướng dẫn truy cập LAN: [Truy cập LAN](lan-access.md). Cập nhật Server và
-Client lên 1.7.0, cài đè APK release để giữ cấu hình. Android nhận LAN khi
-ghép; nếu thiếu LAN, lưu LAN trên Server rồi thêm hồ sơ bằng mã mời mới.
+Client lên 1.7.1, cài đè APK release để giữ cấu hình. Nếu thiếu LAN, lưu
+LAN trên Server rồi bấm Kết nối lại trên Client để cập nhật tuyến.
 Các tuyến đã bổ sung ở bản cũ vẫn được giữ; xem [hướng dẫn Android](android-lan-recovery.md).
-Windows ghép lại bằng mã mới nếu cần nhận tuyến mới hoặc sửa danh tính;
+Windows cũng cập nhật tuyến khi Kết nối; chỉ cần mã mới khi sửa danh tính;
 xem [hướng dẫn Windows](windows-client-recovery.md). Không xóa khóa hay dữ liệu cũ.

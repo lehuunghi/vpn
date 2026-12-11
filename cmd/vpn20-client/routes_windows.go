@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"flag"
+	"github.com/lehuunghi/vpn/internal/clientprofile"
 	"io"
 	"net"
 	"net/netip"
@@ -147,8 +148,8 @@ func effectiveConfig(p profile) (*conf.Config, error) {
 		}
 	}
 	for _, route := range peer.AllowedIPs {
-		if route.Bits() == 0 {
-			return nil, errors.New("Cấu hình gốc cần dùng tuyến VPN/LAN. Hãy ghép lại bằng mã mới.")
+		if clientprofile.IsInternetRoute(route) {
+			continue
 		}
 		add(route)
 	}
@@ -157,6 +158,20 @@ func effectiveConfig(p profile) (*conf.Config, error) {
 			add(netip.MustParsePrefix(route))
 		}
 	}
+	if len(routes) == 0 {
+		return nil, errors.New("Thiếu tuyến VPN/LAN. Cấu hình LAN trên Server rồi ghép lại thiết bị.")
+	}
+	addresses := c.Interface.Addresses
+	c.Interface.Addresses = nil
+	for _, address := range addresses {
+		if !clientprofile.IsInternetPlaceholder(address, addresses) {
+			c.Interface.Addresses = append(c.Interface.Addresses, address)
+		}
+	}
+	legacyDNS := c.Interface.DNS
+	// A split tunnel must inherit the physical network's resolver. Old profiles
+	// can contain DNS/search domains even when InternetViaServer is false.
+	c.Interface.DNS, c.Interface.DNSSearch = nil, nil
 	if p.Internet {
 		// Two /1s cover each family without WireGuard for Windows' /0
 		// kill-switch, which would block the separate Tailcat service process.
@@ -186,6 +201,14 @@ func effectiveConfig(p profile) (*conf.Config, error) {
 		}
 		c.Interface.DNS = nil
 		dns := p.DNS
+		if strings.TrimSpace(dns) == "" {
+			for _, address := range legacyDNS {
+				if dns != "" {
+					dns += ","
+				}
+				dns += address.String()
+			}
+		}
 		if strings.TrimSpace(dns) == "" {
 			dns = "1.1.1.1, 1.0.0.1"
 		}

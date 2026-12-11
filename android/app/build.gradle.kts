@@ -9,8 +9,8 @@ android {
         resValue("string", "app_name", if (testApp) "VPN20 Client TEST" else "VPN20 Client")
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = if (testApp) "1.7.0-test" else "1.7.0"
+        versionCode = 11
+        versionName = if (testApp) "1.7.1-test" else "1.7.1"
         ndk { abiFilters += (providers.gradleProperty("vpn20Abis").orNull ?: "arm64-v8a").split(',') }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -45,7 +45,7 @@ val createDebugKeystore by tasks.registering(Exec::class) {
         "-alias", "androiddebugkey", "-dname", "CN=Android Debug,O=Android,C=US",
         "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-noprompt")
 }
-tasks.matching { it.name == "validateSigningDebug" }.configureEach { dependsOn(createDebugKeystore) }
+tasks.matching { it.name == "validateSigningDebug" || it.name == "validateSigningDebugAndroidTest" }.configureEach { dependsOn(createDebugKeystore) }
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation(files("libs/tailcat.aar"))

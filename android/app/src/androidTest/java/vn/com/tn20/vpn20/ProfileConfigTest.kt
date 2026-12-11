@@ -6,6 +6,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileConfigTest {
+    @Test fun legacyInlineDNSAndInternetRoutesDoNotCaptureSplitInternet() {
+        val text="[Interface]\nPrivateKey = ${KeyPair().privateKey.toBase64()}\nAddress = 10.8.0.2/32, fd00:5650:4e32:ffff::a08:2/128\nDNS = 198.18.200.53, corp.test\n\n[Peer]\nPublicKey = ${KeyPair().publicKey.toBase64()}\nAllowedIPs = 10.8.0.0/24, 192.168.0.0/21, 0.0.0.0/0, ::/0, 0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1\nEndpoint = 127.0.0.1:51830\n"
+        val saved=JSONObject().put("config",text).put("identity","kept")
+        val split=ProfileConfig.effective(saved)
+        assertTrue(split.`interface`.dnsServers.isEmpty())
+        assertTrue(split.`interface`.dnsSearchDomains.isEmpty())
+        assertEquals(1,split.`interface`.addresses.size)
+        assertEquals(2,split.peers.single().allowedIps.size)
+        assertTrue(LANRoutes.covers(ProfileConfig.routes(saved),"192.168.7.77"))
+        assertFalse(LANRoutes.covers(ProfileConfig.routes(saved),"1.1.1.1"))
+        val updated=ProfileConfig.withNetwork(saved,"""{"version":1,"routes":["10.8.0.0/24","192.168.88.0/24"],"dns":"198.18.200.53"}""")
+        assertTrue(LANRoutes.covers(ProfileConfig.routes(updated),"192.168.88.77"))
+        assertFalse(LANRoutes.covers(ProfileConfig.routes(updated),"192.168.7.77"))
+        assertEquals(split.`interface`.keyPair.privateKey,ProfileConfig.effective(updated).`interface`.keyPair.privateKey)
+        assertEquals("kept",updated.getString("identity"))
+        assertEquals(text,saved.getString("config"))
+        for (routes in listOf("0.0.0.0/0","::/1","127.0.0.1/32")) {
+            try { ProfileConfig.withNetwork(saved,"""{"version":1,"routes":["$routes"]}""");fail("unsafe snapshot accepted") } catch(_:Exception) { }
+        }
+    }
     @Test fun internetToggleKeepsIdentityAndRestoresSplitRoutesAndDNS() {
         val client=KeyPair(); val server=KeyPair()
         val text="[Interface]\nPrivateKey = ${client.privateKey.toBase64()}\nAddress = 10.8.0.2/32\nMTU = 1280\n\n[Peer]\nPublicKey = ${server.publicKey.toBase64()}\nAllowedIPs = 10.8.0.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 25\n"

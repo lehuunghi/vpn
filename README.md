@@ -4,19 +4,23 @@ Truy cập mạng riêng của Server từ Android, Windows, Linux và macOS qua
 Tailcat. WireGuard mã hóa bên trong ứng dụng; ghép thiết bị bằng mã mời một
 lần. Không cần tài khoản Tailscale hoặc mở port router.
 
-## Tải bản 1.7.0
+## Tải bản 1.7.1
 
 | Hệ điều hành | Client | Server |
 |---|---|---|
-| Android ARM64 | [APK release](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-android-arm64.apk) | — |
-| Windows x64 | [Bộ cài Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-windows-x64-setup.exe) | [Bộ cài Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-windows-x64-setup.exe) |
-| Linux amd64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-linux-amd64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-1.7.0-linux-amd64.tar.gz) |
-| Linux ARM64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-linux-arm64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-1.7.0-linux-arm64.tar.gz) |
-| macOS Intel | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-macos-intel.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-macos-intel.pkg) |
-| macOS Apple Silicon | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-macos-arm64.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Server-1.7.0-macos-arm64.pkg) |
-| Docker trên Linux | — | `ghcr.io/lehuunghi/vpn20:1.7.0` |
+| Android ARM64 | [APK release](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-android-arm64.apk) | — |
+| Windows x64 | [Bộ cài Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-windows-x64-setup.exe) | [Bộ cài Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Server-1.7.1-windows-x64-setup.exe) |
+| Linux amd64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-linux-amd64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-1.7.1-linux-amd64.tar.gz) |
+| Linux ARM64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-linux-arm64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-1.7.1-linux-arm64.tar.gz) |
+| macOS Intel | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-macos-intel.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Server-1.7.1-macos-intel.pkg) |
+| macOS Apple Silicon | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-macos-arm64.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Server-1.7.1-macos-arm64.pkg) |
+| Docker trên Linux | — | `ghcr.io/lehuunghi/vpn20:1.7.1` |
 
-[Trang phát hành và SHA-256](https://github.com/lehuunghi/vpn/releases/tag/v1.7.0).
+[Trang phát hành và SHA-256](https://github.com/lehuunghi/vpn/releases/tag/v1.7.1).
+
+[Chỉ vào LAN qua VPN, Internet dùng mạng hiện tại](docs/split-tunnel.md): bỏ
+tích **Dùng Internet qua Server** rồi Kết nối. Từ 1.7.1, Server và Client
+đồng bộ tuyến LAN khi kết nối lại mà không cần ghép lại thiết bị.
 APK release dùng cùng chứng thư với 1.6.1, cài đè giữ hồ sơ. Setup Windows
 chưa ký Authenticode của VPN20; driver giữ chữ ký upstream. Gói macOS chưa
 ký Developer ID/notarized. Xem yêu cầu và cách cài trong hướng dẫn bên dưới.
@@ -53,7 +57,7 @@ macOS dùng launchd, giao diện Client mở trong trình duyệt cục bộ.
 - [Windows: khay hệ thống, tự khởi động và phục hồi](docs/windows-client-recovery.md)
 - [Truy cập LAN và khắc phục lỗi](docs/lan-access.md)
 - [Kiến trúc Tailcat, build và ký APK](docs/tailcat.md)
-- [Phạm vi kiểm thử 1.7.0](docs/validation-1.7.0.md)
+- [Phạm vi kiểm thử 1.7.1](docs/validation-1.7.1.md)
 
 Dữ liệu Server/Client được giữ qua nâng cấp và gỡ cài đặt trên desktop.
 Sao lưu trước khi nâng cấp; giữ volume Docker. Không chia sẻ QR, gói mời,

@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-var version = "1.7.0"
+var version = "1.7.1"
 
 func main() {
 	if err := clientapp.Main(os.Args[1:], version); err != nil {

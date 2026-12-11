@@ -120,6 +120,18 @@ func (a *app) connect(id string, internet *bool) error {
 	if e != nil {
 		return errors.New("Không mở được đường Tailcat. Kiểm tra Internet và quyền thiết bị trên Server.")
 	}
+	if snapshot, err := a.session.NetworkConfig(); err == nil {
+		if updated, err := clientprofile.WithNetworkJSON(p, snapshot); err == nil {
+			if config, err := clientprofile.Parse(updated); err == nil {
+				p, c = updated, config
+				a.collection.Put(p)
+				if err := a.store.Save(a.collection); err != nil {
+					a.closeTunnel()
+					return err
+				}
+			}
+		}
+	}
 	ok := false
 	defer func() {
 		if !ok {

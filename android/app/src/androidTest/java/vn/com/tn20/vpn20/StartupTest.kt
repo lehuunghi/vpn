@@ -93,6 +93,11 @@ class StartupTest {
         while (System.currentTimeMillis()<deadline && (!ConnectionState.physicalNetwork.startsWith(kind) || !ConnectionState.message.startsWith("Đã kết nối"))) Thread.sleep(300)
         assertTrue("Did not restore $kind: ${ConnectionState.message}; ${ConnectionState.physicalNetwork}", ConnectionState.physicalNetwork.startsWith(kind) && ConnectionState.message.startsWith("Đã kết nối"))
     }
+    private fun assertOtherAppPhysicalInternet(stage: String) {
+        shell("am force-stop vn.com.tn20.lanprobe")
+        shell("am start -W -n vn.com.tn20.lanprobe/.ProbeActivity --es mode physical")
+        assertTrue("Ordinary Internet/DNS $stage failed while LAN VPN is active", UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wait(Until.hasObject(By.text("VPN20_PROBE_OK")), 35000))
+    }
     private fun assertPlatformInternetMode(full: Boolean) {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val manager=context.getSystemService(ConnectivityManager::class.java)
@@ -175,6 +180,12 @@ class StartupTest {
                 val pairedDeadline = System.currentTimeMillis() + 90000
                 while (System.currentTimeMillis() < pairedDeadline && Vault(context).list().isEmpty()) Thread.sleep(300)
                 assertEquals("Enrollment did not save a server", 1, Vault(context).list().size)
+                // Reproduce an old profile with inline server DNS and no LAN.
+                // Connecting must refresh only its networks, keeping its keys.
+                val old=org.json.JSONObject(Vault(context).load()!!)
+                old.put("config",old.getString("config").replace("[Interface]\n","[Interface]\nDNS = 198.18.200.53, corp.test\n")
+                    .replace(Regex("(?im)^AllowedIPs = .*"),"AllowedIPs = 10.8.0.0/24"))
+                Vault(context).save(old.toString())
                 // Adding a server saves it without opening a VPN. Connecting is
                 // a separate user action in the multi-server interface.
                 scenario.onActivity { it.authorize() }
@@ -185,6 +196,7 @@ class StartupTest {
                 }
                 assertTrue(ConnectionState.message, ConnectionState.message.startsWith("Đã kết nối"))
                 val before = org.json.JSONObject(Vault(context).load()!!)
+                assertEquals(old.getString("identity"),before.getString("identity"))
                 assertTrue("Server enrollment did not supply LAN", LANRoutes.covers(ProfileConfig.routes(before), "192.168.200.1"))
                 val after = org.json.JSONObject(Vault(context).load()!!)
                 assertTrue("Connection changed identity", before.getString("identity") == after.getString("identity"))
@@ -195,6 +207,7 @@ class StartupTest {
                 assertTrue("Tailcat UDP sockets bypassed VpnService.protect", Mobile.protectedUDPSockets() > 0)
                 assertTrue("Tailcat TCP sockets bypassed VpnService.protect", Mobile.protectedTCPSockets() > 0)
                 assertOtherAppLAN("initial")
+                assertOtherAppPhysicalInternet("initial-split")
                 foreground(scenario)
                 val diagnostic = ConnectionDiagnostics.report(context)
                 assertTrue(diagnostic.contains("tun_out_packets"))
@@ -294,6 +307,7 @@ class StartupTest {
                 assertEquals(after.getString("config"),splitProfile.getString("config"))
                 assertLAN("split-restored")
                 assertOtherAppLAN("split-restored")
+                assertOtherAppPhysicalInternet("split-restored")
                 foreground(scenario)
                 // A later Connect must win over an earlier asynchronous Stop.
                 scenario.onActivity { activity ->

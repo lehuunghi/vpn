@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/lehuunghi/vpn/internal/clientprofile"
+	"github.com/lehuunghi/vpn/mobile"
 	"io"
 	"os"
 	"os/exec"
@@ -23,7 +25,7 @@ import (
 const tunnelName = "VPN20Client"
 const tunnelService = "WireGuardTunnel$" + tunnelName
 
-var version = "1.6.0"
+var version = "1.7.1"
 
 func hiddenCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, name, args...)
@@ -263,6 +265,15 @@ func connectWithOptions(options connectOptions) error {
 	// running bridge retrying an old profile forever after pairing/recovery.
 	if err := manageServices(false); err != nil {
 		return err
+	}
+	// Older servers have no network endpoint: retain the last valid snapshot.
+	// Never accept a response that changes keys or fails tunnel validation.
+	if snapshot, e := mobile.FetchNetworkConfig(p.Address, p.Identity); e == nil {
+		if updated, e := clientprofile.WithNetworkJSON(p, snapshot); e == nil {
+			if config, e := effectiveConfig(updated); e == nil {
+				p, active = updated, config
+			}
+		}
 	}
 	if err := saveConnectionProfile(p, active.ToWgQuick()); err != nil {
 		return err

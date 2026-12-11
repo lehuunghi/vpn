@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -37,6 +38,20 @@ func TestUnixProbeHelper(t *testing.T) {
 	mode := os.Getenv("VPN20_UNIX_PROBE")
 	if mode == "" {
 		t.Skip("child process only")
+	}
+	if mode == "physical" {
+		client := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 25 * time.Second}
+		response, err := client.Get("https://tailcat.dev/derpmap.json")
+		if err != nil {
+			t.Fatal("ordinary split Internet/DNS failed", err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+		if err != nil || response.StatusCode != 200 || !bytes.Contains(body, []byte("Regions")) {
+			t.Fatal("ordinary physical HTTPS failed")
+		}
+		fmt.Println("VPN20_PROBE_OK")
+		return
 	}
 	target := "192.168.250.77:39842"
 	if mode == "internet" {
@@ -147,6 +162,20 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 			tailtransport.Bridge(c, local, func() bool { return true })
 		}
 	}
+	tc.OnTCP = func(port uint16) func(net.Conn) {
+		if port != 51823 {
+			return nil
+		}
+		return func(c net.Conn) {
+			defer c.Close()
+			c.SetDeadline(time.Now().Add(5 * time.Second))
+			var request struct{ Version int }
+			if json.NewDecoder(io.LimitReader(c, 1024)).Decode(&request) != nil || request.Version != 1 {
+				return
+			}
+			json.NewEncoder(c).Encode(map[string]any{"version": 1, "routes": []string{"10.254.250.1/32", "192.168.250.0/24"}, "dns": "198.18.250.53"})
+		}
+	}
 	if e = tc.StartContext(ctx); e != nil {
 		t.Fatal(e)
 	}
@@ -184,7 +213,7 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 				return
 			}
 			authorized[node] = true
-			config := fmt.Sprintf("[Interface]\nAddress = %s/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.250.1/32,192.168.250.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", ip, private.PublicKey().String())
+			config := fmt.Sprintf("[Interface]\nAddress = %s/32\nDNS = 198.18.250.53\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.250.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", ip, private.PublicKey().String())
 			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": config, "dns": "198.18.250.53"})
 		}
 	}
@@ -280,6 +309,7 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 	run("connect", first, "--internet=false")
 	connected(first)
 	probe("lan")
+	probe("physical")
 	run("connect", first, "--internet=true")
 	connected(first)
 	probe("internet")
@@ -299,6 +329,7 @@ func TestUnixInstalledClientTraffic(t *testing.T) {
 	run("connect", third, "--internet=false")
 	connected(third)
 	probe("lan")
+	probe("physical")
 	untilRemembered := time.Now().Add(12 * time.Second)
 	for state()["lastConnected"] != third && time.Now().Before(untilRemembered) {
 		time.Sleep(300 * time.Millisecond)

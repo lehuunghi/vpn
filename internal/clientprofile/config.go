@@ -90,10 +90,12 @@ func Parse(p Profile) (TunnelConfig, error) {
 		case "[Peer]:allowedips":
 			for _, v := range strings.Split(v, ",") {
 				a, e := netip.ParsePrefix(strings.TrimSpace(v))
-				if e != nil || a.Bits() == 0 || a.Addr().IsLoopback() || a.Addr().IsMulticast() {
+				if e != nil || a.Addr().IsLoopback() || a.Addr().IsMulticast() {
 					return c, errors.New("invalid base route")
 				}
-				c.Routes = append(c.Routes, a.Masked())
+				if !IsInternetRoute(a) {
+					c.Routes = append(c.Routes, a.Masked())
+				}
 			}
 		case "[Peer]:persistentkeepalive":
 			n, e := strconv.Atoi(v)
@@ -117,6 +119,16 @@ func Parse(p Profile) (TunnelConfig, error) {
 			return c, errors.New("invalid private LAN route")
 		}
 		c.Routes = append(c.Routes, a.Masked())
+	}
+	addresses := c.Addresses
+	c.Addresses = nil
+	for _, address := range addresses {
+		if !IsInternetPlaceholder(address, addresses) {
+			c.Addresses = append(c.Addresses, address)
+		}
+	}
+	if len(c.Addresses) == 0 {
+		return c, errors.New("missing server tunnel address")
 	}
 	if p.Internet {
 		c.Routes = append(c.Routes, netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0"))

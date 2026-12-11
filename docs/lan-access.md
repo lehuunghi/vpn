@@ -23,13 +23,12 @@ Server `192.168.88.66`, máy đích `192.168.88.77`, mạng VPN `10.8.0.0/24`.
    IP/card, chọn **Thêm 192.168.88.0/24**, rồi bấm **Lưu cài đặt**.
    Không chọn nhầm adapter Docker/VM/VPN khác. Chức năng này chỉ gợi ý,
    không tự công khai mọi mạng hoặc thay đổi cấu hình trước khi lưu.
-3. Android 1.7.0 nhận tuyến khi ghép. Nếu hồ sơ cũ thiếu LAN, lưu mạng trên
-   Server rồi tạo mã mời mới, chọn **+ Thêm server** trong app để quét.
-   Chọn hồ sơ mới rồi Kết nối; giữ peer cũ tới khi kiểm tra xong. Tuyến bổ
-   sung đã lưu từ bản cũ vẫn được giữ qua nâng cấp, nhưng màn hình nhập LAN
-   đã được bỏ trên tất cả Client. Windows/Linux/macOS cũng nhận LAN từ
-   cấu hình Server khi ghép, không chỉnh LAN trong Client.
-   Chỉ Ngắt/Kết nối không tải tuyến mới từ Server.
+3. Cập nhật cả Server và Client lên 1.7.1, lưu mạng trên Server rồi bấm
+   **Kết nối** trên Android/Windows/Linux/macOS để tải tuyến mới. Khóa, IP
+   VPN và peer đã ghép được giữ; không cần mã mời mới. Tuyến chỉ cập nhật
+   khi mở kết nối, không thay đổi giữa phiên đang chạy. Client giữ cấu hình
+   gần nhất nếu Server cũ/chưa hỗ trợ; với Server cũ phải tạo mã mời mới.
+   Màn hình nhập LAN bổ sung đã được bỏ trên tất cả Client.
 4. Dùng địa chỉ IP và đúng cổng/giao thức của dịch vụ. Chỉ mở
    `http://192.168.88.77` nếu máy đó thực sự có web cổng 80; HTTPS hoặc cổng
    khác phải nhập đúng, ví dụ `https://192.168.88.77:8443`.
@@ -43,6 +42,13 @@ Không cần mở cổng router, tài khoản Tailscale hay cài WireGuard riên
 Mặc định Internet vẫn đi qua 4G/5G. Muốn dùng Internet của Server, tích
 **Dùng Internet qua Server** rồi Kết nối trong Client. Cấu hình ghép gốc
 giữ các tuyến VPN/LAN riêng; không nhập default route trong dashboard.
+
+Nếu **Dùng Internet qua Server** bỏ tích: ứng dụng giữ các tuyến VPN/LAN,
+không đặt DNS của Server và không giữ tuyến Internet `/0` hoặc cặp `/1`
+của chế độ Internet cũ. Internet và DNS dùng mạng hiện tại của Client.
+Ví dụ LAN thực tế `192.168.0.0/21` thì dùng đúng tuyến đó; không thay bằng
+`192.168.88.0/24` chỉ vì thấy trong ví dụ. Dải `/21` này bao phủ
+`192.168.0.0`–`192.168.7.255`.
 
 ## Máy Windows chuyển tiếp ra LAN thế nào?
 
@@ -129,7 +135,7 @@ cổng WireGuard ra router để sửa việc này.
 
 ## Đường LAN bị khựng hoặc rất chậm
 
-Cập nhật **cả Server và Client lên 1.7.0**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
+Cập nhật **cả Server và Client lên 1.7.1**. Bản này giữ sửa lỗi từ 1.5.3: bộ ghép gói đầy
 khi mất mảnh: trước đây 16 gói thiếu mảnh có thể làm rơi cả gói mới/ACK TCP
 trong tối đa 5 giây. Đồng thời bỏ SQLite khỏi đường xử lý từng gói và tăng
 buffer UDP loopback. Đã tái hiện bằng kiểm thử mất mảnh và truyền 5,6 MB.

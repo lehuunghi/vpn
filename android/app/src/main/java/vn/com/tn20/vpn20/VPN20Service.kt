@@ -249,7 +249,7 @@ class VPN20Service : VpnService() {
                     Vault(this).save(updated.toString())
                     shutdownTunnel()
                     profile = updated
-                } else if (reconnect) shutdownTunnel(keepInterface = true)
+                } else if (reconnect) shutdownTunnel()
                 if (destroyed || requestID != requests.get()) return@execute
                 ConnectionState.paired = true
                 ConnectionState.routes = ProfileConfig.routes(profile!!).joinToString(", ")
@@ -277,7 +277,7 @@ class VPN20Service : VpnService() {
         try {
             renewWakeLease()
             ConnectionState.alwaysOn = Build.VERSION.SDK_INT >= 29 && isAlwaysOn
-            val saved = profile ?: return
+            var saved = profile ?: return
             ConnectionState.activeServerId = saved.getString("id")
             updateUnderlyingNetwork()
             if (underlyingNetwork == null) {
@@ -294,6 +294,16 @@ class VPN20Service : VpnService() {
                 session?.close(); session = null
                 status = "Đang thiết lập lại kết nối…"
                 session = Mobile.connect(saved.getString("address"), saved.getString("identity"))
+                if (!tunnelUp) {
+                    // Refresh published LAN routes for an already paired device.
+                    // Old/offline servers keep the last validated local snapshot.
+                    try {
+                        val updated = ProfileConfig.withNetwork(saved, session!!.networkConfig())
+                        if (destroyed || !wanted || expectedRequest != requests.get()) return
+                        Vault(this).save(updated.toString())
+                        profile = updated; saved = updated
+                    } catch (_: Exception) { }
+                }
                 requestHandshake = true
             }
             if (!wanted || expectedRequest != requests.get()) { session?.close(); session = null; return }

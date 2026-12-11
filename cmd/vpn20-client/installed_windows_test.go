@@ -100,6 +100,20 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	var authMu sync.Mutex
 	authorized := map[key.NodePublic]bool{}
 	tc := &tailcat.Server{Key: key.NewNode(), PresharedKey: tailcat.NewPresharedKey(), Region: dm.Regions[1], Logf: func(string, ...any) {}, AllowClient: func(k key.NodePublic) bool { authMu.Lock(); defer authMu.Unlock(); return authorized[k] }}
+	tc.OnTCP = func(port uint16) func(net.Conn) {
+		if port != 51823 {
+			return nil
+		}
+		return func(c net.Conn) {
+			defer c.Close()
+			c.SetDeadline(time.Now().Add(5 * time.Second))
+			var request struct{ Version int }
+			if json.NewDecoder(io.LimitReader(c, 1024)).Decode(&request) != nil || request.Version != 1 {
+				return
+			}
+			json.NewEncoder(c).Encode(map[string]any{"version": 1, "routes": []string{"10.254.248.1/32", "192.168.203.0/24"}, "dns": "198.18.203.53"})
+		}
+	}
 	tc.OnUDP = func(p uint16) func(tailcat.ConnPacketConn) {
 		if p != 51820 {
 			return nil
@@ -154,7 +168,7 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 				return
 			}
 			authorized[node] = true
-			conf := fmt.Sprintf("[Interface]\nAddress = %s/32\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32,192.168.203.0/24\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientIP, serverKey.PublicKey().String())
+			conf := fmt.Sprintf("[Interface]\nAddress = %s/32\nDNS = 198.18.203.53, corp.test\nMTU = 1280\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.254.248.1/32\nEndpoint = 127.0.0.1:51830\nPersistentKeepalive = 2\n", clientIP, serverKey.PublicKey().String())
 			json.NewEncoder(c).Encode(map[string]any{"version": 1, "peerId": "fixture", "address": string(tc.TailcatAddr()), "config": conf, "dns": "198.18.203.53"})
 		}
 	}
@@ -395,6 +409,12 @@ func TestInstalledClientEncryptedTraffic(t *testing.T) {
 	if err = powershell(`$route=Find-NetRoute -RemoteIPAddress 1.1.1.1 | Where-Object {$_.DestinationPrefix}; if($route.InterfaceAlias -eq 'VPN20Client'){throw 'Internet route left behind after split mode'}`); err != nil {
 		t.Fatal("full routes survived split mode", err)
 	}
+	// A new PowerShell process has none of the bridge's protected sockets or
+	// resolver overrides. LAN and ordinary HTTPS/DNS must work simultaneously.
+	if err = powershell(`$ErrorActionPreference='Stop'; $dns=Get-DnsClientServerAddress -InterfaceAlias VPN20Client; if($dns.ServerAddresses -contains '198.18.203.53'){throw 'Split retained server DNS'}; $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 25 -Uri 'https://tailcat.dev/derpmap.json'; if($r.StatusCode -ne 200 -or $r.Content -notmatch 'Regions'){throw 'Physical Internet/DNS failed'}`); err != nil {
+		t.Fatal("split ordinary application Internet/DNS failed", err)
+	}
+	assertTraffic("192.168.203.77:39841")
 	if err = run("remove", base.ID); err != nil {
 		t.Fatal("remove active server", err)
 	}

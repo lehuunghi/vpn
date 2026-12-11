@@ -25,6 +25,34 @@ import (
 
 const enrollmentPort = 51822
 const tailcatVPNPort = 51820
+const networkConfigPort = 51823
+
+// LAN publication remains an administrator choice. Clients refresh this exact
+// split snapshot on connect, never all private ranges or host adapters.
+func (s *Server) clientNetworkRoutes() ([]string, error) {
+	routes := []string{s.cfg.Subnet4.Masked().String()}
+	if s.cfg.Subnet6.IsValid() {
+		routes = append(routes, s.cfg.Subnet6.Masked().String())
+	}
+	configured, err := engine.ParsePrefixes(s.eng.Settings().ClientRoutes)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, route := range routes {
+		seen[route] = true
+	}
+	for _, p := range configured {
+		if privateLANPrefix(p) && !seen[p.Masked().String()] {
+			routes = append(routes, p.Masked().String())
+			seen[p.Masked().String()] = true
+		}
+	}
+	if len(routes) > 64 {
+		return nil, errors.New("too many client routes")
+	}
+	return routes, nil
+}
 
 func privateLANPrefix(p netip.Prefix) bool {
 	p = p.Masked()
@@ -97,6 +125,41 @@ func (s *Server) startTailcat(ctx context.Context) error {
 		return err
 	}
 	t.data.AllowClient = func(k key.NodePublic) bool { return s.eng.Store().TailcatAllowed(ctx, k.String()) }
+	networkSlots := make(chan struct{}, 8)
+	t.data.OnTCP = func(port uint16) func(net.Conn) {
+		if port != networkConfigPort {
+			return nil
+		}
+		return func(c net.Conn) {
+			defer c.Close()
+			select {
+			case networkSlots <- struct{}{}:
+				defer func() { <-networkSlots }()
+			default:
+				return
+			}
+			c.SetDeadline(time.Now().Add(8 * time.Second))
+			k, ok := t.data.PeerKey(c.RemoteAddr())
+			if !ok {
+				return
+			}
+			id, err := s.eng.Store().TailcatPeerID(ctx, k.String())
+			if err != nil || !s.eng.PeerActive(id) {
+				return
+			}
+			var request struct {
+				Version int `json:"version"`
+			}
+			if json.NewDecoder(io.LimitReader(c, 1024)).Decode(&request) != nil || request.Version != 1 {
+				return
+			}
+			routes, err := s.clientNetworkRoutes()
+			if err != nil || !s.eng.Store().TailcatAllowed(ctx, k.String()) || !s.eng.PeerActive(id) {
+				return
+			}
+			json.NewEncoder(c).Encode(map[string]any{"version": 1, "routes": routes, "dns": s.eng.Settings().DNS})
+		}
+	}
 	t.data.OnUDP = func(port uint16) func(tailcat.ConnPacketConn) {
 		if port != tailcatVPNPort {
 			return nil
@@ -303,21 +366,10 @@ func (s *Server) enrollTailcat(ctx context.Context, c net.Conn) {
 		fail()
 		return
 	}
-	routes := []string{s.cfg.Subnet4.Masked().String()}
-	if s.cfg.Subnet6.IsValid() {
-		routes = append(routes, s.cfg.Subnet6.Masked().String())
-	}
-	configured, err := engine.ParsePrefixes(s.eng.Settings().ClientRoutes)
+	routes, err := s.clientNetworkRoutes()
 	if err != nil {
 		fail()
 		return
-	}
-	// The first release never imports Internet routes or combinations of
-	// public prefixes from old full-tunnel profiles.
-	for _, p := range configured {
-		if privateLANPrefix(p) {
-			routes = append(routes, p.String())
-		}
 	}
 	mtu, keepalive := 1280, 25
 	p, err := s.eng.CreatePeer(ctx, engine.PeerInput{Name: name, PublicKey: pub.String(), ClientRoutes: strings.Join(routes, ", "), MTU: &mtu, Keepalive: &keepalive})

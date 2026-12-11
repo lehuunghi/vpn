@@ -116,6 +116,30 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 	if _, err = mobile.Enroll(string(inv), priv.PublicKey().String(), identity); err == nil {
 		t.Fatal("reused invitation accepted")
 	}
+	// Already paired devices receive newly published LANs without reusing an
+	// invitation, allocating a peer, or replacing either private key.
+	settings.ClientRoutes = "10.8.0.0/24, 192.168.200.0/24, 192.168.0.0/21, 0.0.0.0/0, ::/0"
+	if err = eng.UpdateSettings(ctx, settings); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := mobile.FetchNetworkConfig(result.Address, identity)
+	if err != nil {
+		t.Fatal("authenticated route refresh failed", err)
+	}
+	var network struct {
+		Version int
+		Routes  []string
+	}
+	if json.Unmarshal([]byte(snapshot), &network) != nil || network.Version != 1 || len(network.Routes) != 3 || network.Routes[2] != "192.168.0.0/21" {
+		t.Fatal("published split routes not refreshed")
+	}
+	if s.tailcat.enroll.OnTCP(networkConfigPort) != nil || s.tailcat.data.OnTCP(enrollmentPort) != nil {
+		t.Fatal("enrollment and peer network permissions mixed")
+	}
+	after, err := eng.Peer(result.PeerID)
+	if err != nil || after.PublicKey != p.PublicKey || after.IPv4 != p.IPv4 {
+		t.Fatal("network refresh changed peer")
+	}
 	// An enrollment identity can never send UDP on the VPN endpoint.
 	if s.tailcat.enroll.OnUDP != nil {
 		t.Fatal("registration exposes UDP")
@@ -320,6 +344,9 @@ func TestTailcatEnrollmentAndVPN(t *testing.T) {
 	}
 	if s.tailcat.data.AllowClient(nk.Public()) {
 		t.Fatal("revoked identity admitted on reconnect")
+	}
+	if _, err = mobile.FetchNetworkConfig(result.Address, identity); err == nil {
+		t.Fatal("revoked device read network metadata")
 	}
 }
 

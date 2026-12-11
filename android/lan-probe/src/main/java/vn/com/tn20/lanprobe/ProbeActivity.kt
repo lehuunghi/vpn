@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.widget.TextView
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 
 /** CI-only, different UID, no VPN APIs or binding to a Network. Literal fixed
  * fixture destination; no URLs, invitation, credentials or storage involved. */
@@ -15,7 +17,16 @@ class ProbeActivity : Activity() {
         setContentView(result)
         Thread {
             val text = try {
-                Socket().use { socket ->
+                if (intent.getStringExtra("mode") == "physical") {
+                    // Ordinary app process: no protect(), Network binding or
+                    // VPN API. Fixture DNS cannot resolve/serve this HTTPS URL.
+                    val connection = URL("https://tailcat.dev/derpmap.json").openConnection() as HttpsURLConnection
+                    try {
+                        connection.connectTimeout = 15000; connection.readTimeout = 15000
+                        check(connection.responseCode == 200)
+                        check(connection.inputStream.bufferedReader().readText().contains("Regions"))
+                    } finally { connection.disconnect() }
+                } else Socket().use { socket ->
                     val host = if (intent.getStringExtra("mode") == "internet") "vpn20-fixture.test" else "192.168.200.1"
                     socket.connect(InetSocketAddress(host, 18991), 15000)
                     socket.soTimeout = 15000

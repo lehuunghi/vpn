@@ -1,6 +1,6 @@
-# Windows Client 1.7.0: ghép lại và khay hệ thống
+# Windows Client 1.7.1: ghép lại và khay hệ thống
 
-Cài [Windows Client x64 1.7.0](https://github.com/lehuunghi/vpn/releases/download/v1.7.0/VPN20-Client-1.7.0-windows-x64-setup.exe)
+Cài [Windows Client x64 1.7.1](https://github.com/lehuunghi/vpn/releases/download/v1.7.1/VPN20-Client-1.7.1-windows-x64-setup.exe)
 đè vào thư mục đang dùng. Cập nhật Server bằng bộ cài Server cùng phiên bản.
 Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
@@ -22,7 +22,8 @@ cấu hình ghép gốc; tùy chọn được lưu cho các lần kết nối sa
 
 LAN được cấu hình trên Server trước khi ghép, ví dụ `192.168.88.0/24`.
 Client đã bỏ mục LAN bổ sung và cờ `--lan`. Tuyến lưu từ bản cũ vẫn được
-giữ. Muốn nhận tuyến mới, lưu trên Server rồi thêm hồ sơ bằng mã mời mới.
+giữ. Muốn nhận tuyến mới, cập nhật cả hai đầu lên 1.7.1, lưu trên Server rồi
+bấm Kết nối trong Client. Với Server cũ cần mã mời mới. Xem [chế độ chỉ LAN](split-tunnel.md).
 Tránh trùng subnet hai đầu; máy đích cần có dịch vụ và firewall cho phép
 nguồn Server `192.168.88.66`.
 
@@ -112,7 +113,7 @@ giữ VPN. Icon tự đăng ký lại khi Explorer tạo lại taskbar. Nếu sh
 sẵn sàng, cửa sổ vẫn có trên taskbar để mở lại.
 
 Kết quả kiểm thử GUI, dịch vụ, cài/nâng cấp và truyền LAN:
-[Báo cáo 1.7.0](validation-1.7.0.md). Bộ cài VPN20 chưa ký Authenticode;
+[Báo cáo 1.7.1](validation-1.7.1.md). Bộ cài VPN20 chưa ký Authenticode;
 runtime/driver giữ chữ ký chính thức. Đối chiếu SHA-256 trên trang release.
 Script `packaging/windows-client/build-offline-test.ps1` chỉ dành cho bản
 TEST phát triển. Không chạy kiểm thử driver/cài đặt trên máy đang dùng VPN.

@@ -101,6 +101,31 @@ func TestLANValidationAndExplicitOptions(t *testing.T) {
 	}
 }
 
+func TestLegacyInlineDNSAndFullRoutesRemovedInSplit(t *testing.T) {
+	p := testProfile(t)
+	p.Config = strings.Replace(p.Config, "Address = 10.8.0.2/32", "Address = 10.8.0.2/32, fd00:5650:4e32:ffff::a08:2/128\nDNS = 198.18.200.53, corp.test", 1)
+	p.Config = strings.Replace(p.Config, "AllowedIPs = 10.8.0.0/24", "AllowedIPs = 10.8.0.0/24, 192.168.0.0/21, 0.0.0.0/0, ::/0, 0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1", 1)
+	before := p
+	split, err := effectiveConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(split.Interface.DNS) != 0 || len(split.Interface.DNSSearch) != 0 || len(split.Interface.Addresses) != 1 || len(split.Peers[0].AllowedIPs) != 2 {
+		t.Fatal("legacy full mode contaminated split")
+	}
+	if !split.Peers[0].AllowedIPs[1].Contains(netip.MustParseAddr("192.168.7.77")) {
+		t.Fatal("server LAN removed")
+	}
+	if p != before {
+		t.Fatal("stored profile/keys changed")
+	}
+	p.Internet = true
+	full, err := effectiveConfig(p)
+	if err != nil || len(full.Interface.Addresses) != 2 || len(full.Interface.DNS) != 1 {
+		t.Fatal("legacy full mode failed", err)
+	}
+}
+
 func TestStartupChoiceAndTaskOwnership(t *testing.T) {
 	previous := clientDataDirectory
 	dir := t.TempDir()
