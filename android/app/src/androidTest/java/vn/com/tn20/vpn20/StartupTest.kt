@@ -253,6 +253,18 @@ class StartupTest {
                 assertTrue("Connection changed identity", before.getString("identity") == after.getString("identity"))
                 assertTrue("LAN route not saved", LANRoutes.covers(ProfileConfig.routes(after), "192.168.200.1"))
                 assertLAN("initial")
+                // A successful DERP tunnel alone does not validate discovery.
+                // Kernel fixtures permit UDP: require an actual direct probe
+                // and working encrypted LAN data before measuring throughput.
+                if (InstrumentationRegistry.getArguments().getString("serverBackend") != "relay") {
+                    val directDeadline = System.currentTimeMillis() + 30000
+                    while (System.currentTimeMillis() < directDeadline && ConnectionState.path != "direct") Thread.sleep(300)
+                    assertEquals("Android failed to discover the available UDP path", "direct", ConnectionState.path)
+                    assertLAN("direct-path")
+                }
+                val nativeNetwork = org.json.JSONObject(Mobile.androidNetworkState())
+                assertTrue("Native discovery did not receive Android underlay", nativeNetwork.getBoolean("underlay_match"))
+                assertTrue(nativeNetwork.getBoolean("default_route"))
                 measureTunnelThroughput()
                 val http = LANCheck.run(context, "192.168.200.1", 18991, true)
                 assertTrue("VPN-bound HTTP diagnostic did not receive service data: $http", http.startsWith("Đã nhận phản hồi HTTP"))
@@ -273,6 +285,9 @@ class StartupTest {
                 val fullProfile=org.json.JSONObject(Vault(context).load()!!)
                 assertTrue(fullProfile.getBoolean("internetViaServer"))
                 assertPlatformInternetMode(true)
+                val fullNetwork = org.json.JSONObject(Mobile.androidNetworkState())
+                assertTrue("Full tunnel replaced underlay discovery with the VPN interface", fullNetwork.getBoolean("underlay_match"))
+                assertTrue(fullNetwork.getBoolean("default_route"))
                 assertEquals(after.getString("config"),fullProfile.getString("config"))
                 assertEquals(after.getString("identity"),fullProfile.getString("identity"))
                 assertTrue("Full tunnel bootstrap DNS/HTTPS failed",Mobile.checkBootstrap())

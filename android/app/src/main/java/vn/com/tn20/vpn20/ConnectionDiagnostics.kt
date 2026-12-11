@@ -18,6 +18,7 @@ object ConnectionDiagnostics {
             "Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT} / ${Build.MANUFACTURER} ${Build.MODEL}",
             "status=${ConnectionState.message}",
             "physical=${ConnectionState.physicalNetwork} path=${ConnectionState.path}",
+            "native_network=${Mobile.androidNetworkState()}",
             "routes_ready=${ConnectionState.routesReady} routes=${ConnectionState.routes}",
             "internet_via_server=${ConnectionState.internetViaServer}",
             "service=${ConnectionState.serviceRunning} wanted=${BackgroundPrefs(context).wanted} always_on=${ConnectionState.alwaysOn}",

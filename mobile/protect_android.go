@@ -91,7 +91,10 @@ func SetProtector(p Protector) {
 	protectorState.Unlock()
 	protect := protectFD
 	netns.SetAndroidProtectFunc(protect)
-	androidSocketSetup.Do(func() { installAndroidResolvers(protect) })
+	androidSocketSetup.Do(func() {
+		ensureAndroidNetworkGetter()
+		installAndroidResolvers(protect)
+	})
 }
 
 func installAndroidResolvers(protect func(int) error) {

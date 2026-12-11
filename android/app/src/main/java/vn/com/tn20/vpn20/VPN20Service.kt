@@ -98,7 +98,13 @@ class VPN20Service : VpnService() {
             network to score
         }.maxByOrNull { it.second }?.first
         val properties = chosen?.let { networks.getLinkProperties(it) }
-        val signature = listOf(chosen?.networkHandle, properties?.linkAddresses?.sortedBy { it.toString() }, properties?.dnsServers?.sortedBy { it.hostAddress }).joinToString("|")
+        // Android's sandbox denies Go interface enumeration; its CLI fallback
+        // can infer the VPN's own address after /0 is installed. Publish actual
+        // underlay addresses before a Tailcat engine/netcheck is constructed.
+        if (chosen != null && properties?.interfaceName.isNullOrBlank()) return
+        val physical = PhysicalNetwork.snapshot(properties)
+        Mobile.updateAndroidNetworkState(physical)
+        val signature = listOf(chosen?.networkHandle, physical, properties?.dnsServers?.sortedBy { it.hostAddress }).joinToString("|")
         val caps = chosen?.let { networks.getNetworkCapabilities(it) }
         val kind = when {
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
