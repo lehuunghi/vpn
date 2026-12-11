@@ -241,9 +241,11 @@ class MainActivity : Activity() {
                             .setPositiveButton("Xóa") { _, _ -> removeServer(id) }.setNegativeButton("Hủy", null).show()
                     }.apply {
                         tag = "server-delete:$id"; contentDescription = "Xóa server $name"; setTextColor(muted)
+                        setPadding(dp(4), dp(10), dp(4), dp(10)); maxLines = 1
                         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#18000000")), shape(Color.TRANSPARENT, 12), shape(Color.WHITE, 12))
                     }
-                    row.addView(delete, LinearLayout.LayoutParams(dp(60), -2).apply { marginStart = dp(4); marginEnd = dp(4) })
+                    val deleteWidth = dp(60) + ((resources.configuration.fontScale - 1f).coerceAtLeast(0f) * dp(24)).toInt()
+                    row.addView(delete, LinearLayout.LayoutParams(deleteWidth, -2).apply { marginStart = dp(4); marginEnd = dp(4) })
                     serverList.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(16) })
                 }
                 if (entries.isEmpty()) serverList.addView(label("Thêm server bằng QR hoặc gói mời để bắt đầu.", 14f, muted))

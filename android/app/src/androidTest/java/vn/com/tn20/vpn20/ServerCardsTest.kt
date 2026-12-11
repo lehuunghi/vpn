@@ -69,6 +69,8 @@ class ServerCardsTest {
                             val delete = row.getChildAt(2)
                             assertTrue("Selection target too small", choose.height >= 48 * density)
                             assertTrue("Delete target too small", delete.width >= 48 * density && delete.height >= 48 * density)
+                            val deleteLabel = delete as TextView
+                            assertTrue("Delete label is clipped at large font sizes", deleteLabel.paint.measureText(deleteLabel.text.toString()) <= deleteLabel.width - deleteLabel.compoundPaddingLeft - deleteLabel.compoundPaddingRight)
                             assertTrue("Delete overlaps server selection", delete.left > choose.right)
                             for (label in descendants(choose).filterIsInstance<TextView>()) {
                                 assertNotNull(label.layout)
