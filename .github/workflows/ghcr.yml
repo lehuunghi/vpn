@@ -20,6 +20,7 @@ jobs:
     outputs:
       image: ${{ steps.image.outputs.image }}
       version: ${{ steps.version.outputs.version }}
+      enabled: ${{ steps.version.outputs.enabled }}
       json: ${{ steps.meta.outputs.json }}
       labels: ${{ steps.meta.outputs.labels }}
     steps:
@@ -38,6 +39,12 @@ jobs:
             version="$(tr -d '\r\n' < VERSION)"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          enabled=true
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$version" != "$(tr -d '\r\n' < VERSION)" ]; then
+            enabled=false
+            echo 'Component-only release: Server VERSION does not match tag; preserving published Server images.'
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
       - name: Image tags and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -58,6 +65,7 @@ jobs:
   build:
     name: Build ${{ matrix.platform }}
     needs: prepare
+    if: needs.prepare.outputs.enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -114,6 +122,7 @@ jobs:
   publish:
     name: Publish multi-platform image
     needs: [prepare, build]
+    if: needs.prepare.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -70,9 +70,9 @@ class MultiServerTest {
             scenario.recreate()
             scenario.onActivity { activity ->
                 assertFalse("Recreation discarded an unapplied Internet choice", views(activity.window.decorView).filterIsInstance<CheckBox>().single().isChecked)
-                views(activity.window.decorView).filterIsInstance<Button>().single { it.text.toString().contains("Văn phòng") }.performClick()
+                views(activity.window.decorView).single { it.tag == "server-select:$b" }.performClick()
                 assertFalse("Internet choice leaked to another server", views(activity.window.decorView).filterIsInstance<CheckBox>().single().isChecked)
-                views(activity.window.decorView).filterIsInstance<Button>().single { it.text.toString().contains("Nhà") }.performClick()
+                views(activity.window.decorView).single { it.tag == "server-select:$a" }.performClick()
                 assertTrue("Switching back did not restore saved preference", views(activity.window.decorView).filterIsInstance<CheckBox>().single().isChecked)
             }
         }

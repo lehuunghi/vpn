@@ -4,11 +4,14 @@ Truy cập mạng riêng của Server từ Android, Windows, Linux và macOS qua
 Tailcat. WireGuard mã hóa bên trong ứng dụng; ghép thiết bị bằng mã mời một
 lần. Không cần tài khoản Tailscale hoặc mở port router.
 
-## Tải bản 1.8.0
+## Tải bản mới nhất
+
+Android **1.8.1** áp dụng giao diện thẻ Server tách rời. Các bản Server và
+Client trên máy tính dùng **1.8.0**; hai phiên bản tương thích với nhau.
 
 | Hệ điều hành | Client | Server |
 |---|---|---|
-| Android ARM64 | [APK release](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Client-1.8.0-android-arm64.apk) | — |
+| Android ARM64 | [APK release 1.8.1 đã ký](https://github.com/lehuunghi/vpn/releases/download/v1.8.1/VPN20-Client-1.8.1-android-arm64.apk) | — |
 | Windows x64 | [Bộ cài Client](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Client-1.8.0-windows-x64-setup.exe) | [Bộ cài Server](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Server-1.8.0-windows-x64-setup.exe) |
 | Linux amd64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Client-1.8.0-linux-amd64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-1.8.0-linux-amd64.tar.gz) |
 | Linux ARM64 | [Client](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Client-1.8.0-linux-arm64.tar.gz) | [Server](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-1.8.0-linux-arm64.tar.gz) |
@@ -16,7 +19,8 @@ lần. Không cần tài khoản Tailscale hoặc mở port router.
 | macOS Apple Silicon | [Client .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Client-1.8.0-macos-arm64.pkg) | [Server .pkg](https://github.com/lehuunghi/vpn/releases/download/v1.8.0/VPN20-Server-1.8.0-macos-arm64.pkg) |
 | Docker trên Linux | — | `ghcr.io/lehuunghi/vpn20:1.8.0` |
 
-[Trang phát hành và SHA-256](https://github.com/lehuunghi/vpn/releases/tag/v1.8.0).
+[Android 1.8.1 và SHA-256](https://github.com/lehuunghi/vpn/releases/tag/v1.8.1)
+· [Server và desktop 1.8.0](https://github.com/lehuunghi/vpn/releases/tag/v1.8.0).
 
 [Chỉ vào LAN qua VPN, Internet dùng mạng hiện tại](docs/split-tunnel.md): bỏ
 tích **Dùng Internet qua Server** rồi Kết nối. Từ 1.8.0, Server và Client

@@ -8,7 +8,23 @@ on:
 permissions:
   contents: read
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.scope.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: scope
+        run: |
+          enabled=true
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$(tr -d '\r\n' < VERSION)" ]; then
+            enabled=false
+            echo 'Component-only release: preserving published Linux Server/Client packages.'
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
   build:
+    needs: scope
+    if: needs.scope.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -41,8 +57,8 @@ jobs:
           name: vpn20-linux-${{ matrix.arch }}
           path: dist/release/*
   publish:
-    needs: build
-    if: github.ref_type == 'tag'
+    needs: [scope, build]
+    if: github.ref_type == 'tag' && needs.scope.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

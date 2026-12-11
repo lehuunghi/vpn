@@ -5,3 +5,27 @@ Android một cột; desktop danh sách Server cạnh vùng kết nối; web qu�
 Nền #f6f7f5, bề mặt trắng, chữ #202725, phụ #66726d, đường #e3e8e5, accent #127a65.
 Dark: #151918, #1d2421, #edf2ef, #62d6b7. System font, radius 10–12, inset 20–24, khoảng 8/12/16/24.
 Dùng logo hiện có và điều khiển chức năng thật. Kiểm tra 320/390/desktop, light/dark, tên dài, các trạng thái, keyboard, reduced motion.
+
+## Android 1.8.1 · Phương án A
+
+Mỗi Server là một thẻ riêng có khoảng cách dọc 16dp. Tiêu đề cách danh sách
+20dp; nút Thêm server cách thẻ cuối 20dp. Chọn Server và Xóa có vùng bấm
+riêng, tối thiểu 48dp. Tên dài được xuống dòng; không cố định chiều cao thẻ.
+Thẻ được chọn có nền xanh nhẹ và trạng thái Đã chọn; Đang dùng thể hiện
+Server mà dịch vụ VPN đang chạy. Chọn thẻ chỉ chuẩn bị hồ sơ, bấm Kết nối
+để chuyển. Xóa vẫn yêu cầu xác nhận.
+
+Thẻ kết nối hiển thị Server đang hoạt động cùng trạng thái thật. Khi chữ lớn
+hoặc màn hình hẹp, các nút chuyển xuống dưới để giữ nội dung dễ đọc. Khi
+đang dùng Server đã chọn, thay tùy chọn Internet sẽ hiện lại nút Kết nối để
+áp dụng. Tùy chọn Internet có thẻ riêng; thiết lập nền mặc định thu gọn.
+
+Bản cập nhật này chỉ thay giao diện Android và tăng versionCode lên 13.
+Giữ package ID và chứng thư release để cài đè mà không xóa hồ sơ/khóa.
+Xem [chữ ký](signing.md) và [cập nhật Client](client-updates.md).
+
+Với bản phát hành riêng Android, tag ổn định vẫn có dạng `v1.8.1` để bộ
+cập nhật của APK 1.8.0 nhận diện. `VERSION` gốc của Server/desktop giữ
+1.8.0. Workflow Linux/GHCR kiểm tra tag có trùng `VERSION` trước khi phát
+hành Server/desktop; tag riêng Android được bỏ qua. Chỉ tài sản APK được
+đưa vào bản phát hành này.

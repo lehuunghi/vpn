@@ -34,6 +34,8 @@ class ServerCardsTest {
         val content = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as android.widget.ScrollView
         val page = content.getChildAt(0)
         val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+        val dark = activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        bitmap.eraseColor(android.graphics.Color.parseColor(if (dark) "#151918" else "#F6F7F5"))
         page.draw(Canvas(bitmap))
         val pipes = instrumentation.uiAutomation.executeShellCommandRw("dd of=/data/local/tmp/vpn20-cards-$name.png")
         android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -88,8 +90,8 @@ class ServerCardsTest {
                     assertEquals(second, vault.selectedId())
                 }
                 val device = UiDevice.getInstance(instrumentation)
-                assertNotNull(device.wait(Until.findObject(By.text("Hủy")), 5000))
-                device.findObject(By.text("Hủy")).click()
+                assertNotNull(device.wait(Until.findObject(By.res("android:id/button2")), 5000))
+                device.findObject(By.res("android:id/button2")).click()
                 assertNotNull(vault.load(first))
                 scenario.onActivity { activity -> descendants(activity.window.decorView).single { it.tag == "server-delete:$first" }.performClick() }
                 assertNotNull(device.wait(Until.findObject(By.res("android:id/button1")), 5000))
