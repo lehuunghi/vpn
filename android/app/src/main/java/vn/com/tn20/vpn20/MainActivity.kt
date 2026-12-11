@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var battery: TextView
     private lateinit var connectButton: Button
     private lateinit var disconnectButton: Button
+    private lateinit var connectionIcon: ImageView
+    private lateinit var internetHint: TextView
     private var profileError = false
     private var invite: String? = null
     private var pendingInternet: Boolean? = null
@@ -55,6 +57,7 @@ class MainActivity : Activity() {
     private val canvas get() = Color.parseColor(if (dark) "#151918" else "#F6F7F5")
     private val surface get() = Color.parseColor(if (dark) "#1D2421" else "#FFFFFF")
     private val line get() = Color.parseColor(if (dark) "#343E38" else "#E3E8E5")
+    private val selectedSurface get() = Color.parseColor(if (dark) "#203D33" else "#EDF8F3")
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: Int, radius: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun label(value: String, size: Float, color: Int = navy, bold: Boolean = false) = TextView(this).apply {
@@ -72,6 +75,10 @@ class MainActivity : Activity() {
         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#20000000")), shape(if (primary) teal else surface, 12).apply { if (!primary) setStroke(dp(1), line) }, null); minHeight = dp(50)
         setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+    }
+    private fun icon(resource: Int, color: Int) = ImageView(this).apply {
+        setImageResource(resource); imageTintList = android.content.res.ColorStateList.valueOf(color)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val refresh = object : Runnable {
         override fun run() { if(status.text.toString()!=ConnectionState.message)status.text = ConnectionState.message; status.setTextColor(if (ConnectionState.message.startsWith("Đã kết nối")) teal else muted); refreshServers(); updateConnectionControls(); updateBattery(); handler.postDelayed(this, 1000) }
@@ -94,12 +101,45 @@ class MainActivity : Activity() {
         }
         val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply { setImageResource(R.drawable.ic_vpn20); contentDescription = "Biểu tượng VPN20" }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        brand.addView(column().apply { addView(label(getString(R.string.app_name), 22f, bold = true)); addView(label("Mạng riêng của bạn", 12f, muted)) })
+        brand.addView(column().apply { addView(label(getString(R.string.app_name), 22f, bold = true)); addView(label("Mạng riêng của bạn", 12f, muted)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
         layout.addView(brand); space(layout, 22)
-        val serverSection = card(layout).apply {
+        card(layout).apply {
+            addView(label("Kết nối của bạn", 12f, muted)); space(this, 14)
+            val compact = resources.configuration.screenWidthDp >= 360 && resources.configuration.fontScale <= 1.15f
+            val summary = LinearLayout(this@MainActivity).apply {
+                orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val details = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            connectionIcon = icon(R.drawable.ic_connection, muted)
+            details.addView(connectionIcon, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
+            details.addView(column().apply {
+                paired = label("", 20f, navy, true); addView(paired)
+                space(this, 5)
+                status = label(ConnectionState.message, 12f, muted).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+                addView(status)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            summary.addView(details, if (compact) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2))
+            val actions = column()
+            connectButton = button("Ghép thiết bị", true) { invite = null; if (ConnectionState.paired) authorize() else scan() }
+            actions.addView(connectButton, LinearLayout.LayoutParams(-1, -2))
+            disconnectButton = button("Ngắt kết nối") {
+                BackgroundPrefs(this@MainActivity).wanted = false
+                if (VpnService.prepare(this@MainActivity) == null) startService(Intent(this@MainActivity, VPN20Service::class.java).setAction("disconnect"))
+                else ConnectionState.message = "Đã ngắt kết nối"
+            }
+            disconnectButton.setTextColor(teal)
+            actions.addView(disconnectButton, LinearLayout.LayoutParams(-1, -2))
+            summary.addView(actions, LinearLayout.LayoutParams(if (compact) dp(122) else -1, -2).apply {
+                if (compact) marginStart = dp(12) else topMargin = dp(16)
+            })
+            addView(summary)
+        }
+        card(layout).apply {
             addView(label("Server của bạn", 18f, bold = true))
-            serverList = column(); addView(serverList)
-            addView(button("+ Thêm server") {
+            space(this, 20)
+            serverList = column().apply { tag = "server-list" }; addView(serverList)
+            val addServer = button("+ Thêm server") {
                 val name = EditText(this@MainActivity).apply { hint = "Tên server"; setText("Server mới"); isSingleLine = true }
                 AlertDialog.Builder(this@MainActivity).setTitle("Thêm server").setView(name)
                     .setPositiveButton("Quét QR") { _, _ -> serverName = name.text.toString().trim().take(48).ifBlank { "Server mới" }; scan() }
@@ -107,34 +147,24 @@ class MainActivity : Activity() {
                         serverName = name.text.toString().trim().take(48).ifBlank { "Server mới" }
                         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), 30)
                     }.setNegativeButton("Hủy", null).show()
-            })
+            }
+            addServer.setTextColor(teal)
+            addView(addServer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
         }
         card(layout).apply {
-            addView(label("Kết nối của bạn", 12f, muted)); space(this, 14)
-            paired = label("", 26f, navy, true); addView(paired)
-            space(this, 8); status = label(ConnectionState.message, 14f, muted); status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; addView(status)
-            space(this, 20)
-            connectButton = button("Ghép thiết bị", true) { invite = null; if (ConnectionState.paired) authorize() else scan() }
-            addView(connectButton)
-            disconnectButton = button("Ngắt kết nối") {
-                BackgroundPrefs(this@MainActivity).wanted = false
-                if (VpnService.prepare(this@MainActivity) == null) startService(Intent(this@MainActivity, VPN20Service::class.java).setAction("disconnect"))
-                else ConnectionState.message = "Đã ngắt kết nối"
-            }
-            addView(disconnectButton)
-            space(this, 20)
             internetOption = CheckBox(this@MainActivity).apply {
                 text = "Dùng Internet qua Server"; setTextColor(navy); textSize = 15f; minHeight = dp(48)
                 buttonTintList = android.content.res.ColorStateList.valueOf(teal)
                 isChecked = pendingInternet ?: false
-                setOnCheckedChangeListener { _, checked -> pendingInternet = checked; optionServerId = renderedServer }
+                setOnCheckedChangeListener { _, checked -> pendingInternet = checked; optionServerId = renderedServer; updateInternetHint(); updateConnectionControls() }
             }; addView(internetOption)
-            addView(label("Bỏ tích để Internet dùng mạng hiện tại. LAN vẫn qua VPN. Áp dụng khi bấm Kết nối.", 12f, muted))
+            internetHint = label("", 12f, muted)
+            addView(internetHint, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(6) })
+            updateInternetHint()
         }
-        layout.removeView(serverSection); layout.addView(serverSection, 3)
         card(layout).apply {
             val backgroundSettings = column().apply { visibility = View.GONE }
-            addView(button("Kết nối nền · Thiết lập") { backgroundSettings.visibility = if (backgroundSettings.visibility == View.GONE) View.VISIBLE else View.GONE })
+            addView(button("Kết nối nền · Thiết lập") { backgroundSettings.visibility = if (backgroundSettings.visibility == View.GONE) View.VISIBLE else View.GONE }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
             addView(backgroundSettings)
             backgroundSettings.apply {
             addView(label("VPN tiếp tục hoạt động khi bạn đóng giao diện. Bấm Ngắt kết nối khi bạn muốn tắt VPN.", 14f, muted)); space(this, 10)
@@ -169,28 +199,57 @@ class MainActivity : Activity() {
             val vault = Vault(this)
             val entries = vault.list()
             val selected = vault.selectedId()
-            val signature = entries.joinToString { it.toString() } + selected + ConnectionState.activeServerId
+            val signature = entries.joinToString { it.toString() } + selected + ConnectionState.activeServerId + ConnectionState.serviceRunning
             if (signature != serverSignature) {
                 serverSignature = signature
                 serverList.removeAllViews()
-                entries.forEach { entry ->
+                entries.forEachIndexed { index, entry ->
                     val id = entry.getString("id")
-                    val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                    val choose = button((if (id == selected) "✓ " else "") + entry.getString("name") +
-                        if (id == ConnectionState.activeServerId && ConnectionState.serviceRunning) " · Đang dùng" else "") {
-                        vault.select(id); pendingInternet = null; refreshServers()
+                    val name = entry.getString("name")
+                    val active = id == ConnectionState.activeServerId && ConnectionState.serviceRunning
+                    val row = LinearLayout(this).apply {
+                        tag = "server-row:$id"; gravity = Gravity.CENTER_VERTICAL
+                        background = shape(if (id == selected) selectedSurface else surface, 16).apply { setStroke(dp(1), if (id == selected) teal else line) }
                     }
+                    val choose = LinearLayout(this).apply {
+                        tag = "server-select:$id"; gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(80); setPadding(dp(14), dp(16), dp(8), dp(16))
+                        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#18127A65")), shape(Color.TRANSPARENT, 16), shape(Color.WHITE, 16))
+                        isClickable = true; isFocusable = true; isSelected = id == selected
+                        contentDescription = "$name${if (active) ", Đang dùng" else if (id == selected) ", Đã chọn" else ""}. Chọn server"
+                        accessibilityDelegate = object : View.AccessibilityDelegate() {
+                            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                                super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
+                            }
+                        }
+                        setOnClickListener { vault.select(id); pendingInternet = null; refreshServers(); updateConnectionControls() }
+                    }
+                    choose.addView(icon(R.drawable.ic_server, teal), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) })
+                    choose.addView(column().apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        addView(label(name, 16f, bold = true))
+                        if (active || id == selected) {
+                            space(this, 5)
+                            addView(label(if (active) "✓ Đang dùng" else "Đã chọn", 11f, teal, true))
+                        }
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
                     row.addView(choose, LinearLayout.LayoutParams(0, -2, 1f))
-                    row.addView(button("Xóa") {
-                        AlertDialog.Builder(this).setTitle("Xóa ${entry.getString("name")}?")
+                    row.addView(View(this).apply { setBackgroundColor(line); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dp(1), dp(28)))
+                    val delete = button("Xóa") {
+                        AlertDialog.Builder(this).setTitle("Xóa $name?")
                             .setMessage("Xóa hồ sơ khỏi thiết bị này. Nếu đang dùng, VPN sẽ ngắt và không tự chuyển Server khác. Máy chủ và hồ sơ khác được giữ nguyên.")
                             .setPositiveButton("Xóa") { _, _ -> removeServer(id) }.setNegativeButton("Hủy", null).show()
-                    }, LinearLayout.LayoutParams(dp(76), -2).apply { leftMargin = dp(8) })
-                    serverList.addView(row)
+                    }.apply {
+                        tag = "server-delete:$id"; contentDescription = "Xóa server $name"; setTextColor(muted)
+                        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#18000000")), shape(Color.TRANSPARENT, 12), shape(Color.WHITE, 12))
+                    }
+                    row.addView(delete, LinearLayout.LayoutParams(dp(60), -2).apply { marginStart = dp(4); marginEnd = dp(4) })
+                    serverList.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(16) })
                 }
                 if (entries.isEmpty()) serverList.addView(label("Thêm server bằng QR hoặc gói mời để bắt đầu.", 14f, muted))
             }
-            paired.text = entries.firstOrNull { it.optString("id") == selected }?.optString("name") ?: "Chưa có server"
+            val summaryId = if (ConnectionState.serviceRunning) ConnectionState.activeServerId else selected
+            paired.text = entries.firstOrNull { it.optString("id") == summaryId }?.optString("name") ?: "Chưa có server"
             ConnectionState.paired = entries.isNotEmpty()
             if (selected != renderedServer) {
                 renderedServer = selected
@@ -231,8 +290,18 @@ class MainActivity : Activity() {
         if (ConnectionState.paired) profileError = false
         val caption = if (ConnectionState.paired) "Kết nối" else "Ghép thiết bị"
         if (connectButton.text.toString() != caption) connectButton.text = caption
-        disconnectButton.visibility = if (ConnectionState.paired) View.VISIBLE else View.GONE
+        val running = ConnectionState.serviceRunning
+        val activeSelected = running && ConnectionState.activeServerId == renderedServer
+        val appliedInternet = try { Vault(this).load()?.let { JSONObject(it).optBoolean("internetViaServer", false) } ?: false } catch (_: Exception) { false }
+        connectButton.visibility = if (activeSelected && pendingInternet == appliedInternet) View.GONE else View.VISIBLE
+        disconnectButton.visibility = if (running) View.VISIBLE else View.GONE
+        (disconnectButton.layoutParams as LinearLayout.LayoutParams).topMargin = if (running && connectButton.visibility == View.VISIBLE) dp(8) else 0
+        connectionIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (running && ConnectionState.message.startsWith("Đã kết nối")) teal else muted)
         if (profileError) paired.text = if (profileError) "Cần ghép lại thiết bị." else if (ConnectionState.paired) "Đã ghép thiết bị. Bạn có thể kết nối ngay." else "Quét QR hoặc nhập gói mời để bắt đầu."
+    }
+    private fun updateInternetHint() {
+        if (!::internetHint.isInitialized) return
+        internetHint.text = if (internetOption.isChecked) "Internet đi qua Server. Áp dụng khi bấm Kết nối." else "Internet dùng mạng hiện tại. LAN qua VPN. Áp dụng khi bấm Kết nối."
     }
     private fun openScanner() {
         IntentIntegrator(this).setCaptureActivity(ScannerActivity::class.java)

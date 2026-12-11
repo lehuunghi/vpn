@@ -21,6 +21,9 @@ for line in pathlib.Path(sys.argv[1]).read_text(errors='replace').splitlines():
 pathlib.Path(sys.argv[2]).write_text(json.dumps(values[-1] if values else {'error':'measurement unavailable; inspect test results'}))
 PY
   timeout 10s adb exec-out cat /data/local/tmp/vpn20-ui.png > "$evidence/android-ui.png" 2>/dev/null || true
+  for theme in light dark large; do
+    timeout 10s adb exec-out cat "/data/local/tmp/vpn20-cards-$theme.png" > "$evidence/android-cards-$theme.png" 2>/dev/null || true
+  done
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys deviceidle whitelist -vn.com.tn20.vpn20 >/dev/null 2>&1 || true

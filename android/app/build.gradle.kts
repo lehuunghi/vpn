@@ -9,8 +9,8 @@ android {
         resValue("string", "app_name", if (testApp) "VPN20 Client TEST" else "VPN20 Client")
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = if (testApp) "1.8.0-test" else "1.8.0"
+        versionCode = 13
+        versionName = if (testApp) "1.8.1-test" else "1.8.1"
         ndk { abiFilters += (providers.gradleProperty("vpn20Abis").orNull ?: "arm64-v8a").split(',') }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
