@@ -45,7 +45,7 @@ export function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>Cài đặt</h1>
-          <p>Thay đổi có hiệu lực ngay. Cấu hình thiết bị mới sử dụng giá trị mới; thiết bị đã cài cấu hình vẫn giữ giá trị cũ.</p>
+          <p>Lưu cài đặt rồi bấm Kết nối lại trên Client để nhận tuyến LAN và DNS mới. Khóa và địa chỉ VPN của thiết bị được giữ.</p>
         </div>
       </div>
       <form onSubmit={submit} className="stack">
@@ -61,7 +61,7 @@ export function SettingsPage() {
               <Field label="DNS" hint="Phân tách bằng dấu phẩy. Thiết bị dùng các DNS này khi kết nối. Để trống nếu không cấp DNS.">
                 <input className="input" value={s.dns} onChange={(e) => set("dns", e.target.value)} disabled={readOnly} />
               </Field>
-              <Field label="Mạng VPN và LAN (AllowedIPs)" hint="Cần cả mạng VPN và LAN đích. Ví dụ: 10.8.0.0/24, 192.168.88.0/24. Lưu rồi bấm Kết nối lại trên Client 1.7.1 trở lên; Server cũng cần từ 1.7.1.">
+              <Field label="Mạng VPN và LAN (AllowedIPs)" hint="Cần cả mạng VPN và LAN đích. Ví dụ: 10.8.0.0/24, 192.168.0.0/21. Lưu rồi bấm Kết nối lại; Server và Client cần từ 1.8.0.">
                 <input className="input mono" aria-label="Mạng VPN và LAN (AllowedIPs)" value={s.clientRoutes} placeholder="10.8.0.0/24, 192.168.88.0/24" onChange={(e) => set("clientRoutes", e.target.value)} disabled={readOnly} required />
               </Field>
               <Field label="MTU" hint="VPN20 dùng 1280 cho đường Tailcat để giới hạn phân mảnh và hỗ trợ IPv6.">

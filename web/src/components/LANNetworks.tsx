@@ -26,7 +26,7 @@ export function LANNetworks({ routes, onChange }: { routes: string; onChange: (r
           {existing.includes(network.prefix) ? `Đã thêm ${network.prefix}` : `Thêm ${network.prefix}`}
         </button></div>
       </div>)}
-      <p className="muted">Chọn đúng card LAN, kiểm tra các tuyến rồi bấm Lưu cài đặt. Server và Client từ 1.7.1 cập nhật tuyến khi bấm Kết nối lại, giữ khóa và thiết bị đã ghép. Với bản cũ, tạo mã mời mới. Không chọn mạng trùng mạng VPN hoặc Wi-Fi phía Client.</p>
+      <p className="muted">Chọn đúng card LAN, kiểm tra các tuyến rồi bấm Lưu cài đặt. Server và Client từ 1.8.0 cập nhật tuyến khi bấm Kết nối lại, giữ khóa và thiết bị đã ghép. Với bản cũ, tạo mã mời mới. Không chọn mạng trùng mạng VPN hoặc Wi-Fi phía Client.</p>
     </div>
   </div>;
 }
