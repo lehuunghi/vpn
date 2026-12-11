@@ -211,8 +211,8 @@ class ClientUpdates(private val context: Context) {
                 AlertDialog.Builder(activity).setTitle("Tự động cập nhật")
                     .setMultiChoiceItems(arrayOf("Tự kiểm tra và tải bản mới","Chỉ tải tự động qua Wi-Fi"),booleanArrayOf(prefs.getBoolean("automatic",true),prefs.getBoolean("wifiOnly",true))) {_,index,checked ->
                         prefs.edit().putBoolean(if(index==0)"automatic" else "wifiOnly",checked).commit();schedule()
-                    }.setPositiveButton("Xong"){_,_->show()}.show()
-            }.setNegativeButton("Đóng",null).show()
+                    }.setPositiveButton("Xong"){_,_->show()}.show().vpn20Frame()
+            }.setNegativeButton("Đóng",null).show().vpn20Frame()
     }
 }
 

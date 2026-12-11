@@ -80,6 +80,8 @@ jobs:
             artifacts/android-crash.txt
             artifacts/android-ui.png
             artifacts/android-cards-*.png
+            artifacts/android-options-menu.png
+            artifacts/android-background-settings.png
             artifacts/android-throughput.json
             artifacts/server-startup.txt
             artifacts/server-peer-counters.txt

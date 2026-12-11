@@ -24,6 +24,9 @@ PY
   for theme in light dark large; do
     timeout 10s adb exec-out cat "/data/local/tmp/vpn20-cards-$theme.png" > "$evidence/android-cards-$theme.png" 2>/dev/null || true
   done
+  for screen in options-menu background-settings; do
+    timeout 10s adb exec-out cat "/data/local/tmp/vpn20-$screen.png" > "$evidence/android-$screen.png" 2>/dev/null || true
+  done
   timeout 10s adb shell cmd power set-mode 0 >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys battery reset >/dev/null 2>&1 || true
   timeout 10s adb shell dumpsys deviceidle whitelist -vn.com.tn20.vpn20 >/dev/null 2>&1 || true

@@ -425,7 +425,9 @@ class StartupTest {
                 val views = descendants(activity.window.decorView)
                 assertTrue(views.filterIsInstance<TextView>().any { it.text.toString().startsWith("VPN20 Client") })
                 val buttons = views.filterIsInstance<Button>().map { it.text.toString() }
-                assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "+ Thêm server", "Cho phép chạy nền")))
+                assertTrue(buttons.containsAll(listOf("Ghép thiết bị", "+ Thêm server")))
+                assertFalse("Background controls still occupy the home screen", buttons.contains("Cho phép chạy nền"))
+                assertNotNull(views.singleOrNull { it.contentDescription == "Tùy chọn" })
                 assertTrue("Application icon missing", activity.applicationInfo.icon != 0)
                 val service = activity.packageManager.getServiceInfo(android.content.ComponentName(activity, VPN20Service::class.java), PackageManager.GET_META_DATA)
                 assertTrue("Always-on VPN was opted out", service.metaData.getBoolean("android.net.VpnService.SUPPORTS_ALWAYS_ON"))
