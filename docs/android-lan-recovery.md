@@ -79,3 +79,21 @@ Người dùng đã xác nhận preview truy cập LAN trên điện thoại. Ph
 đổi mạng và kiểm thử tự động của bản cuối được ghi riêng trong
 [báo cáo 1.8.0](validation-1.8.0.md). Xem thêm [truy cập LAN](lan-access.md)
 và [build APK release](tailcat.md). Không gửi QR, gói mời hoặc khóa riêng khi báo lỗi.
+
+## Đối chiếu tốc độ Android
+
+Đo trên cùng điện thoại, cùng mạng và cùng máy chủ Speedtest: tắt VPN để lấy
+mốc, rồi bật **Dùng Internet qua Server** và kết nối để đo lại. Ghi Trực tiếp
+hay Qua relay, tải xuống và tải lên. Kết quả Windows trên một mạng khác không
+đủ để kết luận chênh lệch do Android; đường tới DERP và chất lượng mạng khác nhau.
+
+Khi bỏ tích Internet qua Server, Speedtest và kiểm tra IP Internet đo mạng
+hiện tại của điện thoại. Muốn đo VPN ở chế độ này, tải một tệp hoặc dùng dịch
+vụ đo thực sự nằm trong LAN của Server, rồi so với truy cập tại chỗ. Tốc độ
+Internet từ Server tới Client còn phụ thuộc băng thông tải lên của Server,
+đường truyền của Client và đường relay; chỉ số tải xuống 400 Mbps của Server
+chưa xác nhận các đoạn còn lại.
+
+1.8.0 giảm cấp phát bộ nhớ ở cầu UDP. [Báo cáo kiểm thử](validation-1.8.0.md)
+ghi rõ số đo thư viện, số đo giả lập và phần chưa thử trên điện thoại thật;
+không dùng các số đo đó để cam kết tốc độ 4G/5G.

@@ -20,6 +20,8 @@ Sau khi tải xong mới dừng dịch vụ ngắn hạn, sao lưu hồ sơ, cà
 
 Chỉ các bản được cài bằng installer chính thức, có dịch vụ tương ứng, mới tự cập nhật. Linux cần systemd; macOS cần launchd. Cập nhật giữ tùy chọn khởi động, hồ sơ Server và khóa. **Tắt tự cập nhật** trong Client để chủ động cập nhật thủ công; tùy chọn này độc lập với khởi động cùng máy.
 
+Tự kiểm tra cần Client hoặc dịch vụ còn chạy. Khi đã thoát hẳn giao diện và dừng dịch vụ, việc kiểm tra tiếp tục ở lần mở sau.
+
 ## Phát hành và khóa ký
 
 Chạy từ mã nguồn đã kiểm thử:
