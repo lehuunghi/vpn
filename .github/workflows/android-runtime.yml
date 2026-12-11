@@ -9,6 +9,10 @@ on:
         description: 'Run only the relay backend and Wi-Fi/cellular handoff fixture'
         type: boolean
         default: false
+      allow_missing_cellular:
+        description: 'Record missing virtual cellular before pairing; still test relay LAN, Internet and Doze'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -56,6 +60,7 @@ jobs:
         env:
           VPN20_EXPECT_PAGE_SIZE: ${{ matrix.pages }}
           VPN20_ANDROID_SERVER_BACKEND: ${{ matrix.server || 'kernel' }}
+          VPN20_ALLOW_MISSING_CELLULAR: ${{ inputs.allow_missing_cellular && 'true' || 'false' }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: ${{ matrix.api }}

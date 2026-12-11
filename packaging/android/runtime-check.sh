@@ -110,7 +110,7 @@ adb push "$work/invite.json" /data/local/tmp/vpn20-invite.json > /dev/null
 cd android
 adb install -r lan-probe/build/outputs/apk/debug/lan-probe-debug.apk >/dev/null
 adb shell settings put global private_dns_mode off
-bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 "-Pandroid.testInstrumentationRunnerArguments.serverBackend=${VPN20_ANDROID_SERVER_BACKEND:-kernel}" '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' :app:connectedDebugAndroidTest
+bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 "-Pandroid.testInstrumentationRunnerArguments.serverBackend=${VPN20_ANDROID_SERVER_BACKEND:-kernel}" "-Pandroid.testInstrumentationRunnerArguments.allowMissingCellular=${VPN20_ALLOW_MISSING_CELLULAR:-false}" '-Pandroid.testInstrumentationRunnerArguments.class=vn.com.tn20.vpn20.StartupTest#tailcatEnrollmentAndEncryptedLAN' :app:connectedDebugAndroidTest
 python3 - "$evidence/server-dns-counters.txt" <<'PY'
 import json,sys
 assert json.load(open(sys.argv[1]))['fixtureQueries'] >= 1, 'Default application DNS bypassed the VPN DNS fixture'

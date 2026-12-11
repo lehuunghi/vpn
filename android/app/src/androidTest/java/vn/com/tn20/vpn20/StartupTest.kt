@@ -39,6 +39,7 @@ import java.util.regex.Pattern
 /** Runs Android framework and packaged JNI code, rather than a JVM mock. */
 @RunWith(AndroidJUnit4::class)
 class StartupTest {
+    private var exerciseCellularHandoff=true
     private fun shell(command: String): String {
         val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return fd.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
@@ -125,6 +126,7 @@ class StartupTest {
                 val report = org.json.JSONObject().put("bytes_each_direction", total).put("elapsed_ms", elapsed)
                     .put("echo_mbps", total * 8.0 / elapsed / 1000.0).put("path", ConnectionState.path)
                     .put("backend", InstrumentationRegistry.getArguments().getString("serverBackend"))
+                    .put("cellular_handoff",if(exerciseCellularHandoff) "requested" else "unavailable_before_vpn")
                 File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "ci-throughput.json").writeText(report.toString())
                 android.util.Log.i("VPN20Throughput",report.toString())
             } finally { socket.close(); writer.join(5000) }
@@ -207,6 +209,21 @@ class StartupTest {
         val descriptor = instrumentation.uiAutomation.executeShellCommand("cat /data/local/tmp/vpn20-invite.json")
         val invite = descriptor.use { FileInputStream(it.fileDescriptor).use { input -> input.readBytes().toString(Charsets.UTF_8) } }
         assertTrue("Android fixture invitation missing", invite.startsWith("{"))
+        if(InstrumentationRegistry.getArguments().getString("serverBackend")=="relay" && InstrumentationRegistry.getArguments().getString("allowMissingCellular")=="true") {
+            // Optional hardware preflight, before pairing or starting any VPN.
+            // Default CI remains strict. Never turn a failed VPN handoff into a skip.
+            assertFalse(ConnectionState.serviceRunning)
+            shell("svc data enable");shell("svc wifi disable")
+            val manager=context.getSystemService(ConnectivityManager::class.java)
+            fun cellularAvailable()=manager.allNetworks.any { network ->manager.getNetworkCapabilities(network)?.let {it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)}==true}
+            val deadline=System.currentTimeMillis()+20000
+            while(System.currentTimeMillis()<deadline && !cellularAvailable())Thread.sleep(300)
+            exerciseCellularHandoff=cellularAvailable()
+            android.util.Log.i("VPN20Coverage","Cellular Internet before any VPN: $exerciseCellularHandoff")
+            shell("svc wifi enable")
+            val wifiDeadline=System.currentTimeMillis()+30000
+            while(System.currentTimeMillis()<wifiDeadline && manager.allNetworks.none {network ->manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true})Thread.sleep(300)
+        }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
                 scenario.onActivity { it.acceptInvite(invite) }
@@ -266,6 +283,7 @@ class StartupTest {
                 foreground(scenario)
                 if (InstrumentationRegistry.getArguments().getString("serverBackend") == "relay") {
                     assertTrue("Windows router fixture must force DERP", ConnectionState.message.contains("Qua relay"))
+                    if(exerciseCellularHandoff) {
                     shell("svc data enable")
                     shell("svc wifi disable")
                     awaitPhysical("cellular")
@@ -276,6 +294,7 @@ class StartupTest {
                     assertLAN("wifi-return")
                     assertOtherAppLAN("wifi-return")
                     foreground(scenario)
+                    }
                 }
                 assertTrue(BackgroundPrefs(context).wanted)
                 // Simulate the user's battery exemption on a disposable emulator.
