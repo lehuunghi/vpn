@@ -51,7 +51,7 @@ Server được giữ qua nâng cấp.
 
 ## Duy trì kết nối nền
 
-Mở **Kết nối nền · Thiết lập** → **Cho phép chạy nền**, cho phép thông báo
+Bấm **⋮** ở góc trên bên phải → **Kết nối nền** → **Cho phép chạy nền**, cho phép thông báo
 và miễn tối ưu pin. Đặt Pin của VPN20 thành **Không hạn chế** và cho phép tự
 khởi động trong cài đặt của hãng nếu có. Dịch vụ VPN foreground tiếp tục
 hoạt động khi đóng giao diện; nút **Ngắt kết nối** dùng để tắt VPN.

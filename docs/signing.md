@@ -1,6 +1,6 @@
 # Chữ ký Android và Windows
 
-## Trạng thái Android 1.8.2, Windows 1.8.0
+## Trạng thái Android 1.8.3, Windows 1.8.0
 
 | Thành phần | Trạng thái đã xác minh |
 |---|---|

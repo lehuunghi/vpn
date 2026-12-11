@@ -62,7 +62,7 @@ trùng subnet, đổi một mạng hoặc dùng một mạng di động khác đ
 2. **+ Thêm server** → đặt tên → **Quét QR** hoặc **Gói mời**. Cho phép camera
    khi quét và cấp quyền VPN khi Android hỏi.
 3. Chọn Server rồi **Kết nối**. Mỗi Server có khóa và lựa chọn Internet riêng.
-4. Muốn giữ nền: mở **Kết nối nền · Thiết lập → Cho phép chạy nền**, cho phép
+4. Muốn giữ nền: bấm **⋮ → Kết nối nền → Cho phép chạy nền**, cho phép
    thông báo, đặt Pin thành **Không hạn chế**. Bật tự khởi động của hãng nếu có.
 5. Có thể mở **Thiết lập VPN luôn bật** và bật VPN20 trong cài đặt Android.
    Khi dùng split tunnel, giữ **Chặn kết nối không qua VPN** tắt.

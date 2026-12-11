@@ -1,4 +1,11 @@
 # Giao diện VPN20
+
+Từ APK 1.8.3: khung, nút và thẻ Server bo góc 4dp (đơn vị theo mật độ
+màn hình Android), khoảng cách giữa khung/thẻ 10dp, padding khung 16dp.
+Cập nhật và Kết nối nền nằm trong menu **⋮** góc trên bên phải. Hộp thoại
+Kết nối nền có khoảng cách 12–16dp giữa chữ hướng dẫn và nút; giữ vùng
+chạm tối thiểu 48dp và cuộn được khi dùng chữ lớn. Các phần dưới mô tả
+mốc thiết kế trước đó.
 Áp dụng Stageshow, commit 299140fafd08df55a9c234e610c3f64af3f45531. Đã đọc craft, looks, rehearse, verify, review; chụp và xem gold device-pair/static-card.
 Luồng: chọn Server → chọn đường Internet → Kết nối → trạng thái thật; đóng cửa sổ giữ dịch vụ nền.
 Android một cột; desktop danh sách Server cạnh vùng kết nối; web quản trị giữ sidebar và dữ liệu trực tiếp.

@@ -1,4 +1,21 @@
-# Review giao diện VPN20 1.8.0
+# Review giao diện VPN20
+
+## Android 1.8.3
+
+Đã xem ảnh giao diện native tại 320dp: [sáng](images/android-1.8.3-light.png),
+[tối](images/android-1.8.3-dark.png), [chữ 150%](images/android-1.8.3-large.png),
+[menu ba chấm](images/android-1.8.3-options-menu.png),
+[Kết nối nền](images/android-1.8.3-background-settings.png).
+Ảnh dùng hồ sơ mẫu, không chứa QR/khóa. Bo góc 4dp, khoảng cách khung/thẻ
+10dp, vùng chạm ít nhất 48dp. Chữ nền và các nút có khoảng cách riêng;
+thiết lập có thể cuộn, cập nhật mở từ menu thật. Kiểm thử bấm menu, mở và
+đóng từng hộp thoại, thay rồi hoàn nguyên tùy chọn khởi động; không đổi
+trạng thái yêu cầu VPN. Đợi cấu hình cỡ chữ/sáng tối của Android áp dụng
+xong trước khi mở Activity/hộp thoại trong kiểm thử.
+
+Chưa kiểm tra trên điện thoại thật hoặc trình đọc màn hình. Không có cảnh
+hoạt hình Stageshow được bàn giao; review này áp dụng cho màn hình chức năng.
+Các phần dưới là báo cáo thiết kế trước 1.8.3.
 
 Tham khảo [Stageshow của benjitaylor](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow), gold device-pair và static-card. Giữ logo VPN20; dùng nền nhẹ, bề mặt phân cấp, khoảng cách thống nhất và một nút kết nối chính. Áp dụng nguyên tắc trình bày cho ứng dụng thật; không chèn bản mô phỏng vào luồng VPN.
 

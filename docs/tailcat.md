@@ -43,7 +43,7 @@ không chủ động tắt dịch vụ. App lưu ý định kết nối để kh
 khởi động lại dịch vụ; tùy chọn Kết nối lại khi khởi động máy dùng cấu hình đã
 lưu và chỉ chạy khi còn quyền VPN.
 
-Trong app mở **Kết nối nền · Thiết lập** → **Cho phép chạy nền**, cho phép thông báo và chấp thuận miễn
+Trong app bấm **⋮ → Kết nối nền → Cho phép chạy nền**, cho phép thông báo và chấp thuận miễn
 tối ưu pin. Với máy có quản lý pin riêng, đặt VPN20 thành **Không hạn chế** và
 cho phép tự khởi động trong cài đặt của hãng. Android có thể trì hoãn hoặc
 chặn hoạt động nền; Buộc dừng, thu hồi quyền VPN hoặc tắt máy sẽ dừng kết nối.

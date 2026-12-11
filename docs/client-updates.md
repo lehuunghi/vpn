@@ -4,7 +4,7 @@ Android, Windows, Linux và macOS có mục **Tự động cập nhật phiên b
 
 ## Android
 
-Mở mục cập nhật trong app để xem phiên bản, kiểm tra ngay, tải hoặc cài. Mặc định tải tự động qua Wi-Fi, có thể bỏ tùy chọn này để dùng dữ liệu di động. Bộ lập lịch kiểm tra khoảng 6 giờ khi Android cho phép; app cũng kiểm tra khi mở.
+Từ APK 1.8.3, bấm **⋮** ở góc trên bên phải → **Cập nhật** để xem phiên bản, kiểm tra ngay, tải hoặc cài. Bấm **Tùy chọn** trong hộp thoại để bật/tắt tự cập nhật và giới hạn tải qua Wi-Fi. Mặc định tải tự động qua Wi-Fi. Bộ lập lịch kiểm tra khoảng 6 giờ khi Android cho phép; app cũng kiểm tra khi mở.
 
 Sau khi tải, APK được kiểm tra SHA-256, tên gói, phiên bản mới hơn và chứng thư trùng với app đang cài. Chạm thông báo hoặc **Cài bản cập nhật**. Lần đầu, Android có thể yêu cầu cho phép VPN20 cài ứng dụng từ nguồn này. Xác nhận hộp thoại cài đặt của Android; không cần quét lại QR.
 
