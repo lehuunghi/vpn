@@ -53,7 +53,7 @@ func TestNativeWindowsABI(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("x64 installer ABI")
 	}
-	if unsafe.Sizeof(windowClass{}) != 80 || unsafe.Sizeof(message{}) != 48 || unsafe.Sizeof(openFileName{}) != 152 || unsafe.Sizeof(trayIconData{}) != 976 {
+	if unsafe.Sizeof(windowClass{}) != 80 || unsafe.Sizeof(message{}) != 48 || unsafe.Sizeof(openFileName{}) != 152 || unsafe.Sizeof(trayIconData{}) != 976 || unsafe.Sizeof(drawItem{}) != 64 {
 		t.Fatal("incorrect Windows ABI structure size")
 	}
 }

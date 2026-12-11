@@ -29,7 +29,9 @@ WireGuard nhận dữ liệu nội bộ từ cầu Tailcat. Không forward UDP 5
 ## Máy khách
 
 1. Chạy bộ cài Client và mở VPN20 Client từ Desktop/Start Menu.
-2. Đồng ý UAC; bấm **Thêm server** rồi chọn gói mời còn hạn.
+2. Đồng ý UAC; bấm **Thêm server**, chọn gói mời còn hạn, nhập **Tên Server**
+   (ví dụ Nhà riêng hoặc Văn phòng) rồi xác nhận. Để trống sẽ đặt tên tự động.
+   Chọn Hủy không dùng mã mời và không thêm hồ sơ.
 3. Chọn Server trong danh sách rồi bấm **Kết nối**. Thêm/chọn Server giữ phiên
    hiện tại; Kết nối mới chuyển VPN. Mỗi Server lưu riêng khóa và tùy chọn.
 4. Đã kết nối · Trực tiếp hoặc Qua relay cần cả Tailcat và bắt tay VPN thành công.

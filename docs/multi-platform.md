@@ -78,7 +78,8 @@ có thể dừng VPN; không thể bảo đảm kết nối 100% trong các tìn
 localhost/IP LAN; giữ TCP 51821 trong LAN, không forward ra Internet.
 
 **Client:** chạy bộ cài Client, mở shortcut **VPN20 Client**, đồng ý UAC.
-Chọn **Thêm server**, mở JSON, chọn Server rồi Kết nối. Runtime WireGuard đã
+Chọn **Thêm server**, mở JSON, nhập tên Server rồi xác nhận. Để trống tên sẽ
+đặt tự động; Hủy giữ mã mời chưa sử dụng. Chọn Server rồi Kết nối. Runtime WireGuard đã
 được đóng gói, không cần cài ứng dụng WireGuard riêng.
 
 Bấm X/Thu nhỏ đưa Client xuống khay và giữ VPN. Từ biểu tượng khay mở lại cửa

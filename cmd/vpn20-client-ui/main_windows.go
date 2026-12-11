@@ -103,6 +103,7 @@ type clientUI struct {
 	updateAvailable                       bool
 	updateVersion                         string
 	nextAutoUpdateCheck                   time.Time
+	nameTestChoice                        int
 	canvasBrush, panelBrush               uintptr
 	stateColor                            uintptr
 }
@@ -326,7 +327,9 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 			switch wparam & 0xffff {
 			case 1001:
 				if path := ui.invitation(); path != "" {
-					ui.request("pair", path)
+					if name, ok := ui.serverName(); ok {
+						ui.request("pair", path, name)
+					}
 				}
 			case 1002:
 				ui.requestConnect()
@@ -403,7 +406,7 @@ func windowProcedure(window uintptr, msg uint32, wparam, lparam uintptr) uintptr
 func (ui *clientUI) invitation() string {
 	file := make([]uint16, 32768)
 	filter := utf16.Encode([]rune("Gói mời VPN20 (*.json)\x00*.json\x00\x00"))
-	dialog := openFileName{Owner: ui.window, Filter: &filter[0], FilterIndex: 1, File: &file[0], MaxFile: uint32(len(file)), Title: text("Chọn gói mời Windows VPN20"), Flags: 0x00001808}
+	dialog := openFileName{Owner: ui.window, Filter: &filter[0], FilterIndex: 1, File: &file[0], MaxFile: uint32(len(file)), Title: text("Chọn gói mời VPN20"), Flags: 0x00001808}
 	dialog.Size = uint32(unsafe.Sizeof(dialog))
 	value, _, _ := openFile.Call(uintptr(unsafe.Pointer(&dialog)))
 	if value == 0 {

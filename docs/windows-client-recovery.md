@@ -6,7 +6,9 @@ Giữ dữ liệu `%ProgramData%\VPN20` và `%ProgramData%\VPN20Client`.
 
 ## Nhiều Server
 
-Chọn **Thêm server** để mở gói mời mới; các Server đã ghép được giữ lại.
+Chọn **Thêm server**, mở gói mời mới rồi nhập tên Server để phân biệt trong
+danh sách. Để trống sẽ đặt tên tự động; Hủy chưa dùng mã mời. Các Server đã
+ghép được giữ lại. Tên chỉ lưu trên Client này.
 Chọn Server trong danh sách rồi **Kết nối** để chuyển phiên. Chỉ chọn Server
 không ngắt VPN đang chạy. Mỗi hồ sơ giữ riêng khóa, LAN và tùy chọn Internet.
 Nâng cấp giữ cấu hình cũ thành **Server hiện có**, cùng bản sao DPAPI phục hồi.
