@@ -81,6 +81,19 @@ func scheduledTaskXML(sid, program string) string {
 	return `<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><Description>VPN20 Client user interface. VPN transport runs as a Windows service.</Description></RegistrationInfo><Triggers><LogonTrigger><Enabled>true</Enabled><UserId>` + escape(sid) + `</UserId><Delay>PT8S</Delay></LogonTrigger></Triggers><Principals><Principal id="User"><UserId>` + escape(sid) + `</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings><Actions Context="User"><Exec><Command>` + escape(program) + `</Command><Arguments>--startup</Arguments></Exec></Actions></Task>`
 }
 
+// Automatic upgrades run in session zero. Keep an existing user's task and
+// never create an InteractiveToken task for SYSTEM. A later interactive
+// enable can create a missing task for that user.
+func startupDefinition(previous []byte, sid, program string, session uint32) []byte {
+	if previous != nil {
+		return previous
+	}
+	if session == 0 {
+		return nil
+	}
+	return encodeTaskXML(scheduledTaskXML(sid, program))
+}
+
 func taskOwned(contents []byte, program string) bool {
 	if len(contents) >= 2 && (contents[0] == 0xff && contents[1] == 0xfe || contents[1] == 0) {
 		if contents[0] == 0xff {
@@ -195,8 +208,15 @@ func configureStartup(enabled bool) error {
 		if err != nil {
 			return errors.New("Không xác định được tài khoản khởi động Windows.")
 		}
-		if err = registerStartupTask(ctx, encodeTaskXML(scheduledTaskXML(user.User.Sid.String(), program))); err != nil {
-			return errors.New("Không bật được khởi động cùng Windows. Kiểm tra quyền Administrator.")
+		var session uint32
+		if err = windows.ProcessIdToSessionId(uint32(os.Getpid()), &session); err != nil {
+			return err
+		}
+		definition := startupDefinition(previous, user.User.Sid.String(), program, session)
+		if previous == nil && definition != nil {
+			if err = registerStartupTask(ctx, definition); err != nil {
+				return errors.New("Không bật được khởi động cùng Windows. Kiểm tra quyền Administrator.")
+			}
 		}
 	} else if previous != nil {
 		if _, err = scheduler(ctx, "/Delete", "/TN", startupTask, "/F"); err != nil {
