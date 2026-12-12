@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /usr/bin/open http://127.0.0.1:51821

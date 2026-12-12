@@ -1,0 +1,115 @@
+name: Multi-server desktop checks
+on:
+  push:
+    paths: ['cmd/**', 'internal/**', 'mobile/**', 'packaging/**', 'web/tests/client-desktop-ui.cjs', 'go.*', '.github/workflows/multi-platform.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 26
+      - name: Exercise desktop UI in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/browser/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node web/tests/client-desktop-ui.cjs
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15-intel, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Test profiles and platform client
+        run: go test -count=1 ./internal/clientprofile ./internal/clientupdate ./cmd/vpn20-client
+      - name: Verify detached Unix update worker
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          go test -c -o "$RUNNER_TEMP/clientupdate.test" ./internal/clientupdate
+          sudo env GITHUB_ACTIONS=true VPN20_CLIENT_UPDATE_INTEGRATION=1 "$RUNNER_TEMP/clientupdate.test" -test.v -test.run '^TestNativeWorkerSurvivesServiceBoundary$'
+      - name: Verify detached Windows update worker
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go test -c -o "$env:RUNNER_TEMP/clientupdate.test.exe" ./internal/clientupdate
+          $env:VPN20_CLIENT_UPDATE_INTEGRATION='1'
+          try { & "$env:RUNNER_TEMP/clientupdate.test.exe" '-test.v' '-test.run' '^TestNativeWorkerSurvivesServiceBoundary$'; if($LASTEXITCODE){throw 'Native updater worker failed'} } finally {Remove-Item Env:\VPN20_CLIENT_UPDATE_INTEGRATION}
+      - name: Test Unix management API and network journal
+        if: runner.os != 'Windows'
+        run: go test -count=1 ./internal/clientapp ./internal/clientnet
+      - name: Build client and server
+        run: |
+          go build ./cmd/vpn20-client
+          go build ./cmd/vpn20
+      - name: Verify native TUN routes and cleanup
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then sudo mkdir -p /dev/net; [[ -e /dev/net/tun ]] || sudo mknod /dev/net/tun c 10 200; fi
+          go test -c -o "$RUNNER_TEMP/clientnet.test" ./internal/clientnet
+          sudo env GITHUB_ACTIONS=true VPN20_CLIENT_NETWORK_INTEGRATION=1 "$RUNNER_TEMP/clientnet.test" -test.v -test.run '^TestNativeRoutesAndCleanup$'
+      - name: Verify macOS encrypted forwarding with host adapter
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          go test -c -o "$RUNNER_TEMP/wg.test" ./internal/wg
+          sudo "$RUNNER_TEMP/wg.test" -test.v -test.run '^TestRelayEncryptedTraffic$'
+
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+          - os: macos-26
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 26
+      - name: Build dashboard and installed client test
+        shell: bash
+        run: |
+          npm --prefix web ci --ignore-scripts --no-audit --no-fund
+          npm --prefix web run build
+          go test -c -o "$RUNNER_TEMP/installed-client.test" ./internal/clientapp
+      - name: Package and test Linux Client service
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash packaging/linux-client/build.sh '${{ matrix.arch }}'
+          sudo env GITHUB_ACTIONS=true VPN20_INSTALLED_TEST_BIN="$RUNNER_TEMP/installed-client.test" bash packaging/linux-client/smoke-install.sh dist/release/*-linux-${{ matrix.arch }}.tar.gz
+      - name: Package and test macOS Client and Server
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bash packaging/macos/build.sh
+          sudo env GITHUB_ACTIONS=true VPN20_INSTALLED_TEST_BIN="$RUNNER_TEMP/installed-client.test" bash packaging/macos/smoke-install.sh dist/release/*Client*.pkg dist/release/*Server*.pkg
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: VPN20-Desktop-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/release/*
+          if-no-files-found: error

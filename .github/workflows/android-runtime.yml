@@ -1,0 +1,90 @@
+name: Android runtime checks
+on:
+  push:
+    branches: [feat/tailcat-android, release/v1.6.1, release/v1.7.0, fix/client-lan-split]
+    paths: ['android/**', 'mobile/**', 'internal/wg/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android-runtime.yml']
+  workflow_dispatch:
+    inputs:
+      only_relay:
+        description: 'Run only the relay backend and Wi-Fi/cellular handoff fixture'
+        type: boolean
+        default: false
+      allow_missing_cellular:
+        description: 'Record missing virtual cellular before pairing; still test relay LAN, Internet and Doze'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: android-runtime-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.only_relay && '[{"api":35,"target":"google_apis","pages":4096,"server":"relay"}]' || '[{"api":35,"target":"google_apis","pages":4096},{"api":35,"target":"google_apis","pages":4096,"server":"relay"},{"api":35,"target":"google_apis_ps16k","pages":16384},{"api":36,"target":"google_apis","pages":4096},{"api":"37.0","target":"google_apis","pages":4096,"ram":"4096M"},{"api":"37.2","target":"google_apis_ps16k","pages":16384,"ram":"4096M"}]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Configure Android tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' >/dev/null || test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y nftables wireguard-tools
+      - name: Build packaged native libraries and instrumentation
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export PATH="$PWD/android/.native-bin:$PATH"
+          export GOBIN="$PWD/android/.native-bin"
+          mkdir -p "$GOBIN" android/app/libs
+          go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/vpn20-android-server" ./cmd/vpn20
+          if [ '${{ matrix.server }}' = relay ]; then CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/vpn20-android-server" ./packaging/android/relayfixture; fi
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/wireguard-go" golang.zx2c4.com/wireguard
+          sudo env "PATH=$PATH" GOTOOLCHAIN=local VPN20_NFT_INTEGRATION=1 go test -count=1 ./internal/netcfg -run '^TestWireGuardRestrictionNFTSyntax$'
+          gomobile bind -target=android/arm64,android/amd64 -androidapi=26 -ldflags='-linkmode=external -extldflags=-Wl,-z,max-page-size=16384' -o android/app/libs/tailcat.aar ./mobile
+          cd android
+          bash gradlew --no-daemon -Pvpn20Abis=arm64-v8a,x86_64 assembleDebug assembleDebugAndroidTest
+          go run ../packaging/android/checkapk app/build/outputs/apk/debug/*.apk
+      - name: Exercise installed application on Android
+        env:
+          VPN20_EXPECT_PAGE_SIZE: ${{ matrix.pages }}
+          VPN20_ANDROID_SERVER_BACKEND: ${{ matrix.server || 'kernel' }}
+          VPN20_ALLOW_MISSING_CELLULAR: ${{ inputs.allow_missing_cellular && 'true' || 'false' }}
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          ram-size: ${{ matrix.ram || '2048M' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none -prop dalvik.vm.usejit=false
+          disable-animations: true
+          script: bash packaging/android/runtime-check.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: Android-runtime-${{ matrix.api }}-${{ matrix.target }}-${{ matrix.server || 'kernel' }}
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            artifacts/android-crash.txt
+            artifacts/android-ui.png
+            artifacts/android-cards-*.png
+            artifacts/android-options-menu.png
+            artifacts/android-background-settings.png
+            artifacts/android-throughput.json
+            artifacts/server-startup.txt
+            artifacts/server-peer-counters.txt
+            artifacts/server-dns-counters.txt
+            artifacts/lan-fixture.txt
+            artifacts/android-startup-reports/

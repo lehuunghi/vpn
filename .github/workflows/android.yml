@@ -1,0 +1,47 @@
+name: Android APK
+on:
+  push:
+    paths: ['android/**', 'mobile/**', 'internal/wg/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'mobile/**', 'internal/wg/**', 'internal/tailtransport/**', 'cmd/vpn20-client/**', 'go.*', 'third_party/**', 'packaging/android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Use runner JDK 21 and Android SDK
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' >/dev/null || test -d "$ANDROID_HOME/ndk/27.2.12479018"
+      - name: Build ARM64 debug APK
+        run: bash packaging/android/build.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: VPN20-Client-Android-ARM64-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  windows-client:
+    needs: arm64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - run: go test ./cmd/vpn20-client
+      - run: go build -trimpath -o vpn20-client-windows-amd64.exe ./cmd/vpn20-client
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: VPN20-Client-Windows-amd64-preview
+          path: vpn20-client-windows-amd64.exe
+          if-no-files-found: error
+  # Release signing is deliberately local/environment-driven. Do not expose
+  # keystores or signing secrets to pull-request workflows.

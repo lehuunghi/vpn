@@ -1,0 +1,38 @@
+VPN20 Client — Windows x64
+
+Bấm X hoặc Thu nhỏ: cửa sổ xuống khay hệ thống; dịch vụ VPN tiếp tục chạy.
+Bấm biểu tượng ở khay để mở lại; mở shortcut lần nữa cũng khôi phục cửa sổ.
+Chuột phải: Mở VPN20 Client / Ngắt kết nối VPN / Thoát giao diện — giữ VPN.
+Chỉ Ngắt kết nối mới chủ động dừng VPN. Windows có thể đặt icon trong dấu ^.
+
+GHÉP VÀ GHÉP LẠI
+1. Trên Server: Thiết bị > Thêm thiết bị > Tạo mã mời mới, tải JSON.
+2. Mở VPN20 Client, đồng ý UAC, bấm Ghép thiết bị và chọn gói mời còn hạn.
+3. Có thể ghép lại khi đang có cấu hình cũ; không cần xóa file thủ công.
+4. Nếu mã mới sai/hết hạn/dùng rồi hoặc Server không tới được, cấu hình cũ
+   được giữ. Khi ghép thành công, Client nạp lại danh tính và tunnel mới.
+5. Chỉ thu hồi/xóa peer cũ trên Server sau khi cấu hình mới đã dùng được.
+
+CHẨN ĐOÁN
+- Không mở được đường Tailcat: kiểm tra Server/Internet, thử mã mời mới.
+- Tailcat đã mở, WireGuard chưa bắt tay: kiểm tra peer còn bật trên Server.
+- Cổng UDP nội bộ 51830 không dùng được: kiểm tra cổng dự trữ/ứng dụng khác.
+- PowerShell Administrator:
+  & "$env:ProgramFiles\VPN20Client\vpn20-client.exe" status
+  Kết quả chỉ có trạng thái, mã lỗi và số gói; không chứa khóa hay mã mời.
+
+TÙY CHỌN KẾT NỐI
+- Dùng Internet qua Server: tích rồi bấm Kết nối để đưa Internet qua Server.
+  Bỏ tích rồi Kết nối để chỉ mạng VPN/LAN qua Server, Internet dùng mạng hiện tại.
+  IPv6 đi trong VPN; nếu Server chưa cấp IPv6 thì dùng Internet IPv4.
+- LAN bổ sung: ví dụ 192.168.88.0/24, rồi bấm Kết nối. Giữ nguyên khóa/peer.
+- Khởi động cùng Windows và tự kết nối: bật/tắt áp dụng ngay, không ngắt VPN.
+  Bỏ tích để không tự chạy ở lần khởi động máy sau. Vẫn kết nối thủ công được.
+  Khi bật, dịch vụ kết nối trước đăng nhập và giao diện xuống khay khi tài
+  khoản quản trị đã bật lựa chọn này đăng nhập. Ngắt thủ công chỉ dừng phiên
+  hiện tại; bỏ tích khởi động nếu không muốn tự bật ở lần khởi động tiếp.
+
+Mặc định chỉ mạng VPN/LAN đã cấp đi qua Server. Nên cập nhật Server và
+Client lên 1.6.0; Server 1.5.3/1.5.4 vẫn ghép được với DNS IPv4 dự phòng.
+Khóa ở lại thiết bị; dữ liệu DPAPI gắn với máy Windows. Cài đè giữ cấu hình.
+Không gửi QR, JSON mời, file .conf hoặc device.dpapi lên chat/log công khai.

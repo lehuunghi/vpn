@@ -1,0 +1,63 @@
+name: Windows Server and Client installers
+on:
+  push:
+    branches: [main, feat/tailcat-android, release/v1.6.1, release/v1.7.0, fix/client-lan-split]
+    paths: ['cmd/**', 'mobile/**', 'internal/**', 'packaging/windows/**', 'packaging/windows-client/**', 'web/**', 'go.*', 'third_party/**', 'VERSION', '.github/workflows/windows-setups.yml']
+  workflow_dispatch:
+    inputs:
+      require_signing:
+        description: 'Require a trusted publisher certificate and timestamp for both installers'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: windows-setups-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-install:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 26
+      - name: Install pinned Inno Setup
+        shell: pwsh
+        run: |
+          $download=Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile $download
+          $sig=Get-AuthenticodeSignature $download
+          if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys'){throw 'Invalid Inno signature'}
+          $dest=Join-Path $env:RUNNER_TEMP 'inno'
+          $p=Start-Process -FilePath $download -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/NOICONS',('/DIR="'+$dest+'"') -WindowStyle Hidden -Wait -PassThru
+          if($p.ExitCode){throw 'Inno install failed'}
+          "VPN20_ISCC=$dest\ISCC.exe" >> $env:GITHUB_ENV
+      - name: Build complete installers and test native WireGuard
+        shell: pwsh
+        env:
+          VPN20_REQUIRE_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && 'true' || 'false' }}
+          VPN20_SIGN_PFX_BASE64: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && secrets.VPN20_WINDOWS_PFX_BASE64 || '' }}
+          VPN20_SIGN_PFX_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.require_signing && secrets.VPN20_WINDOWS_PFX_PASSWORD || '' }}
+        run: ./packaging/windows/build-setups.ps1
+      - name: Test Server install and upgrade
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          ./packaging/windows/smoke-install.ps1 -Installer (Resolve-Path "dist/release/VPN20-Server-$version-windows-x64-setup.exe")
+      - name: Test Client install, upgrade and uninstall
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $version=(Get-Content VERSION -Raw).Trim()
+          ./packaging/windows-client/smoke-install.ps1 -Installer (Resolve-Path "dist/release/VPN20-Client-$version-windows-x64-setup.exe")
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: VPN20-Windows-complete-installers
+          path: dist/release/*setup.exe
+          if-no-files-found: error

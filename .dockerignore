@@ -1,0 +1,11 @@
+.git
+.github
+docs
+web/node_modules
+web/dist
+internal/server/static/dist
+*.md
+!web/**/*.md
+!third_party/tailcat/README.md
+docker-compose*.yml
+.gitignore

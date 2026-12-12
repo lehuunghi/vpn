@@ -1,0 +1,28 @@
+# Build output
+/vpn20
+/vpn20.exe
+/dist/
+/android/.gradle/
+/android/.kotlin/
+/android/.native-bin/
+/android/**/build/
+/android/app/libs/*.aar
+/android/app/libs/*-sources.jar
+/android/local.properties
+*.jks
+*.keystore
+web/node_modules/
+web/dist/
+internal/server/static/dist/*
+!internal/server/static/dist/.gitkeep
+
+# Local state
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+/secrets/
+deploy/ddns-worker/node_modules/
+deploy/ddns-worker/.wrangler/

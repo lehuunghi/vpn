@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VPN20 Client</title><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head>
+<body><header><div class="wordmark">VPN20 <span>Client</span></div><span class="header-note">Mạng riêng của bạn</span></header><main>
+<section class="servers-pane" aria-label="Quản lý Server">
+<div class="heading"><div><small>Không gian của bạn</small><h1>Server của bạn</h1></div><button id="add">+ Thêm server</button></div><div id="servers"></div>
+<form id="enroll" hidden><h2>Thêm server</h2><label>Tên server<input id="name" maxlength="48" required placeholder="Ví dụ: Văn phòng"></label><label>Gói mời JSON<input id="file" type="file" accept="application/json,.json"></label><div class="actions"><button type="button" id="scan">Quét QR</button><button type="submit" class="primary">Thêm server</button><button type="button" id="cancel">Hủy</button></div><video id="camera" autoplay playsinline hidden></video><label>Hoặc dán nội dung gói mời<textarea id="invite" maxlength="8192" rows="3" autocomplete="off" spellcheck="false"></textarea></label><small>Mã mời chỉ dùng một lần. Các server đã ghép được giữ nguyên.</small></form>
+<p class="pane-note">Chọn một Server để kết nối. Hồ sơ được lưu riêng trên thiết bị của bạn.</p>
+</section>
+<section class="connection-pane" aria-label="Kết nối VPN"><article id="connection" data-state="idle"><span id="status" role="status">Đang đọc trạng thái…</span>
+<div class="connection-symbol" aria-hidden="true"><svg viewBox="0 0 128 128"><path d="M64 6 L114 24 V62 L102 88 L64 122 L26 88 L14 62 V24 Z" fill="#46cac3" stroke="#17404f" stroke-width="6" stroke-linejoin="round"/><path d="M36 50 V42 H58 V58 L36 80 H58 M73 42 H94 V80 H73 Z" fill="none" stroke="#17404f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<h2 id="current">Chưa có server</h2><p id="mode">Thêm server để bắt đầu.</p><button class="primary connect" id="connect" disabled>Kết nối</button><button id="disconnect" hidden>Ngắt kết nối</button>
+<label class="toggle"><span>Dùng Internet qua Server<small>Bỏ tích để Internet dùng mạng hiện tại.</small></span><input id="internet" type="checkbox"></label><small class="mode-note">Tùy chọn áp dụng khi bấm Kết nối. LAN vẫn truy cập qua VPN.</small></article>
+<div class="preferences"><label class="toggle"><span>Tự kết nối lại<small>Server đã kết nối gần nhất</small></span><input id="auto" type="checkbox"></label>
+<label class="toggle"><span>Tự động cập nhật<small>Giữ hồ sơ và khóa đã lưu</small></span><input id="auto-update" type="checkbox"></label><div class="update-row"><div><strong>Phiên bản &amp; cập nhật</strong><small id="update-status">Đang kiểm tra phiên bản…</small></div><button id="check-update" type="button">Kiểm tra</button></div><button id="install-update" type="button" class="primary" hidden>Cập nhật ngay</button></div>
+<p id="feedback" role="status"></p><footer>Đóng cửa sổ vẫn giữ VPN trong dịch vụ nền.</footer></section></main></body></html>
